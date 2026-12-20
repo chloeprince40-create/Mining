@@ -17,7 +17,7 @@ let renderer = null;
 let game = null; // { state, practice, date, salt, moves, prevTunnel, tutorial, endedAt }
 let mode = 'home';
 const _D = 'Now dig as deep as you can.';
-const TUTORIAL_PROMPTS = ['Tap the middle to dig down.','A gem! +1 point.','Take the next gem of the same shape.','A chain of 5 gives x2.','A battery gives +20 energy.','Rock costs 3.','Lava costs 5 and breaks your chain.',_D,_D,_D,_D,_D,_D,_D,_D,_D];
+const TUTORIAL_PROMPTS = ['Tap the middle to dig down.','A gem! +1 point.','Take the next gem of the same shape.','A chain of 5 gives x2.','A battery gives +20 energy.','Rock costs 3.','Lava costs 5 and breaks your chain.',_D,_D,_D];
 let rafId = 0;
 let lastTick = 0;
 let toastTimer = null;
@@ -153,9 +153,23 @@ function goHome() {
   if (tp) tp.style.display = 'none';
   const ts = $('tutorialSkip');
   if (ts) ts.style.display = 'none';
+  const hand = $('hand');
+  if (hand) hand.classList.remove('show');
   mode = 'home';
   game = null;
   stopLoop();
+  // clear any leftover play canvas and sprite lists
+  if (renderer) {
+    renderer.game = null;
+    renderer.gems = [];
+    renderer.scorePops = [];
+    renderer.particles = [];
+    renderer.moveAnim = null;
+    try {
+      const ctx = renderer.ctx;
+      ctx.clearRect(0, 0, renderer.canvas.width, renderer.canvas.height);
+    } catch {}
+  }
   ui.showScreen('home');
   const hudEl = document.querySelector('.hud');
   if (hudEl) hudEl.style.display = 'none';
@@ -723,6 +737,13 @@ function updateTutorialPrompt() {
   if (!el || !game || !game.tutorial) return;
   const idx = Math.min(TUTORIAL_PROMPTS.length - 1, game.tutorialStep || 0);
   el.textContent = TUTORIAL_PROMPTS[idx];
+  // place the prompt below the HUD and the chain row
+  const hud = document.querySelector('.hud');
+  const chain = document.querySelector('.chainBarWrap');
+  const hudBottom = hud ? hud.getBoundingClientRect().bottom : 0;
+  const chainBottom = chain ? chain.getBoundingClientRect().bottom : 0;
+  const top = Math.round(Math.max(hudBottom, chainBottom) + 8);
+  el.style.top = top + 'px';
   el.style.display = 'block';
 }
 
@@ -786,7 +807,7 @@ function startTutorial() {
   });
   startLoop();
   game.tutorialStep = 0;
-  game.tutorialSeq = [2, 1, 0, 2, 2, 1, 2, 2, 2, 2, 1, 2, 2, 0, 0, 2];
+  game.tutorialSeq = [2, 1, 0, 2, 2, 1, 2, 2, 2, 2];
   game.tutorialExpected = game.tutorialSeq[0];
   updateTutorialHand();
   updateTutorialPrompt();

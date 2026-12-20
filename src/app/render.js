@@ -209,10 +209,10 @@ export class Renderer {
     for (let f = 0; f < 2; f++) {
       const c = off(T, T);
       const x = c.getContext('2d');
-      x.fillStyle = '#2a1410';
+      x.fillStyle = '#1a0806';
       x.fillRect(0, 0, T, T);
       // crust patches
-      x.fillStyle = '#3a1f14';
+      x.fillStyle = '#2a1208';
       for (let i = 0; i < 4; i++) {
         const px = (i * 11 + f * 3) % (T - 6);
         const py = (i * 7 + f * 5) % (T - 6);
