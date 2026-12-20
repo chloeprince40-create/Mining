@@ -15,6 +15,11 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  // never cache API responses
+  if (url.pathname.startsWith('/api/')) {
+    e.respondWith(fetch(req));
+    return;
+  }
   e.respondWith(
     caches.match(req).then((cached) => {
       if (cached) return cached;

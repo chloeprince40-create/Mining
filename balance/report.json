@@ -4,9 +4,9 @@
   "seedPattern": "vein1|bal|0 .. vein1|bal|999",
   "constants": {
     "energyStart": 35,
-    "energyMax": 70,
+    "energyMax": 80,
     "batteryGain": 20,
-    "batteriesPerChunk": 2,
+    "batteriesPerChunk": 3,
     "veinGem": 0.5,
     "scatterGem": 0.03,
     "rock": {
@@ -44,41 +44,41 @@
     ]
   },
   "medians": {
-    "greedyMoves": 53,
-    "plannerMoves": 75,
-    "greedyScore": 77,
-    "plannerScore": 180,
-    "diveScore": 13
+    "greedyMoves": 55,
+    "plannerMoves": 109,
+    "greedyScore": 95.5,
+    "plannerScore": 264.5,
+    "diveScore": 17
   },
   "gate": {
-    "greedyMin": 13,
-    "greedyMax": 341
+    "greedyMin": 14,
+    "greedyMax": 417
   },
   "criteria": [
     {
       "name": "Planner median score >= 2.0x greedy median score",
       "pass": true,
-      "detail": "180 vs 77 (2.34x)"
+      "detail": "264.5 vs 95.5 (2.77x)"
     },
     {
       "name": "Greedy median moves 55-85",
-      "pass": false,
-      "detail": "53"
+      "pass": true,
+      "detail": "55"
     },
     {
       "name": "Planner median moves 90-140",
-      "pass": false,
-      "detail": "75"
+      "pass": true,
+      "detail": "109"
     },
     {
       "name": ">=95% of planner scores within 0.6x-1.6x of median",
       "pass": false,
-      "detail": "29.2%"
+      "detail": "27.2%"
     },
     {
       "name": "Dive bot score < 25% of planner median",
       "pass": true,
-      "detail": "13 = 7.2%"
+      "detail": "17 = 6.4%"
     },
     {
       "name": "No seed makes lava unavoidable",
@@ -88,7 +88,7 @@
     {
       "name": "No planner run ends before move 30",
       "pass": false,
-      "detail": "3 early ends"
+      "detail": "1 early ends"
     }
   ],
   "allPass": false

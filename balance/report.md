@@ -7,9 +7,9 @@ ruleVersion: 1
 ```json
 {
   "energyStart": 35,
-  "energyMax": 70,
+  "energyMax": 80,
   "batteryGain": 20,
-  "batteriesPerChunk": 2,
+  "batteriesPerChunk": 3,
   "veinGem": 0.5,
   "scatterGem": 0.03,
   "rock": {
@@ -52,27 +52,27 @@ ruleVersion: 1
 
 | Metric | Value |
 |---|---|
-| Greedy median moves | 53 |
-| Planner median moves | 75 |
-| Greedy median score | 77 |
-| Planner median score | 180 |
-| Dive median score | 13 |
+| Greedy median moves | 55 |
+| Planner median moves | 109 |
+| Greedy median score | 95.5 |
+| Planner median score | 264.5 |
+| Dive median score | 17 |
 
 ## Criteria
 
 | Criterion | Result | Detail |
 |---|---|---|
-| Planner median score >= 2.0x greedy median score | PASS | 180 vs 77 (2.34x) |
-| Greedy median moves 55-85 | FAIL | 53 |
-| Planner median moves 90-140 | FAIL | 75 |
-| >=95% of planner scores within 0.6x-1.6x of median | FAIL | 29.2% |
-| Dive bot score < 25% of planner median | PASS | 13 = 7.2% |
+| Planner median score >= 2.0x greedy median score | PASS | 264.5 vs 95.5 (2.77x) |
+| Greedy median moves 55-85 | PASS | 55 |
+| Planner median moves 90-140 | PASS | 109 |
+| >=95% of planner scores within 0.6x-1.6x of median | FAIL | 27.2% |
+| Dive bot score < 25% of planner median | PASS | 17 = 6.4% |
 | No seed makes lava unavoidable | PASS | 0 seeds blocked |
-| No planner run ends before move 30 | FAIL | 3 early ends |
+| No planner run ends before move 30 | FAIL | 1 early ends |
 
 **All criteria pass: no**
 
 ## Gate
 
-- `gate.greedyMin` = 13 (5th percentile of greedy score)
-- `gate.greedyMax` = 341 (95th percentile of greedy score)
+- `gate.greedyMin` = 14 (5th percentile of greedy score)
+- `gate.greedyMax` = 417 (95th percentile of greedy score)

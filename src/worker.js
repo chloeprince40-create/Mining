@@ -67,6 +67,19 @@ function ensureSchema(db) {
           )`,
         )
         .run(),
+    )
+    .then(() =>
+      db
+        .prepare(
+          `CREATE TABLE IF NOT EXISTS country_totals (
+            date TEXT NOT NULL,
+            country TEXT NOT NULL,
+            n INTEGER NOT NULL DEFAULT 0,
+            sum INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY (date, country)
+          )`,
+        )
+        .run(),
     );
 }
 
@@ -90,7 +103,8 @@ async function handleScore(request, env) {
   } catch {
     return err('BAD_JSON', 400);
   }
-  const { date, pid, salt, country, moves } = body || {};
+  const { date, pid, salt, moves } = body || {};
+  const country = (request.cf && request.cf.country) || null;
   if (!validDate(date)) return err('BAD_DATE', 400);
   if (typeof pid !== 'string' || !/^[0-9a-f-]{36}$/i.test(pid)) return err('BAD_PID', 400);
   if (typeof moves !== 'string' || moves.length > 2048) return err('BAD_MOVES', 400);
@@ -117,15 +131,22 @@ async function handleScore(request, env) {
 
   // attempts
   const existing = await db
-    .prepare('SELECT att FROM scores WHERE date = ? AND pid = ? ORDER BY att ASC')
+    .prepare('SELECT att, score, depth, longest, country, moves FROM scores WHERE date = ? AND pid = ? ORDER BY att ASC')
     .bind(date, pid)
     .all();
-  const used = (existing.results || []).length;
-  if (used >= CONFIG.maxAttempts) return err('NO_ATTEMPTS', 409);
-
-  // idempotency: if same moves already stored for an attempt, return it
-  const att = used + 1;
+  const rows = existing.results || [];
+  const used = rows.length;
   const countryClean = typeof country === 'string' && COUNTRY_CODES.has(country.toUpperCase()) ? country.toUpperCase() : null;
+
+  // duplicate-submission protection: identical moves already stored
+  const dup = rows.find((r) => r.moves === moves);
+  if (dup) {
+    const rank = await countryRank(db, date, countryClean);
+    return json({ ok: true, score: dup.score, depth: dup.depth, longest: dup.longest, best: dup.score, attemptsUsed: dup.att, countryRank: rank, duplicate: true });
+  }
+
+  if (used >= CONFIG.maxAttempts) return err('NO_ATTEMPTS', 409);
+  const att = used + 1;
 
   await db
     .prepare(
@@ -133,6 +154,31 @@ async function handleScore(request, env) {
     )
     .bind(date, pid, att, serverSalt, countryClean, moves, res.score, res.depth, res.longest, Date.now())
     .run();
+
+  // update per-country totals
+  if (countryClean) {
+    const prev = await db
+      .prepare('SELECT MAX(score) AS best FROM scores WHERE date = ? AND pid = ? AND att <> ?')
+      .bind(date, pid, att)
+      .first();
+    const prevBest = (prev && prev.best) || 0;
+    const hadPrev = prevBest > 0;
+    if (res.score > prevBest) {
+      if (hadPrev) {
+        await db
+          .prepare('UPDATE country_totals SET sum = sum + ? WHERE date = ? AND country = ?')
+          .bind(res.score - prevBest, date, countryClean)
+          .run();
+      } else {
+        await db
+          .prepare(
+            'INSERT INTO country_totals (date, country, n, sum) VALUES (?, ?, 1, ?) ON CONFLICT(date, country) DO UPDATE SET n = n + 1, sum = sum + ?',
+          )
+          .bind(date, countryClean, res.score, res.score)
+          .run();
+      }
+    }
+  }
 
   // best
   const bestRow = await db
@@ -148,41 +194,50 @@ async function handleScore(request, env) {
 
 async function countryRank(db, date, country) {
   if (!country) return null;
-  const rows = await db
-    .prepare('SELECT country, MAX(score) AS best FROM scores WHERE date = ? GROUP BY pid')
-    .bind(date)
-    .all();
-  // collapse to per-country best-per-player
-  const byCountry = new Map();
-  const playersByCountry = new Map();
-  for (const r of rows.results || []) {
-    const c = r.country;
-    if (!c) continue;
-    if (!playersByCountry.has(c)) playersByCountry.set(c, []);
-    playersByCountry.get(c).push(r.best);
+  // use per-country totals
+  const totals = await db.prepare('SELECT country, n, sum FROM country_totals WHERE date = ?').bind(date).all();
+  const rows = totals.results || [];
+  if (rows.length === 0) {
+    // fallback: scan scores
+    const all = await db.prepare('SELECT country, pid, score FROM scores WHERE date = ?').bind(date).all();
+    const bestByPlayer = new Map();
+    for (const r of all.results || []) {
+      const prev = bestByPlayer.get(r.pid);
+      if (!prev || r.score > prev.score) bestByPlayer.set(r.pid, r);
+    }
+    const byCountry = new Map();
+    for (const r of bestByPlayer.values()) {
+      const c = r.country;
+      if (!c) continue;
+      if (!byCountry.has(c)) byCountry.set(c, { n: 0, sum: 0 });
+      byCountry.get(c).n++;
+      byCountry.get(c).sum += r.score;
+    }
+    for (const [c, v] of byCountry) rows.push({ country: c, n: v.n, sum: v.sum });
   }
-  const stats = [];
-  for (const [c, arr] of playersByCountry) {
-    const n = arr.length;
-    const sum = arr.reduce((a, b) => a + b, 0);
-    const mean = sum / n;
-    const shrunk = (sum + CONFIG.shrinkK * (sum / Math.max(1, n))) / (n + CONFIG.shrinkK);
-    // spec: shrunk mean = (sum + k*globalMean)/(n+k). Need globalMean first.
-    stats.push({ c, n, sum, mean });
-  }
+  const stats = rows.map((r) => {
+    const n = r.n;
+    const sum = r.sum;
+    const mean = n > 0 ? sum / n : 0;
+    return { c: r.country, n, sum, mean };
+  });
   const globalSum = stats.reduce((a, s) => a + s.sum, 0);
   const globalN = stats.reduce((a, s) => a + s.n, 0);
   const globalMean = globalN > 0 ? globalSum / globalN : 0;
   const ranked = stats
-    .map((s) => {
-      const shrunk = (s.sum + CONFIG.shrinkK * globalMean) / (s.n + CONFIG.shrinkK);
-      return { c: s.c, n: s.n, avg: s.mean, shrunk };
-    })
+    .map((s) => ({
+      c: s.c,
+      n: s.n,
+      avg: s.mean,
+      shrunk: (s.sum + CONFIG.shrinkK * globalMean) / (s.n + CONFIG.shrinkK),
+    }))
     .filter((s) => s.n >= CONFIG.minPlayers)
     .sort((a, b) => b.shrunk - a.shrunk);
   const idx = ranked.findIndex((r) => r.c === country);
   return idx >= 0 ? idx + 1 : null;
 }
+
+const dailyCache = new Map();
 
 async function handleDaily(request, env) {
   const url = new URL(request.url);
@@ -190,54 +245,66 @@ async function handleDaily(request, env) {
   if (!validDate(date)) return err('BAD_DATE', 400);
   if (date > todayUtc()) return err('FUTURE_DATE', 400);
   if (date < CONFIG.launchDate) return err('BEFORE_LAUNCH', 400);
+
+  const cached = dailyCache.get(date);
+  if (cached && cached.exp > Date.now()) {
+    return json(cached.data);
+  }
+
   const db = env.DB;
   await ensureSchema(db);
-  const rows = await db
-    .prepare('SELECT country, pid, score FROM scores WHERE date = ?')
-    .bind(date)
-    .all();
-  // best per player
-  const bestByPlayer = new Map();
-  for (const r of rows.results || []) {
-    const key = r.pid;
-    const prev = bestByPlayer.get(key);
-    if (!prev || r.score > prev.score) bestByPlayer.set(key, r);
+
+  // read per-country totals
+  const totals = await db.prepare('SELECT country, n, sum FROM country_totals WHERE date = ?').bind(date).all();
+  let rows = totals.results || [];
+  if (rows.length === 0) {
+    // fallback scan
+    const all = await db.prepare('SELECT country, pid, score FROM scores WHERE date = ?').bind(date).all();
+    const bestByPlayer = new Map();
+    for (const r of all.results || []) {
+      const prev = bestByPlayer.get(r.pid);
+      if (!prev || r.score > prev.score) bestByPlayer.set(r.pid, r);
+    }
+    const byCountry = new Map();
+    for (const r of bestByPlayer.values()) {
+      const c = r.country;
+      if (!c) continue;
+      if (!byCountry.has(c)) byCountry.set(c, { n: 0, sum: 0 });
+      byCountry.get(c).n++;
+      byCountry.get(c).sum += r.score;
+    }
+    rows = [];
+    for (const [c, v] of byCountry) rows.push({ country: c, n: v.n, sum: v.sum });
   }
-  const byCountry = new Map();
-  for (const r of bestByPlayer.values()) {
-    const c = r.country;
-    if (!c) continue;
-    if (!byCountry.has(c)) byCountry.set(c, []);
-    byCountry.get(c).push(r.score);
-  }
-  const stats = [];
+
+  const stats = rows.map((r) => ({ c: r.country, n: r.n, sum: r.sum }));
   let globalSum = 0;
   let globalN = 0;
-  for (const [c, arr] of byCountry) {
-    const n = arr.length;
-    const sum = arr.reduce((a, b) => a + b, 0);
-    stats.push({ c, n, sum });
-    globalSum += sum;
-    globalN += n;
+  for (const s of stats) {
+    globalSum += s.sum;
+    globalN += s.n;
   }
   const globalMean = globalN > 0 ? globalSum / globalN : 0;
   const ranked = stats
     .map((s) => ({
       c: s.c,
       n: s.n,
-      avg: s.sum / s.n,
+      avg: s.n > 0 ? s.sum / s.n : 0,
       shrunk: (s.sum + CONFIG.shrinkK * globalMean) / (s.n + CONFIG.shrinkK),
     }))
     .filter((s) => s.n >= 1)
     .sort((a, b) => b.shrunk - a.shrunk);
-  return json({
+
+  const data = {
     ok: true,
     date,
     countries: ranked,
     global: { avg: globalMean, n: globalN },
     minPlayers: CONFIG.minPlayers,
     shrinkK: CONFIG.shrinkK,
-  });
+  };
+  dailyCache.set(date, { data, exp: Date.now() + 60000 });
+  return json(data);
 }
 
 export default {
@@ -248,6 +315,10 @@ export default {
     }
     if (url.pathname === '/api/daily' && request.method === 'GET') {
       return handleDaily(request, env);
+    }
+    if (url.pathname === '/api/country' && request.method === 'GET') {
+      const c = (request.cf && request.cf.country) || null;
+      return json({ ok: true, country: c });
     }
     // static assets
     if (env.ASSETS) {

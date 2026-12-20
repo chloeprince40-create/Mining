@@ -33,11 +33,21 @@ export function setHud({ score, energy, maxEnergy, flag, rank, chainLen, chainCo
   if (fl) fl.textContent = flag || '';
   const rk = $('rank');
   if (rk) rk.textContent = rank != null ? '#' + rank : '';
-  const cb = $('chainBar');
-  if (cb) {
-    cb.style.width = Math.min(1, chainLen / 12) * 100 + '%';
+  const gems = $('chainGems');
+  if (gems) {
     const colors = ['#E4572E', '#2E86DE', '#F5C518', '#2ECC71'];
-    cb.style.background = colors[chainColor] || '#888';
+    const color = colors[chainColor] || '#888';
+    const n = Math.min(chainLen || 0, 12);
+    let html = '';
+    for (let i = 0; i < n; i++) {
+      // shape by color: 0 tri, 1 circ, 2 sq, 3 dia
+      const c = chainColor >= 0 ? chainColor : 0;
+      if (c === 0) html += `<svg width="12" height="12" viewBox="0 0 12 12"><polygon points="6,1 11,11 1,11" fill="${color}" stroke="#fff" stroke-width="1"/></svg>`;
+      else if (c === 1) html += `<svg width="12" height="12" viewBox="0 0 12 12"><circle cx="6" cy="6" r="5" fill="${color}" stroke="#fff" stroke-width="1"/></svg>`;
+      else if (c === 2) html += `<svg width="12" height="12" viewBox="0 0 12 12"><rect x="1" y="1" width="10" height="10" fill="${color}" stroke="#fff" stroke-width="1"/></svg>`;
+      else html += `<svg width="12" height="12" viewBox="0 0 12 12"><polygon points="6,1 11,6 6,11 1,6" fill="${color}" stroke="#fff" stroke-width="1"/></svg>`;
+    }
+    gems.innerHTML = html;
   }
 }
 

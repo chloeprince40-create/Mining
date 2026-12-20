@@ -112,6 +112,7 @@ function persist() {
 function goHome() {
   mode = 'home';
   game = null;
+  stopLoop();
   ui.showScreen('home');
   const hudEl = document.querySelector('.hud');
   if (hudEl) hudEl.style.display = 'none';
@@ -141,10 +142,24 @@ function refreshHome() {
   }
   const country = S.country;
   const flagEl = $('homeFlag');
-  if (flagEl) flagEl.textContent = country ? flagFor(country) : '🏳️';
+  if (flagEl) {
+    flagEl.innerHTML = '';
+    const fi = country ? flagImg(country) : null;
+    if (fi) flagEl.appendChild(fi);
+  }
   const rankEl = $('homeRank');
   if (rankEl) rankEl.textContent = '';
   updateCountdown();
+  // fetch country rank
+  if (country) {
+    net.fetchDaily(todayUtc()).then((data) => {
+      if (!data || !data.countries) return;
+      const ranked = data.countries;
+      const idx = ranked.findIndex((c) => c.c === country);
+      const rEl = $('homeRank');
+      if (rEl) rEl.textContent = idx >= 0 ? '#' + (idx + 1) : '';
+    }).catch(() => {});
+  }
 }
 
 function updateCountdown() {
@@ -288,15 +303,19 @@ function hasLegalMove(state) {
     const key = nr * COLS + nc;
     const tile = state.mined.has(key) ? T.EMPTY : state.tileAt(state.seed, nr, nc);
     const cost = CONFIG.cost[kindOf(tile)];
-    if (state.energy - cost > 0) return true;
+    let ne = state.energy - cost;
+    if (tile === T.BATTERY) ne = Math.min(CONFIG.energyMax, ne + CONFIG.batteryGain);
+    if (ne > 0) return true;
   }
   return false;
 }
 
 function applyMove(dir, auto = false) {
   if (!game || mode !== 'play') return;
-  // tutorial is a guided demo: ignore manual input
-  if (game.tutorial && !auto) return;
+  // tutorial: only the expected move is allowed
+  if (game.tutorial) {
+    if (dir !== game.tutorialExpected) return;
+  }
   // end at once if no legal move remains
   if (!hasLegalMove(game.state)) {
     if (!game.state.over) {
@@ -326,6 +345,7 @@ function applyMove(dir, auto = false) {
     if (e.type === 'move' && e.tile >= 5 && e.tile <= 8) {
       audio.soundGem(e.tile - 5, game.state.chain.len);
       renderer.notifyGem(e.row, e.col, e.tile - 5, game.state.chain.len);
+      renderer.notifyScorePop(e.pts, e.row, e.col);
       haptic(10);
     }
     if (e.type === 'move' && e.tile === 4) audio.soundBattery();
@@ -359,6 +379,18 @@ function applyMove(dir, auto = false) {
   });
   // record move
   game.moves.push(dir);
+
+  if (game.tutorial) {
+    game.tutorialStep = (game.tutorialStep || 0) + 1;
+    if (game.tutorialStep >= (game.tutorialSeq || []).length) {
+      S.tutorialDone = true;
+      persist();
+      setTimeout(goHome, 600);
+      return;
+    }
+    game.tutorialExpected = game.tutorialSeq[game.tutorialStep];
+    updateTutorialHand();
+  }
   // consume attempt on first move
   if (game.moves.length === 1) consumeAttemptIfNeeded();
   else {
@@ -402,6 +434,7 @@ function onRunEnd() {
   audio.soundRunEnd();
   haptic(60);
   mode = 'dead';
+  stopLoop();
   // save final attempt state already saved in applyMove
   // update streak for ranked
   if (!game.practice && !game.tutorial) {
@@ -422,6 +455,53 @@ function onRunEnd() {
   renderDeadCard();
 }
 
+function replayRun() {
+  if (!game) return;
+  const moves = [...game.moves];
+  const seed = game.state.seed;
+  const st = createState(seed);
+  const replayGame = {
+    state: st,
+    practice: true,
+    date: null,
+    salt: 0,
+    moves: [],
+    prevTunnel: null,
+    tutorial: false,
+    started: true,
+    attemptConsumed: false,
+  };
+  mode = 'play';
+  ui.showScreen('play');
+  const hudEl = document.querySelector('.hud');
+  if (hudEl) hudEl.style.display = 'none';
+  const chainEl = document.querySelector('.chainBarWrap');
+  if (chainEl) chainEl.style.display = 'none';
+  renderer.setGame(replayGame);
+  renderer.playerVisual.row = st.row;
+  renderer.playerVisual.col = st.col;
+  renderer.playerVisual.t = 1;
+  startLoop();
+  let i = 0;
+  const iv = setInterval(() => {
+    if (i >= moves.length || st.over) {
+      clearInterval(iv);
+      setTimeout(() => {
+        stopLoop();
+        mode = 'dead';
+        ui.showScreen('dead');
+        renderDeadCard();
+      }, 400);
+      return;
+    }
+    const before = { row: st.row, col: st.col };
+    step(st, moves[i]);
+    const after = { row: st.row, col: st.col };
+    if (before.row !== after.row || before.col !== after.col) renderer.notifyMove(before.row, before.col, after.row, after.col);
+    i++;
+  }, 180);
+}
+
 function renderDeadCard() {
   const sc = $('deadScore');
   if (sc) sc.textContent = String(game.state.score);
@@ -429,6 +509,15 @@ function renderDeadCard() {
   if (dep) dep.textContent = game.state.depth + 'm';
   const lng = $('deadLongest');
   if (lng) lng.textContent = '🔗' + game.state.longest;
+  const dr = $('deadRank');
+  if (dr && S.country) {
+    dr.textContent = '';
+    net.fetchDaily(game.date || todayUtc()).then((data) => {
+      if (!data || !data.countries) return;
+      const idx = data.countries.findIndex((c) => c.c === S.country);
+      if (dr) dr.textContent = idx >= 0 ? S.country + ' #' + (idx + 1) : '';
+    }).catch(() => {});
+  }
   const strip = $('deadChainStrip');
   if (strip) {
     const E = ['🟥', '🟦', '🟨', '🟩'];
@@ -480,9 +569,10 @@ async function submitBestIfNeeded() {
       persist();
     }
   } catch (e) {
-    // queue
-    S.pending.push(payload);
-    persist();
+    if (!(e && e.status && e.status >= 400 && e.status < 500 && e.status !== 429)) {
+      S.pending.push(payload);
+      persist();
+    }
   }
 }
 
@@ -499,11 +589,34 @@ async function flushPending() {
       } else {
         S.pending.push(p);
       }
-    } catch {
-      S.pending.push(p);
+    } catch (e) {
+      // drop permanent client errors (4xx except 429)
+      if (e && e.status && e.status >= 400 && e.status < 500 && e.status !== 429) {
+        // discard
+      } else {
+        S.pending.push(p);
+      }
     }
   }
   persist();
+}
+
+function updateTutorialHand() {
+  const hand = $('hand');
+  if (!hand || !game) return;
+  const dir = game.tutorialExpected;
+  const rect = renderer.canvas.getBoundingClientRect();
+  let x, y;
+  if (dir === 1) {
+    x = rect.left + (rect.width * 2) / 3;
+    y = rect.top + rect.height * 0.5;
+  } else {
+    x = rect.left + rect.width / 2;
+    y = rect.top + rect.height * 0.62;
+  }
+  hand.style.left = x + 'px';
+  hand.style.top = y + 'px';
+  hand.classList.add('show');
 }
 
 function startTutorial() {
@@ -544,7 +657,10 @@ function startTutorial() {
     chainColor: game.state.chain.color,
   });
   startLoop();
-  runTutorialScript();
+  game.tutorialStep = 0;
+  game.tutorialSeq = [2, 2, 2, 1, 2];
+  game.tutorialExpected = game.tutorialSeq[0];
+  updateTutorialHand();
 }
 
 function runTutorialScript() {
@@ -802,21 +918,33 @@ function boot() {
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('/sw.js').catch(() => {});
   }
-  // country auto-detect
+  // country auto-detect: prefer server IP country, fallback to locale, then picker
   if (!S.country) {
-    try {
-      const loc = Intl.DateTimeFormat().resolvedOptions().locale || '';
-      const region = loc.split('-').pop();
-      if (region && region.length === 2) {
-        import('../engine/countries.js').then((m) => {
-          if (m.COUNTRY_CODES.has(region.toUpperCase())) {
-            S.country = region.toUpperCase();
-            persist();
-            refreshHome();
+    (async () => {
+      let detected = null;
+      try {
+        const res = await fetch('/api/country', { cache: 'no-store' });
+        if (res.ok) {
+          const d = await res.json();
+          if (d && d.country && /^[A-Z]{2}$/.test(d.country)) detected = d.country;
+        }
+      } catch {}
+      if (!detected) {
+        try {
+          const loc = Intl.DateTimeFormat().resolvedOptions().locale || '';
+          const region = loc.split('-').pop();
+          if (region && region.length === 2) {
+            const m = await import('../engine/countries.js');
+            if (m.COUNTRY_CODES.has(region.toUpperCase())) detected = region.toUpperCase();
           }
-        });
+        } catch {}
       }
-    } catch {}
+      if (detected) {
+        S.country = detected;
+        persist();
+        refreshHome();
+      }
+    })();
   }
 
   const canvas = $('canvas');
@@ -861,6 +989,10 @@ function boot() {
   if (againBtn) againBtn.addEventListener('click', handleAgain);
   const shareBtn = $('shareBtn');
   if (shareBtn) shareBtn.addEventListener('click', handleShare);
+  const strip = $('deadChainStrip');
+  if (strip) strip.addEventListener('click', replayRun);
+  const replayEl = $('replay');
+  if (replayEl) replayEl.addEventListener('click', replayRun);
   const countriesBtn = $('countriesBtn');
   if (countriesBtn) countriesBtn.addEventListener('click', openCountry);
   const pickerBack = $('pickerBack');
@@ -869,7 +1001,7 @@ function boot() {
   if (countryBack) countryBack.addEventListener('click', goHome);
 
   // resume run
-  if (resumeRunIfAny() && S.run && S.run.moves) {
+  if (resumeRunIfAny() && S.run) {
     // reconstruct game
     const practice = !!S.run.practice;
     const date = practice ? null : S.run.date;
@@ -930,7 +1062,9 @@ function boot() {
     // show home; tutorial starts on first play
   }
 
-  goHome();
+  if (mode === 'home') goHome();
+  else if (mode === 'play' && game && game.state && game.state.over) onRunEnd();
+  else if (mode === 'play') startLoop();
   // periodic countdown
   setInterval(updateCountdown, 30000);
 }

@@ -12,6 +12,7 @@ export class Renderer {
     this.playerVisual = { row: 0, col: 3, t: 1 };
     this.moveAnim = null; // {fromRow,fromCol,toRow,toCol,start, dur:0.09}
     this.gems = []; // {x,y,t0}
+    this.scorePops = [];
     this.shake = 0;
     this.shakeT = 0;
     this.reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -206,6 +207,10 @@ export class Renderer {
     this.shakeT = performance.now();
   }
 
+  notifyScorePop(pts, row, col) {
+    this.scorePops.push({ pts, row, col, start: performance.now() });
+  }
+
   tick(now) {
     const dt = this.lastFrame ? (now - this.lastFrame) / 1000 : 0.016;
     this.lastFrame = now;
@@ -310,10 +315,9 @@ export class Renderer {
         else if (tile === 4) sprite = this.sprites.battery;
         else if (tile >= 5 && tile <= 8) sprite = this.sprites['gem' + (tile - 5)];
         ctx.drawImage(sprite, x, y, T, T);
-        // mined tint
+        // mined cells are excavated: show empty tunnel, no tint
         if (state.mined && state.mined.has(row * 7 + col)) {
-          ctx.fillStyle = 'rgba(0,0,0,0.15)';
-          ctx.fillRect(x, y, T, T);
+          sprite = this.sprites.empty;
         }
       }
     }
@@ -357,13 +361,53 @@ export class Renderer {
     }
     ctx.globalAlpha = 1;
 
+    // neighbor tile pulse outlines
+    if (game && game.state && !game.state.over) {
+      const st = game.state;
+      const neighbors = [];
+      for (const d of [0, 1, 2]) {
+        let nr = st.row, nc = st.col;
+        if (d === 0) nc--;
+        else if (d === 1) nc++;
+        else nr++;
+        if (nc < 0 || nc >= 7) continue;
+        neighbors.push({ nr, nc });
+      }
+      const pulse = 0.5 + 0.5 * Math.sin(now / 200);
+      ctx.strokeStyle = `rgba(245,197,24,${0.4 + 0.4 * pulse})`;
+      ctx.lineWidth = 3;
+      for (const { nr, nc } of neighbors) {
+        const x = nc * T;
+        const y = nr * T - camY;
+        ctx.strokeRect(x + 1, y + 1, T - 2, T - 2);
+      }
+    }
+
+    // score pops
+    for (let i = this.scorePops.length - 1; i >= 0; i--) {
+      const sp = this.scorePops[i];
+      const el = now - sp.start;
+      if (el > 700) { this.scorePops.splice(i, 1); continue; }
+      const p = el / 700;
+      const alpha = 1 - p;
+      const rise = -30 * p;
+      const x = sp.col * T + T / 2;
+      const y = sp.row * T + T / 2 - camY + rise;
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = '#F5C518';
+      ctx.font = 'bold 16px system-ui';
+      ctx.textAlign = 'center';
+      ctx.fillText('+' + sp.pts, x, y);
+      ctx.globalAlpha = 1;
+    }
+
     // player
     const pr = this.playerVisual.row;
     const pc = this.playerVisual.col;
     const px = pc * T + T / 2;
     const py = pr * T + T / 2 - camY;
     // body
-    ctx.fillStyle = '#f5c518';
+    ctx.fillStyle = '#e8e8e8';
     ctx.beginPath();
     ctx.arc(px, py, T * 0.32, 0, Math.PI * 2);
     ctx.fill();
