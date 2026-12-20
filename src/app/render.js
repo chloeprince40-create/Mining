@@ -54,54 +54,90 @@ export class Renderer {
       c.height = h;
       return c;
     };
-    const fill = (c, color) => {
-      const x = c.getContext('2d');
-      x.fillStyle = color;
-      x.fillRect(0, 0, c.width, c.height);
+    const rr = (x, r, x0, y0, w, h) => {
+      x.beginPath();
+      if (x.roundRect) x.roundRect(x0, y0, w, h, r);
+      else x.rect(x0, y0, w, h);
     };
-    // dirt variants
+    // dirt variants: soil with texture, rounded corners, soft inner shadow
     for (let v = 0; v < 4; v++) {
       const c = off(T, T);
       const x = c.getContext('2d');
-      x.fillStyle = ['#7a5538', '#855e40', '#704e32', '#8f6848'][v];
-      if (x.roundRect) { x.beginPath(); x.roundRect(1, 1, T - 2, T - 2, 4); x.fill(); }
-      else x.fillRect(0, 0, T, T);
+      const base = ['#6b4a30', '#74503a', '#624228', '#7d5840'][v];
+      rr(x, 4, 1, 1, T - 2, T - 2);
+      x.fillStyle = base;
+      x.fill();
+      // inner shadow
+      x.fillStyle = 'rgba(0,0,0,0.25)';
+      rr(x, 4, 1, 1, T - 2, 3);
+      x.fill();
       // specks
-      for (let i = 0; i < 6; i++) {
-        const px = (v * 7 + i * 13) % (T - 4) + 2;
-        const py = (v * 11 + i * 17) % (T - 4) + 2;
-        x.fillStyle = i % 2 ? '#3a2818' : '#a07a58';
+      for (let i = 0; i < 8; i++) {
+        const px = (v * 7 + i * 13) % (T - 5) + 2;
+        const py = (v * 11 + i * 17) % (T - 5) + 2;
+        x.fillStyle = i % 2 ? '#3a2818' : '#9a7a58';
         x.fillRect(px, py, 2, 2);
       }
       this.sprites['dirt' + v] = c;
     }
-    // rock
+    // mined tunnel: dark tunnel with pick marks
+    {
+      const c = off(T, T);
+      const x = c.getContext('2d');
+      x.fillStyle = '#1a120e';
+      x.fillRect(0, 0, T, T);
+      x.strokeStyle = 'rgba(255,255,255,0.08)';
+      x.lineWidth = 1;
+      for (let i = 0; i < 3; i++) {
+        x.beginPath();
+        x.moveTo(2, 3 + i * (T / 4));
+        x.lineTo(T - 2, 6 + i * (T / 4));
+        x.stroke();
+      }
+      this.sprites.empty = c;
+    }
+    // rock: grey boulder with facets/cracks
     for (let v = 0; v < 2; v++) {
       const c = off(T, T);
       const x = c.getContext('2d');
-      x.fillStyle = v ? '#6a6a6a' : '#5e5e5e';
-      if (x.roundRect) { x.beginPath(); x.roundRect(1, 1, T - 2, T - 2, 4); x.fill(); }
-      else x.fillRect(0, 0, T, T);
-      x.strokeStyle = '#333';
+      const g = x.createLinearGradient(0, 0, T, T);
+      g.addColorStop(0, v ? '#7a7a7a' : '#6e6e6e');
+      g.addColorStop(1, v ? '#4a4a4a' : '#444444');
+      rr(x, 4, 1, 1, T - 2, T - 2);
+      x.fillStyle = g;
+      x.fill();
+      x.strokeStyle = 'rgba(0,0,0,0.6)';
       x.lineWidth = 1;
       x.beginPath();
-      x.moveTo(2, 2);
-      x.lineTo(T - 3, T / 2);
-      x.lineTo(4, T - 2);
+      x.moveTo(T * 0.25, T * 0.15);
+      x.lineTo(T * 0.55, T * 0.5);
+      x.lineTo(T * 0.3, T * 0.85);
       x.stroke();
+      x.beginPath();
+      x.moveTo(T * 0.6, T * 0.2);
+      x.lineTo(T * 0.8, T * 0.6);
+      x.stroke();
+      // facet highlight
+      x.fillStyle = 'rgba(255,255,255,0.12)';
+      x.beginPath();
+      x.moveTo(T * 0.2, T * 0.2);
+      x.lineTo(T * 0.5, T * 0.15);
+      x.lineTo(T * 0.4, T * 0.45);
+      x.closePath();
+      x.fill();
       this.sprites['rock' + v] = c;
     }
-    // gems as shapes with white outline
+    // gems: faceted jewels with cut lines and sparkle
     const gemColors = ['#E4572E', '#2E86DE', '#F5C518', '#2ECC71'];
     const shapes = ['tri', 'circ', 'sq', 'dia'];
     for (let i = 0; i < 4; i++) {
       const c = off(T, T);
       const x = c.getContext('2d');
+      const m = T * 0.18, s = T * 0.64;
+      // base shape
       x.fillStyle = gemColors[i];
       x.strokeStyle = 'rgba(255,255,255,0.9)';
       x.lineWidth = 1.5;
-      const m = T * 0.2,
-        s = T * 0.6;
       if (shapes[i] === 'tri') {
         x.beginPath();
         x.moveTo(T / 2, m);
@@ -128,44 +164,76 @@ export class Renderer {
         x.fill();
         x.stroke();
       }
-      // facet highlight
-      x.fillStyle = 'rgba(255,255,255,0.35)';
+      // cut lines
+      x.strokeStyle = 'rgba(255,255,255,0.45)';
+      x.lineWidth = 1;
       x.beginPath();
-      x.arc(T * 0.4, T * 0.35, T * 0.12, 0, Math.PI * 2);
+      x.moveTo(T / 2, m);
+      x.lineTo(T / 2, T - m);
+      x.stroke();
+      x.beginPath();
+      x.moveTo(m, T / 2);
+      x.lineTo(T - m, T / 2);
+      x.stroke();
+      // sparkle
+      x.fillStyle = 'rgba(255,255,255,0.85)';
+      x.beginPath();
+      x.arc(T * 0.38, T * 0.32, 1.5, 0, Math.PI * 2);
       x.fill();
       this.sprites['gem' + i] = c;
     }
-    // battery
+    // battery: battery shape with + terminal and charge level
     {
       const c = off(T, T);
       const x = c.getContext('2d');
+      // body
+      rr(x, 3, T * 0.18, T * 0.32, T * 0.6, T * 0.36);
+      x.fillStyle = '#1e3a2a';
+      x.fill();
+      x.strokeStyle = '#2ECC71';
+      x.lineWidth = 1.5;
+      x.stroke();
+      // charge level
+      rr(x, 2, T * 0.22, T * 0.36, T * 0.52, T * 0.28);
       x.fillStyle = '#2ECC71';
-      x.fillRect(T * 0.2, T * 0.3, T * 0.6, T * 0.4);
+      x.fill();
+      // + terminal
+      x.fillStyle = '#2ECC71';
+      x.fillRect(T * 0.42, T * 0.2, T * 0.16, T * 0.14);
       x.fillStyle = '#fff';
-      x.fillRect(T * 0.45, T * 0.2, T * 0.1, T * 0.15);
+      x.fillRect(T * 0.47, T * 0.22, T * 0.06, T * 0.1);
+      x.fillRect(T * 0.44, T * 0.25, T * 0.12, T * 0.04);
       this.sprites.battery = c;
     }
-    // lava 2 frames
+    // lava: dark crust with bright molten glow and bubbles
     for (let f = 0; f < 2; f++) {
       const c = off(T, T);
       const x = c.getContext('2d');
-      x.fillStyle = f ? '#ff6b35' : '#e63946';
+      x.fillStyle = '#2a1410';
       x.fillRect(0, 0, T, T);
-      x.fillStyle = f ? '#ff9f1c' : '#ff4d6d';
+      // crust patches
+      x.fillStyle = '#3a1f14';
+      for (let i = 0; i < 4; i++) {
+        const px = (i * 11 + f * 3) % (T - 6);
+        const py = (i * 7 + f * 5) % (T - 6);
+        x.fillRect(px, py, 5, 4);
+      }
+      // molten glow
+      const glow = x.createRadialGradient(T / 2, T / 2, 2, T / 2, T / 2, T * 0.6);
+      glow.addColorStop(0, f ? 'rgba(255,180,60,0.9)' : 'rgba(255,120,40,0.9)');
+      glow.addColorStop(1, 'rgba(230,57,70,0)');
+      x.fillStyle = glow;
+      x.fillRect(0, 0, T, T);
+      // bubbles
+      x.fillStyle = f ? '#ff9f1c' : '#ff6b35';
       for (let i = 0; i < 3; i++) {
-        const px = (i * 9 + f * 4) % (T - 4);
-        const py = (i * 7 + f * 3) % (T - 4);
-        x.fillRect(px, py, 3, 3);
+        const bx = (i * 9 + f * 4) % (T - 6) + 3;
+        const by = (i * 7 + f * 3) % (T - 6) + 3;
+        x.beginPath();
+        x.arc(bx, by, 2, 0, Math.PI * 2);
+        x.fill();
       }
       this.sprites['lava' + f] = c;
-    }
-    // empty/tunnel
-    {
-      const c = off(T, T);
-      const x = c.getContext('2d');
-      x.fillStyle = '#2a1e16';
-      x.fillRect(0, 0, T, T);
-      this.sprites.empty = c;
     }
   }
 
@@ -402,25 +470,39 @@ export class Renderer {
         neighbors.push({ nr, nc });
       }
       const pulse = 0.5 + 0.5 * Math.sin(now / 200);
-      ctx.strokeStyle = `rgba(245,197,24,${0.4 + 0.4 * pulse})`;
-      ctx.lineWidth = 2;
       for (const { nr, nc } of neighbors) {
         const x = nc * T;
         const y = nr * T - camY;
+        const tile = state.mined.has(nr * 7 + nc) ? 0 : state.tileAt(state.seed, nr, nc);
+        let edgeColor = `rgba(245,197,24,${0.4 + 0.4 * pulse})`;
+        if (tile === 3) edgeColor = 'rgba(230,57,70,0.85)';
+        else if (tile === 2) edgeColor = 'rgba(150,150,150,0.85)';
+        ctx.strokeStyle = edgeColor;
+        ctx.lineWidth = 2;
         ctx.strokeRect(x + 1, y + 1, T - 2, T - 2);
         // cost badge
-        const tile = state.mined.has(nr * 7 + nc) ? 0 : state.tileAt(state.seed, nr, nc);
         let cost = 1;
         if (tile === 2) cost = 3;
         else if (tile === 3) cost = 5;
         else if (tile === 4) cost = 1;
         const isDanger = tile === 2 || tile === 3;
         ctx.fillStyle = isDanger ? 'rgba(230,57,70,0.85)' : 'rgba(0,0,0,0.55)';
-        ctx.fillRect(x + T - 14, y + 2, 12, 12);
+        ctx.fillRect(x + T - 17, y + 2, 15, 12);
+        // lightning icon
+        ctx.fillStyle = '#F5C518';
+        ctx.beginPath();
+        ctx.moveTo(x + T - 15, y + 3);
+        ctx.lineTo(x + T - 12, y + 7);
+        ctx.lineTo(x + T - 14, y + 7);
+        ctx.lineTo(x + T - 11, y + 13);
+        ctx.lineTo(x + T - 14, y + 9);
+        ctx.lineTo(x + T - 12, y + 9);
+        ctx.closePath();
+        ctx.fill();
         ctx.fillStyle = '#fff';
         ctx.font = 'bold 9px system-ui';
         ctx.textAlign = 'center';
-        ctx.fillText(String(cost), x + T - 8, y + 11);
+        ctx.fillText(String(cost), x + T - 6, y + 11);
       }
     }
 
@@ -442,42 +524,63 @@ export class Renderer {
       ctx.globalAlpha = 1;
     }
 
-    // player (miner) with strong silhouette + lamp glow
+    // player (miner) real character with warm glow
     const pr = this.playerVisual.row;
     const pc = this.playerVisual.col;
     const px = pc * T + T / 2;
     const py = pr * T + T / 2 - camY;
-    // glow
-    ctx.shadowColor = 'rgba(245,197,24,0.6)';
-    ctx.shadowBlur = T * 0.6;
-    // body (bright silhouette)
-    ctx.fillStyle = '#ff8a3d';
+    // warm glow
+    ctx.shadowColor = 'rgba(245,197,24,0.7)';
+    ctx.shadowBlur = T * 0.8;
+    ctx.fillStyle = 'rgba(245,197,24,0.15)';
     ctx.beginPath();
-    ctx.arc(px, py + T * 0.05, T * 0.3, 0, Math.PI * 2);
+    ctx.arc(px, py, T * 0.6, 0, Math.PI * 2);
     ctx.fill();
     ctx.shadowBlur = 0;
+    // jacket body
+    ctx.fillStyle = '#E4572E';
+    ctx.beginPath();
+    ctx.roundRect ? ctx.roundRect(px - T * 0.22, py - T * 0.05, T * 0.44, T * 0.35, 4) : ctx.rect(px - T * 0.22, py - T * 0.05, T * 0.44, T * 0.35);
+    ctx.fill();
     ctx.strokeStyle = '#1a120e';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 1.5;
     ctx.stroke();
+    // arms
+    ctx.fillStyle = '#E4572E';
+    ctx.fillRect(px - T * 0.3, py, T * 0.1, T * 0.2);
+    ctx.fillRect(px + T * 0.2, py, T * 0.1, T * 0.2);
+    // face
+    ctx.fillStyle = '#f2d6b3';
+    ctx.beginPath();
+    ctx.arc(px, py - T * 0.18, T * 0.16, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#1a120e';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    // beard
+    ctx.fillStyle = '#5a3a1e';
+    ctx.beginPath();
+    ctx.arc(px, py - T * 0.12, T * 0.12, 0, Math.PI);
+    ctx.fill();
     // helmet
     ctx.fillStyle = '#f5c518';
     ctx.beginPath();
-    ctx.arc(px, py - T * 0.18, T * 0.24, Math.PI, 0);
+    ctx.arc(px, py - T * 0.28, T * 0.2, Math.PI, 0);
     ctx.fill();
     ctx.strokeStyle = '#1a120e';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 1.5;
     ctx.stroke();
-    // lamp glow
+    // lamp
     ctx.shadowColor = 'rgba(255,247,214,0.9)';
     ctx.shadowBlur = T * 0.5;
     ctx.fillStyle = '#fff7d6';
     ctx.beginPath();
-    ctx.arc(px, py - T * 0.22, T * 0.09, 0, Math.PI * 2);
+    ctx.arc(px, py - T * 0.3, T * 0.07, 0, Math.PI * 2);
     ctx.fill();
     ctx.shadowBlur = 0;
     ctx.fillStyle = '#f5c518';
     ctx.beginPath();
-    ctx.arc(px, py - T * 0.22, T * 0.05, 0, Math.PI * 2);
+    ctx.arc(px, py - T * 0.3, T * 0.04, 0, Math.PI * 2);
     ctx.fill();
 
     // vignette

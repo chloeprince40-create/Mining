@@ -16,6 +16,8 @@ let S = store.load();
 let renderer = null;
 let game = null; // { state, practice, date, salt, moves, prevTunnel, tutorial, endedAt }
 let mode = 'home';
+const _D = 'Now dig as deep as you can.';
+const TUTORIAL_PROMPTS = ['Tap the middle to dig down.','A gem! +1 point.','Take the next gem of the same shape.','A chain of 5 gives x2.','A battery gives +20 energy.','Rock costs 3.','Lava costs 5 and breaks your chain.',_D,_D,_D,_D,_D,_D,_D,_D,_D];
 let rafId = 0;
 let lastTick = 0;
 let toastTimer = null;
@@ -148,6 +150,8 @@ function persist() {
 }
 
 function goHome() {
+  const tp = $('tutorialPrompt');
+  if (tp) tp.style.display = 'none';
   mode = 'home';
   game = null;
   stopLoop();
@@ -174,7 +178,7 @@ function refreshHome() {
       playBtn.innerHTML = ui.icon('lock', 28);
       playBtn.disabled = true;
     } else {
-      playBtn.innerHTML = ui.icon('play', 28);
+      playBtn.innerHTML = ui.icon('play', 28) + ' Play';
       playBtn.disabled = false;
     }
   }
@@ -187,26 +191,17 @@ function refreshHome() {
   }
   const rankEl = $('homeRank');
   if (rankEl) rankEl.innerHTML = '';
-  // legend
+  // legend with labels
   const leg = $('legend');
   if (leg) {
     leg.innerHTML = '';
-    leg.style.display = 'flex';
-    leg.style.flexWrap = 'wrap';
-    leg.style.gap = '10px';
-    leg.style.justifyContent = 'center';
-    leg.style.padding = '8px 12px';
-    leg.style.borderRadius = '12px';
-    leg.style.background = 'rgba(26,20,16,0.55)';
     const items = [
-      { i: 'energy', t: '35' },
-      { i: 'gem', t: 'x1' },
-      { i: 'gem', t: 'x2' },
-      { i: 'gem', t: 'x3' },
-      { i: 'battery', t: '+20' },
-      { i: 'rock', t: '3' },
-      { i: 'lava', t: '5' },
-      { i: 'depth', t: '5m' },
+      { i: 'energy', t: 'Dirt 1' },
+      { i: 'rock', t: 'Rock 3' },
+      { i: 'lava', t: 'Lava 5' },
+      { i: 'battery', t: 'Battery +20' },
+      { i: 'gem', t: 'x2 at 5' },
+      { i: 'gem', t: 'x3 at 10' },
     ];
     for (const it of items) {
       const s = document.createElement('span');
@@ -214,16 +209,12 @@ function refreshHome() {
       s.style.alignItems = 'center';
       s.style.gap = '4px';
       s.style.fontSize = '13px';
-      s.innerHTML = ui.icon(it.i, 20) + ' ' + it.t;
+      s.innerHTML = ui.icon(it.i, 18) + ' ' + it.t;
       leg.appendChild(s);
     }
   }
   if (rankEl) {
-    const c0 = countEl(0);
-    rankEl.appendChild(c0);
-    const s0 = document.createElement('span');
-    s0.textContent = ' 0';
-    rankEl.appendChild(s0);
+    rankEl.innerHTML = '';
   }
   updateCountdown();
   // fetch country rank
@@ -332,6 +323,8 @@ function startRun(practice) {
   if (hudEl2) hudEl2.style.display = '';
   const chainEl2 = document.querySelector('.chainBarWrap');
   if (chainEl2) chainEl2.style.display = '';
+  const tp2 = $('tutorialPrompt');
+  if (tp2) tp2.style.display = 'none';
   renderer.setGame(game);
   renderer.playerVisual.row = game.state.row;
   renderer.playerVisual.col = game.state.col;
@@ -419,8 +412,12 @@ function applyMove(dir, auto = false) {
     if (e.type === 'move' && e.tile >= 5 && e.tile <= 8) {
       audio.soundGem(e.tile - 5, game.state.chain.len);
       renderer.notifyGem(e.row, e.col, e.tile - 5, game.state.chain.len);
-      renderer.notifyScorePop(e.pts, e.row, e.col);
       haptic(10);
+    }
+    if (e.type === 'gem') {
+      // pts live on the gem event, not the move event
+      // find the miner's current tile for the popup position
+      renderer.notifyScorePop(e.pts, game.state.row, game.state.col);
     }
     if (e.type === 'move' && e.tile === 4) audio.soundBattery();
     if (e.type === 'move' && e.tile === 3) {
@@ -464,6 +461,7 @@ function applyMove(dir, auto = false) {
     }
     game.tutorialExpected = game.tutorialSeq[game.tutorialStep];
     updateTutorialHand();
+    updateTutorialPrompt();
   }
   // consume attempt on first move
   if (game.moves.length === 1) consumeAttemptIfNeeded();
@@ -505,6 +503,8 @@ function applyMove(dir, auto = false) {
 }
 
 function onRunEnd() {
+  const tp = $('tutorialPrompt');
+  if (tp) tp.style.display = 'none';
   audio.soundRunEnd();
   haptic(60);
   mode = 'dead';
@@ -580,22 +580,37 @@ function renderDeadCard() {
   const sc = $('deadScore');
   if (sc) sc.textContent = String(game.state.score);
   const dep = $('deadDepth');
-  if (dep) dep.textContent = game.state.depth + 'm';
+  if (dep) dep.textContent = (game.state.depth * CONFIG.metersPerRow) + ' m deep';
   const lng = $('deadLongest');
-  if (lng) lng.textContent = '🔗' + game.state.longest;
+  if (lng) lng.textContent = 'Best chain ' + (game.state.longest || 0);
   const dr = $('deadRank');
   if (dr) {
     dr.innerHTML = '';
     const ctry = S.country;
-    const c0 = countEl(0);
-    dr.appendChild(c0);
-    const s0 = document.createElement('span');
-    s0.textContent = ' 0';
-    dr.appendChild(s0);
     if (ctry) {
+      const fi = flagImg(ctry);
+      if (fi) dr.appendChild(fi);
+      const s = document.createElement('span');
+      s.textContent = ' ...';
+      dr.appendChild(s);
       net.fetchDaily(game.date || todayUtc()).then((data) => {
         if (!dr) return;
-        renderRankSlot(dr, data, ctry);
+        dr.innerHTML = '';
+        const fi2 = flagImg(ctry);
+        if (fi2) dr.appendChild(fi2);
+        const countries = (data && data.countries) || [];
+        const ranked = countries.filter((c) => (c.n || 0) >= ((data && data.minPlayers) || 5)).slice().sort((a, b) => (b.shrunk || b.avg || 0) - (a.shrunk || a.avg || 0));
+        const idx = ranked.findIndex((c) => c.c === ctry);
+        const own = countries.find((c) => c.c === ctry);
+        const rankText = document.createElement('span');
+        if (own && idx >= 0) {
+          rankText.textContent = ' #' + (idx + 1) + ' of ' + ranked.length + ' average ' + Math.round(own.shrunk != null ? own.shrunk : (own.avg || 0));
+        } else if (own) {
+          rankText.textContent = ' ' + (own.n || 0) + ' players  average ' + Math.round(own.avg || 0);
+        } else {
+          rankText.textContent = ' 0 players  average 0';
+        }
+        dr.appendChild(rankText);
       }).catch(() => {});
     }
   }
@@ -696,6 +711,14 @@ async function flushPending() {
   persist();
 }
 
+function updateTutorialPrompt() {
+  const el = $('tutorialPrompt');
+  if (!el || !game || !game.tutorial) return;
+  const idx = Math.min(TUTORIAL_PROMPTS.length - 1, game.tutorialStep || 0);
+  el.textContent = TUTORIAL_PROMPTS[idx];
+  el.style.display = 'block';
+}
+
 function updateTutorialHand() {
   const hand = $('hand');
   if (!hand || !game) return;
@@ -759,66 +782,7 @@ function startTutorial() {
   game.tutorialSeq = [2, 1, 0, 2, 2, 1, 2, 2, 2, 2, 1, 2, 2, 0, 0, 2];
   game.tutorialExpected = game.tutorialSeq[0];
   updateTutorialHand();
-}
-
-function runTutorialScript() {
-  // ghost hand taps middle 3 times, then right, then down onto battery
-  const hand = $('hand');
-  const seq = [
-    { zone: 'mid', delay: 600 },
-    { zone: 'mid', delay: 600 },
-    { zone: 'mid', delay: 600 },
-    { zone: 'right', delay: 800 },
-    { zone: 'down', delay: 800 },
-  ];
-  let i = 0;
-  function showHand(zone) {
-    if (!hand) return;
-    const rect = renderer.canvas.getBoundingClientRect();
-    const T = renderer.T;
-    let x, y;
-    if (zone === 'mid') {
-      x = rect.left + rect.width / 2;
-      y = rect.top + rect.height * 0.5;
-    } else if (zone === 'right') {
-      x = rect.left + (rect.width * 2) / 3;
-      y = rect.top + rect.height * 0.5;
-    } else {
-      x = rect.left + rect.width / 2;
-      y = rect.top + rect.height * 0.66;
-    }
-    hand.style.left = x + 'px';
-    hand.style.top = y + 'px';
-    hand.classList.add('show');
-  }
-  function hideHand() {
-    if (hand) hand.classList.remove('show');
-  }
-  function stepSeq() {
-    if (i >= seq.length) {
-      hideHand();
-      S.tutorialDone = true;
-      persist();
-      goHome();
-      return;
-    }
-    const s = seq[i];
-    showHand(s.zone);
-    setTimeout(() => {
-      hideHand();
-      // perform move
-      let dir = 2; // down
-      if (s.zone === 'mid') dir = 2;
-      if (s.zone === 'right') dir = 1;
-      if (s.zone === 'down') dir = 2;
-      // for right zone tap right
-      if (s.zone === 'right') dir = 1;
-      applyMove(dir, true);
-      i++;
-      setTimeout(stepSeq, 400);
-    }, s.delay);
-  }
-  setTimeout(stepSeq, 800);
+  updateTutorialPrompt();
 }
 
 function openCountry() {
@@ -1080,9 +1044,9 @@ function boot() {
 
   // wire buttons
   const playBtn = $('playBtn');
-  if (playBtn) { playBtn.innerHTML = ui.icon('play', 28); playBtn.addEventListener('click', handlePlay); }
+  if (playBtn) { playBtn.innerHTML = ui.icon('play', 28) + ' Play'; playBtn.addEventListener('click', handlePlay); }
   const practiceBtn = $('practiceBtn');
-  if (practiceBtn) { practiceBtn.innerHTML = ui.icon('practice', 22); practiceBtn.addEventListener('click', handlePractice); }
+  if (practiceBtn) { practiceBtn.innerHTML = ui.icon('practice', 18) + ' Practice'; practiceBtn.addEventListener('click', handlePractice); }
   const soundBtn = $('soundBtn');
   if (soundBtn) {
     soundBtn.addEventListener('click', () => {
@@ -1095,25 +1059,41 @@ function boot() {
   }
   audio.setMuted(S.mute);
   const flagBtn = $('flagBtn');
-  if (flagBtn) { flagBtn.innerHTML = ui.icon('flag' , 22); flagBtn.addEventListener('click', openPicker); }
+  if (flagBtn) { flagBtn.innerHTML = ui.icon('flag', 18) + ' Country'; flagBtn.addEventListener('click', openPicker); }
   const countryBtn = $('countryBtn');
-  if (countryBtn) { countryBtn.innerHTML = ui.icon('country', 22); countryBtn.addEventListener('click', openCountry); }
+  if (countryBtn) { countryBtn.innerHTML = ui.icon('globe', 18) + ' Countries'; countryBtn.addEventListener('click', openCountry); }
+  const howtoBtn = $('howtoBtn');
+  if (howtoBtn) { howtoBtn.innerHTML = ui.icon('home', 18) + ' How to play'; howtoBtn.addEventListener('click', () => { ui.showScreen('howto'); }); }
+  const howtoBack = $('howtoBack');
+  if (howtoBack) { howtoBack.innerHTML = ui.icon('home', 18) + ' Home'; howtoBack.addEventListener('click', goHome); }
+  const homeSoundBtn = $('homeSoundBtn');
+  if (homeSoundBtn) {
+    homeSoundBtn.innerHTML = S.mute ? ui.icon('soundOff', 18) + ' Sound' : ui.icon('sound', 18) + ' Sound';
+    homeSoundBtn.addEventListener('click', () => {
+      S.mute = !S.mute;
+      audio.setMuted(S.mute);
+      homeSoundBtn.innerHTML = S.mute ? ui.icon('soundOff', 18) + ' Sound' : ui.icon('sound', 18) + ' Sound';
+      const sb = $('soundBtn');
+      if (sb) sb.innerHTML = S.mute ? ui.icon('soundOff', 16) : ui.icon('sound', 16);
+      persist();
+    });
+  }
   const homeBtn = $('homeBtn');
-  if (homeBtn) { homeBtn.innerHTML = ui.icon('home', 22); homeBtn.addEventListener('click', goHome); }
+  if (homeBtn) { homeBtn.innerHTML = ui.icon('home', 18) + ' Home'; homeBtn.addEventListener('click', goHome); }
   const againBtn = $('againBtn');
-  if (againBtn) { againBtn.innerHTML = ui.icon('retry', 22); againBtn.addEventListener('click', handleAgain); }
+  if (againBtn) { againBtn.innerHTML = ui.icon('retry', 18) + ' Try again'; againBtn.addEventListener('click', handleAgain); }
   const shareBtn = $('shareBtn');
-  if (shareBtn) { shareBtn.innerHTML = ui.icon('share', 22); shareBtn.addEventListener('click', handleShare); }
+  if (shareBtn) { shareBtn.innerHTML = ui.icon('share', 18) + ' Share'; shareBtn.addEventListener('click', handleShare); }
   const strip = $('deadChainStrip');
   if (strip) strip.addEventListener('click', replayRun);
   const replayEl = $('replay');
   if (replayEl) replayEl.addEventListener('click', replayRun);
   const countriesBtn = $('countriesBtn');
-  if (countriesBtn) { countriesBtn.innerHTML = ui.icon('globe', 22); countriesBtn.addEventListener('click', openCountry); }
+  if (countriesBtn) { countriesBtn.innerHTML = ui.icon('globe', 18) + ' Countries'; countriesBtn.addEventListener('click', openCountry); }
   const pickerBack = $('pickerBack');
-  if (pickerBack) { pickerBack.innerHTML = ui.icon('home', 18); pickerBack.addEventListener('click', goHome); }
+  if (pickerBack) { pickerBack.innerHTML = ui.icon('home', 18) + ' Home'; pickerBack.addEventListener('click', goHome); }
   const countryBack = $('countryBack');
-  if (countryBack) { countryBack.innerHTML = ui.icon('home', 18); countryBack.addEventListener('click', goHome); }
+  if (countryBack) { countryBack.innerHTML = ui.icon('home', 18) + ' Home'; countryBack.addEventListener('click', goHome); }
 
   // resume run
   if (resumeRunIfAny() && S.run) {
@@ -1180,6 +1160,20 @@ function boot() {
   if (mode === 'home') goHome();
   else if (mode === 'play' && game && game.state && game.state.over) onRunEnd();
   else if (mode === 'play') startLoop();
+  // fill how-to-play icons
+  const hicons = [
+    ui.icon('energy', 18),
+    ui.icon('energy', 18),
+    ui.icon('gem', 18),
+    ui.icon('gem', 18),
+    ui.icon('battery', 18),
+    ui.icon('depth', 18),
+  ];
+  for (let i = 1; i <= 6; i++) {
+    const el = $('howtoIcon' + i);
+    if (el) el.innerHTML = hicons[i - 1];
+  }
+
   // periodic countdown
   setInterval(updateCountdown, 30000);
 }

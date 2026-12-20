@@ -140,6 +140,11 @@ Known run (tutorial seed `vein1|tutorial|0`, moves down,down,down,right,down):
 - Animation loop stops when idle.
 - Server: per-country totals, /api/daily cached 60s, duplicate-submission protection, permanent errors not retried, country from IP.
 
+## Redesign pass (Dec 20, third)
+
+### UI text allowed
+- Override of the earlier "no UI text" rule: short plain English labels and a short how-to-play are now allowed for VEIN. Everything else stays forbidden (no ads, accounts, payments, scripts, analytics, web fonts). System font stack only. English only. Text must be short and few. Logged here per the redesign request.
+
 ## Bugfix pass (Dec 20, second)
 
 - Dug tiles: sprite chosen before draw; mined cells always render empty tunnel (gem removed).
