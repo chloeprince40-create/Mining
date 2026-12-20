@@ -1,0 +1,385 @@
+// Canvas 2D renderer. Pure view: reads a game object and draws.
+export class Renderer {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.T = 32;
+    this.cssW = 0;
+    this.cssH = 0;
+    this.camY = 0; // world px
+    this.camTarget = 0;
+    this.playerVisual = { row: 0, col: 3, t: 1 };
+    this.moveAnim = null; // {fromRow,fromCol,toRow,toCol,start, dur:0.09}
+    this.gems = []; // {x,y,t0}
+    this.shake = 0;
+    this.shakeT = 0;
+    this.reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.particles = [];
+    this.maxParticles = 80;
+    this.sprites = {};
+    this.lastFrame = 0;
+    this.frameTimes = [];
+    this.lowDpr = false;
+    this.resize();
+    window.addEventListener('resize', () => this.resize());
+  }
+
+  resize() {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    this.T = Math.floor(Math.min(w, 480) / 7);
+    if (this.T < 20) this.T = 20;
+    this.cssW = this.T * 7;
+    this.cssH = h;
+    this.canvas.style.width = this.cssW + 'px';
+    this.canvas.style.height = this.cssH + 'px';
+    this.canvas.style.left = (w - this.cssW) / 2 + 'px';
+    this.canvas.style.top = '0px';
+    this.dpr = this.lowDpr ? 1 : Math.min(window.devicePixelRatio || 1, 2);
+    this.canvas.width = Math.floor(this.cssW * this.dpr);
+    this.canvas.height = Math.floor(this.cssH * this.dpr);
+    this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    this.ctx.imageSmoothingEnabled = false;
+    this.buildSprites();
+  }
+
+  buildSprites() {
+    const T = this.T;
+    const off = (w, h) => {
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      return c;
+    };
+    const fill = (c, color) => {
+      const x = c.getContext('2d');
+      x.fillStyle = color;
+      x.fillRect(0, 0, c.width, c.height);
+    };
+    // dirt variants
+    for (let v = 0; v < 4; v++) {
+      const c = off(T, T);
+      const x = c.getContext('2d');
+      x.fillStyle = ['#7a5538', '#855e40', '#704e32', '#8f6848'][v];
+      x.fillRect(0, 0, T, T);
+      // specks
+      for (let i = 0; i < 6; i++) {
+        const px = (v * 7 + i * 13) % T;
+        const py = (v * 11 + i * 17) % T;
+        x.fillStyle = i % 2 ? '#3a2818' : '#7a5a3a';
+        x.fillRect(px, py, 2, 2);
+      }
+      this.sprites['dirt' + v] = c;
+    }
+    // rock
+    for (let v = 0; v < 2; v++) {
+      const c = off(T, T);
+      const x = c.getContext('2d');
+      x.fillStyle = v ? '#6a6a6a' : '#5e5e5e';
+      x.fillRect(0, 0, T, T);
+      x.strokeStyle = '#333';
+      x.lineWidth = 1;
+      x.beginPath();
+      x.moveTo(2, 2);
+      x.lineTo(T - 3, T / 2);
+      x.lineTo(4, T - 2);
+      x.stroke();
+      this.sprites['rock' + v] = c;
+    }
+    // gems as shapes with white outline
+    const gemColors = ['#E4572E', '#2E86DE', '#F5C518', '#2ECC71'];
+    const shapes = ['tri', 'circ', 'sq', 'dia'];
+    for (let i = 0; i < 4; i++) {
+      const c = off(T, T);
+      const x = c.getContext('2d');
+      x.fillStyle = gemColors[i];
+      x.strokeStyle = '#fff';
+      x.lineWidth = 2;
+      const m = T * 0.2,
+        s = T * 0.6;
+      if (shapes[i] === 'tri') {
+        x.beginPath();
+        x.moveTo(T / 2, m);
+        x.lineTo(T - m, T - m);
+        x.lineTo(m, T - m);
+        x.closePath();
+        x.fill();
+        x.stroke();
+      } else if (shapes[i] === 'circ') {
+        x.beginPath();
+        x.arc(T / 2, T / 2, s / 2, 0, Math.PI * 2);
+        x.fill();
+        x.stroke();
+      } else if (shapes[i] === 'sq') {
+        x.fillRect(m, m, s, s);
+        x.strokeRect(m, m, s, s);
+      } else {
+        x.beginPath();
+        x.moveTo(T / 2, m);
+        x.lineTo(T - m, T / 2);
+        x.lineTo(T / 2, T - m);
+        x.lineTo(m, T / 2);
+        x.closePath();
+        x.fill();
+        x.stroke();
+      }
+      this.sprites['gem' + i] = c;
+    }
+    // battery
+    {
+      const c = off(T, T);
+      const x = c.getContext('2d');
+      x.fillStyle = '#2ECC71';
+      x.fillRect(T * 0.2, T * 0.3, T * 0.6, T * 0.4);
+      x.fillStyle = '#fff';
+      x.fillRect(T * 0.45, T * 0.2, T * 0.1, T * 0.15);
+      this.sprites.battery = c;
+    }
+    // lava 2 frames
+    for (let f = 0; f < 2; f++) {
+      const c = off(T, T);
+      const x = c.getContext('2d');
+      x.fillStyle = f ? '#ff6b35' : '#e63946';
+      x.fillRect(0, 0, T, T);
+      x.fillStyle = f ? '#ff9f1c' : '#ff4d6d';
+      for (let i = 0; i < 3; i++) {
+        const px = (i * 9 + f * 4) % (T - 4);
+        const py = (i * 7 + f * 3) % (T - 4);
+        x.fillRect(px, py, 3, 3);
+      }
+      this.sprites['lava' + f] = c;
+    }
+    // empty/tunnel
+    {
+      const c = off(T, T);
+      const x = c.getContext('2d');
+      x.fillStyle = '#2a1e16';
+      x.fillRect(0, 0, T, T);
+      this.sprites.empty = c;
+    }
+  }
+
+  setGame(game) {
+    this.game = game;
+    if (game && game.state) {
+      this.playerVisual.row = game.state.row;
+      this.playerVisual.col = game.state.col;
+      this.playerVisual.t = 1;
+    }
+  }
+
+  notifyMove(fromRow, fromCol, toRow, toCol) {
+    if (this.reduced) {
+      this.playerVisual.row = toRow;
+      this.playerVisual.col = toCol;
+      this.playerVisual.t = 1;
+      return;
+    }
+    this.moveAnim = { fromRow, fromCol, toRow, toCol, start: performance.now(), dur: 90 };
+    this.playerVisual.row = fromRow;
+    this.playerVisual.col = fromCol;
+    this.playerVisual.t = 0;
+  }
+
+  notifyGem(row, col, color, chainLen) {
+    const T = this.T;
+    this.gems.push({ row, col, color, chainLen, start: performance.now() });
+    // particle
+    if (!this.reduced && this.particles.length < this.maxParticles) {
+      for (let i = 0; i < Math.min(8, 12 - this.particles.length) && this.particles.length < this.maxParticles; i++) {
+        this.particles.push({
+          x: col * T + T / 2,
+          y: row * T + T / 2,
+          vx: (Math.random() - 0.5) * 80,
+          vy: (Math.random() - 0.5) * 80 - 40,
+          life: 0.4,
+          t: performance.now(),
+          color: ['#E4572E', '#2E86DE', '#F5C518', '#2ECC71'][color],
+        });
+      }
+    }
+  }
+
+  notifyShake() {
+    this.shake = 8;
+    this.shakeT = performance.now();
+  }
+
+  tick(now) {
+    const dt = this.lastFrame ? (now - this.lastFrame) / 1000 : 0.016;
+    this.lastFrame = now;
+    // performance fallback
+    this.frameTimes.push(dt);
+    if (this.frameTimes.length > 60) {
+      const avg = this.frameTimes.reduce((a, b) => a + b, 0) / this.frameTimes.length;
+      if (avg > 0.02 && !this.lowDpr) {
+        this.lowDpr = true;
+        this.resize();
+      }
+      this.frameTimes = [];
+    }
+
+    if (this.moveAnim) {
+      const el = now - this.moveAnim.start;
+      const p = Math.min(1, el / this.moveAnim.dur);
+      const e = 1 - Math.pow(1 - p, 3);
+      this.playerVisual.row = this.moveAnim.fromRow + (this.moveAnim.toRow - this.moveAnim.fromRow) * e;
+      this.playerVisual.col = this.moveAnim.fromCol + (this.moveAnim.toCol - this.moveAnim.fromCol) * e;
+      this.playerVisual.t = p;
+      if (p >= 1) {
+        this.playerVisual.row = this.moveAnim.toRow;
+        this.playerVisual.col = this.moveAnim.toCol;
+        this.moveAnim = null;
+      }
+    }
+
+    // camera
+    if (this.game && this.game.state) {
+      const T = this.T;
+      const target = this.playerVisual.row * T - this.cssH * 0.35;
+      this.camTarget = target;
+      const k = 1 - Math.exp(-dt * 12);
+      this.camY += (this.camTarget - this.camY) * k;
+    }
+    if (this.shake > 0) {
+      const el = now - this.shakeT;
+      if (el > 150) this.shake = 0;
+    }
+  }
+
+  draw(now) {
+    const ctx = this.ctx;
+    const T = this.T;
+    const W = this.cssW;
+    const H = this.cssH;
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = '#1a120e';
+    ctx.fillRect(0, 0, W, H);
+
+    // shake offset
+    let sx = 0,
+      sy = 0;
+    if (this.shake > 0) {
+      const el = now - this.shakeT;
+      const a = 1 - el / 150;
+      sx = (Math.random() - 0.5) * this.shake * a;
+      sy = (Math.random() - 0.5) * this.shake * a;
+    }
+    ctx.save();
+    ctx.translate(sx, sy);
+
+    const game = this.game;
+    if (!game || !game.state) {
+      ctx.restore();
+      return;
+    }
+    const state = game.state;
+    const camY = this.camY;
+    const firstRow = Math.floor(camY / T) - 1;
+    const lastRow = firstRow + Math.ceil(H / T) + 2;
+    const lavaFrame = Math.floor(now / 400) % 2;
+
+    // previous tunnel faint line
+    if (game.prevTunnel && game.prevTunnel.length) {
+      ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let i = 0; i < game.prevTunnel.length; i++) {
+        const p = game.prevTunnel[i];
+        const x = p.col * T + T / 2;
+        const y = p.row * T + T / 2 - camY;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+
+    // draw tiles
+    for (let row = firstRow; row <= lastRow; row++) {
+      for (let col = 0; col < 7; col++) {
+        const tile = state.tileAt(state.seed, row, col);
+        const x = col * T;
+        const y = row * T - camY;
+        if (y + T < 0 || y > H) continue;
+        let sprite = this.sprites.empty;
+        if (tile === 0) sprite = this.sprites.empty;
+        else if (tile === 1) sprite = this.sprites['dirt' + ((row * 7 + col) % 4)];
+        else if (tile === 2) sprite = this.sprites['rock' + ((row + col) % 2)];
+        else if (tile === 3) sprite = this.sprites['lava' + lavaFrame];
+        else if (tile === 4) sprite = this.sprites.battery;
+        else if (tile >= 5 && tile <= 8) sprite = this.sprites['gem' + (tile - 5)];
+        ctx.drawImage(sprite, x, y, T, T);
+        // mined tint
+        if (state.mined && state.mined.has(row * 7 + col)) {
+          ctx.fillStyle = 'rgba(0,0,0,0.15)';
+          ctx.fillRect(x, y, T, T);
+        }
+      }
+    }
+
+    // gem fly animations
+    for (let i = this.gems.length - 1; i >= 0; i--) {
+      const g = this.gems[i];
+      const el = now - g.start;
+      const p = Math.min(1, el / 220);
+      if (p >= 1) {
+        this.gems.splice(i, 1);
+        continue;
+      }
+      const e = 1 - Math.pow(1 - p, 3);
+      const sx = g.col * T + T / 2;
+      const sy = g.row * T + T / 2 - camY;
+      const tx = W / 2;
+      const ty = 36; // chain bar area approx
+      const x = sx + (tx - sx) * e;
+      const y = sy + (ty - sy) * e;
+      const spr = this.sprites['gem' + g.color];
+      const size = T * (1 - 0.6 * e);
+      ctx.drawImage(spr, x - size / 2, y - size / 2, size, size);
+    }
+
+    // particles
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const p = this.particles[i];
+      const el = (now - p.t) / 1000;
+      if (el >= p.life) {
+        this.particles.splice(i, 1);
+        continue;
+      }
+      const a = 1 - el / p.life;
+      p.x += p.vx * 0.016;
+      p.y += p.vy * 0.016;
+      p.vy += 120 * 0.016;
+      ctx.globalAlpha = a;
+      ctx.fillStyle = p.color;
+      ctx.fillRect(p.x - 1.5, p.y - camY - 1.5, 3, 3);
+    }
+    ctx.globalAlpha = 1;
+
+    // player
+    const pr = this.playerVisual.row;
+    const pc = this.playerVisual.col;
+    const px = pc * T + T / 2;
+    const py = pr * T + T / 2 - camY;
+    // body
+    ctx.fillStyle = '#f5c518';
+    ctx.beginPath();
+    ctx.arc(px, py, T * 0.32, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    // pickaxe
+    ctx.strokeStyle = '#ccc';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(px + T * 0.2, py - T * 0.1);
+    ctx.lineTo(px + T * 0.45, py - T * 0.35);
+    ctx.stroke();
+
+    // low-energy pulse indicator handled by DOM; nothing here.
+
+    ctx.restore();
+  }
+}

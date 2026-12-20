@@ -1,0 +1,28 @@
+// VEIN rules and constants. Pure data: shared by browser, tools and server.
+// After launch these values may only change by bumping ruleVersion.
+export const CONFIG = {
+  ruleVersion: 1,
+  cols: 7,
+  startCol: 3,
+  chunkRows: 16,
+  energyStart: 50,
+  energyMax: 70,
+  batteryGain: 20,
+  cost: { empty: 1, dirt: 1, gem: 1, battery: 1, rock: 3, lava: 5 },
+  mult: [[1, 1], [5, 2], [10, 3]],
+  veinsPerChunk: [3, 5],
+  veinLen: [6, 14],
+  veinWide: 0.3,
+  veinGem: 0.5,
+  scatterGem: 0.03,
+  rock: { base: 0.10, perRow: 0.001, max: 0.20 },
+  lava: { startRow: 10, base: 0.015, perRow: 0.0005, max: 0.05 },
+  batteriesPerChunk: 2,
+  safeRows: 3,
+  metersPerRow: 5,
+  maxAttempts: 3,
+  shrinkK: 5,
+  minPlayers: 5,
+  launchDate: '2026-12-20',
+  gate: { greedyMin: 13, greedyMax: 341 },
+};

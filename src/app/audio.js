@@ -1,0 +1,124 @@
+// WebAudio synth. No files. Created on first pointerdown.
+let ctx = null;
+let master = null;
+let voices = 0;
+const MAX_VOICES = 6;
+let muted = false;
+
+export function setMuted(value) {
+  muted = !!value;
+  if (master) master.gain.value = muted ? 0 : 0.3;
+}
+
+export function isMuted() {
+  return muted;
+}
+
+export function getCtx() {
+  return ctx;
+}
+
+export function ensureAudio() {
+  if (ctx) return ctx;
+  try {
+    const C = window.AudioContext || window.webkitAudioContext;
+    if (!C) return null;
+    ctx = new C();
+    master = ctx.createGain();
+    master.gain.value = muted ? 0 : 0.3;
+    master.connect(ctx.destination);
+  } catch {
+    ctx = null;
+  }
+  return ctx;
+}
+
+function voice(kind, freq, dur, gain, sweep, delay = 0) {
+  if (!ctx || muted || voices >= MAX_VOICES) return;
+  voices++;
+  const t = ctx.currentTime + delay;
+  const osc = ctx.createOscillator();
+  const g = ctx.createGain();
+  osc.type = kind;
+  osc.frequency.setValueAtTime(freq, t);
+  if (sweep) osc.frequency.exponentialRampToValueAtTime(Math.max(1, sweep), t + dur);
+  g.gain.setValueAtTime(gain, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  osc.connect(g);
+  g.connect(master);
+  osc.start(t);
+  osc.stop(t + dur);
+  osc.onended = () => {
+    voices = Math.max(0, voices - 1);
+    try {
+      osc.disconnect();
+      g.disconnect();
+    } catch {}
+  };
+}
+
+function noise(dur, filterFreq, gain, delay = 0) {
+  if (!ctx || muted || voices >= MAX_VOICES) return;
+  voices++;
+  const t = ctx.currentTime + delay;
+  const len = Math.max(1, Math.floor(ctx.sampleRate * dur));
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * 0.5;
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  const filt = ctx.createBiquadFilter();
+  filt.type = 'lowpass';
+  filt.frequency.value = filterFreq;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(gain, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  src.connect(filt);
+  filt.connect(g);
+  g.connect(master);
+  src.start(t);
+  src.stop(t + dur);
+  src.onended = () => {
+    voices = Math.max(0, voices - 1);
+    try {
+      src.disconnect();
+      filt.disconnect();
+      g.disconnect();
+    } catch {}
+  };
+}
+
+export function soundGem(color, chainLen) {
+  const notes = [262, 294, 330, 392, 440, 523, 587, 659, 784, 880];
+  const f = notes[Math.min(9, (chainLen - 1) * 1)];
+  voice('triangle', f, 0.12, 0.25, null);
+}
+
+export function soundChainBreak() {
+  voice('sawtooth', 440, 0.25, 0.2, 110);
+}
+
+export function soundDirt() {
+  noise(0.07, 800, 0.12);
+}
+
+export function soundRock() {
+  noise(0.12, 300, 0.18);
+}
+
+export function soundLava() {
+  noise(0.25, 1200, 0.22);
+  voice('sawtooth', 220, 0.25, 0.15, 55);
+}
+
+export function soundBattery() {
+  voice('sine', 523, 0.12, 0.2, null);
+  voice('sine', 659, 0.12, 0.2, null, 0.1);
+  voice('sine', 784, 0.15, 0.2, null, 0.2);
+}
+
+export function soundRunEnd() {
+  voice('sine', 392, 0.25, 0.2, null);
+  voice('sine', 294, 0.3, 0.2, null, 0.25);
+  voice('sine', 196, 0.4, 0.2, null, 0.55);
+}

@@ -1,0 +1,106 @@
+// Local storage. One key: vein:v1. Always safe on empty or corrupt data.
+const KEY = 'vein:v1';
+const MAX_DAYS = 30;
+
+function uuid() {
+  try {
+    if (globalThis.crypto && crypto.randomUUID) return crypto.randomUUID();
+  } catch {}
+  const b = new Uint8Array(16);
+  try {
+    if (globalThis.crypto && crypto.getRandomValues) crypto.getRandomValues(b);
+    else for (let i = 0; i < 16; i++) b[i] = Math.floor(Math.random() * 256);
+  } catch {
+    for (let i = 0; i < 16; i++) b[i] = Math.floor(Math.random() * 256);
+  }
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
+function defaults() {
+  return {
+    pid: uuid(),
+    country: null,
+    mute: false,
+    tutorialDone: false,
+    streak: { last: null, n: 0 },
+    days: {},
+    run: null,
+    pending: [],
+  };
+}
+
+function sanitize(raw) {
+  const d = defaults();
+  if (!raw || typeof raw !== 'object') return d;
+  const out = { ...d };
+  if (typeof raw.pid === 'string' && /^[0-9a-f-]{36}$/i.test(raw.pid)) out.pid = raw.pid;
+  if (typeof raw.country === 'string') out.country = raw.country;
+  out.mute = !!raw.mute;
+  out.tutorialDone = !!raw.tutorialDone;
+  if (raw.streak && typeof raw.streak === 'object') {
+    out.streak = {
+      last: typeof raw.streak.last === 'string' ? raw.streak.last : null,
+      n: Number.isFinite(raw.streak.n) ? Math.max(0, Math.floor(raw.streak.n)) : 0,
+    };
+  }
+  if (raw.days && typeof raw.days === 'object') {
+    for (const [date, day] of Object.entries(raw.days)) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !day || typeof day !== 'object') continue;
+      const attempts = Array.isArray(day.attempts)
+        ? day.attempts
+            .filter((a) => a && typeof a.moves === 'string')
+            .map((a) => ({
+              moves: a.moves,
+              score: Number(a.score) || 0,
+              depth: Number(a.depth) || 0,
+              longest: Number(a.longest) || 0,
+            }))
+            .slice(0, 3)
+        : [];
+      out.days[date] = {
+        salt: Number.isInteger(day.salt) ? day.salt : 0,
+        attempts,
+        best: Number(day.best) || 0,
+        submitted: !!day.submitted,
+      };
+    }
+  }
+  if (raw.run && typeof raw.run === 'object' && typeof raw.run.moves === 'string') {
+    out.run = {
+      date: String(raw.run.date || ''),
+      salt: Number.isInteger(raw.run.salt) ? raw.run.salt : 0,
+      practice: !!raw.run.practice,
+      moves: raw.run.moves,
+    };
+  }
+  if (Array.isArray(raw.pending)) {
+    out.pending = raw.pending.filter((p) => p && typeof p === 'object').slice(0, 20);
+  }
+  return out;
+}
+
+export function load() {
+  try {
+    const text = localStorage.getItem(KEY);
+    if (!text) return defaults();
+    return sanitize(JSON.parse(text));
+  } catch {
+    return defaults();
+  }
+}
+
+export function save(state) {
+  try {
+    // Keep the last 30 days only.
+    const dates = Object.keys(state.days).sort();
+    while (dates.length > MAX_DAYS) delete state.days[dates.shift()];
+    localStorage.setItem(KEY, JSON.stringify(state));
+  } catch {}
+}
+
+export function newPid() {
+  return uuid();
+}

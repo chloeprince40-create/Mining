@@ -1,0 +1,78 @@
+// One-thumb input. Calls handlers.left/right/down with no args.
+export function initInput(canvas, handlers) {
+  const SWIPE = 24;
+  let sx = 0,
+    sy = 0,
+    down = false,
+    moved = false;
+  let tx = 0,
+    ty = 0;
+
+  function downAt(e) {
+    ensurePointer(e);
+    const rect = canvas.getBoundingClientRect();
+    const px = e.clientX - rect.left;
+    const py = e.clientY - rect.top;
+    sx = px;
+    sy = py;
+    tx = px;
+    ty = py;
+    down = true;
+    moved = false;
+  }
+
+  function moveAt(e) {
+    if (!down) return;
+    const rect = canvas.getBoundingClientRect();
+    const px = e.clientX - rect.left;
+    const py = e.clientY - rect.top;
+    const dx = px - sx;
+    const dy = py - sy;
+    if (Math.abs(dx) > SWIPE || Math.abs(dy) > SWIPE) moved = true;
+    tx = px;
+    ty = py;
+  }
+
+  function upAt() {
+    if (!down) return;
+    down = false;
+    const dx = tx - sx;
+    const dy = ty - sy;
+    if (moved) {
+      if (Math.abs(dx) > Math.abs(dy)) {
+        if (dx < 0) handlers.left();
+        else handlers.right();
+      } else {
+        if (dy > 0) handlers.down();
+        // swipe up ignored
+      }
+      return;
+    }
+    // tap: zones by x
+    const w = canvas.clientWidth || canvas.width;
+    const third = w / 3;
+    const x = tx;
+    if (x < third) handlers.left();
+    else if (x > third * 2) handlers.right();
+    else handlers.down();
+  }
+
+  function ensurePointer(e) {
+    if (e.preventDefault) e.preventDefault();
+  }
+
+  canvas.addEventListener('pointerdown', downAt, { passive: false });
+  canvas.addEventListener('pointermove', moveAt, { passive: false });
+  canvas.addEventListener('pointerup', upAt, { passive: false });
+  canvas.addEventListener('pointercancel', () => {
+    down = false;
+  });
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  // Keyboard for desktop testing.
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowLeft' || e.key === 'a') handlers.left();
+    if (e.key === 'ArrowRight' || e.key === 'd') handlers.right();
+    if (e.key === 'ArrowDown' || e.key === 's') handlers.down();
+  });
+}

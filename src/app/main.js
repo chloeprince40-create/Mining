@@ -1,0 +1,946 @@
+import { CONFIG } from '../engine/config.js';
+import { dailySalt, dailySeed } from '../engine/daily.js';
+import { createState, step, simulate, encodeMoves, decodeMoves } from '../engine/engine.js';
+import { getTile, T, kindOf } from '../engine/gen.js';
+import { COUNTRY_BY_CODE } from '../engine/countries.js';
+import * as store from './store.js';
+import * as net from './net.js';
+import * as share from './share.js';
+import * as audio from './audio.js';
+import * as ui from './ui.js';
+import { Renderer } from './render.js';
+import { initInput } from './input.js';
+
+const $ = ui.$;
+let S = store.load();
+let renderer = null;
+let game = null; // { state, practice, date, salt, moves, prevTunnel, tutorial, endedAt }
+let mode = 'home';
+let rafId = 0;
+let lastTick = 0;
+let toastTimer = null;
+
+function todayUtc() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function daysBetween(a, b) {
+  const da = Date.parse(a + 'T00:00:00Z');
+  const db = Date.parse(b + 'T00:00:00Z');
+  return Math.round((db - da) / 86400000);
+}
+
+function dayNumber(date) {
+  return daysBetween(CONFIG.launchDate, date) + 1;
+}
+
+function haptic(pattern) {
+  try {
+    if (navigator.vibrate) navigator.vibrate(pattern);
+  } catch {}
+}
+
+function flagFor(code) {
+  return share.flagEmoji(code);
+}
+
+function flagImg(code) {
+  const c = String(code || '').toLowerCase();
+  if (!/^[a-z]{2}$/.test(c)) return null;
+  const img = document.createElement('img');
+  img.src = '/flags/' + c + '.svg';
+  img.width = 24;
+  img.height = 16;
+  img.alt = c.toUpperCase();
+  img.style.verticalAlign = 'middle';
+  img.loading = 'lazy';
+  return img;
+}
+
+function personIcon() {
+  const span = document.createElement('span');
+  span.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/></svg>';
+  span.style.display = 'inline-flex';
+  span.style.alignItems = 'center';
+  return span;
+}
+
+function countEl(num) {
+  const span = document.createElement('span');
+  span.style.display = 'inline-flex';
+  span.style.alignItems = 'center';
+  span.style.gap = '3px';
+  span.appendChild(personIcon());
+  const t = document.createElement('span');
+  t.textContent = String(num);
+  span.appendChild(t);
+  return span;
+}
+
+function ensureAudio() {
+  audio.ensureAudio();
+}
+
+function vibrate(pattern) {
+  haptic(pattern);
+}
+
+function startLoop() {
+  if (rafId) return;
+  lastTick = performance.now();
+  const loop = (now) => {
+    if (renderer) {
+      renderer.tick(now);
+      renderer.draw(now);
+    }
+    rafId = requestAnimationFrame(loop);
+  };
+  rafId = requestAnimationFrame(loop);
+}
+
+function stopLoop() {
+  if (rafId) {
+    cancelAnimationFrame(rafId);
+    rafId = 0;
+  }
+}
+
+function persist() {
+  store.save(S);
+}
+
+function goHome() {
+  mode = 'home';
+  game = null;
+  ui.showScreen('home');
+  const hudEl = document.querySelector('.hud');
+  if (hudEl) hudEl.style.display = 'none';
+  const chainEl = document.querySelector('.chainBarWrap');
+  if (chainEl) chainEl.style.display = 'none';
+  refreshHome();
+  // retry pending
+  flushPending();
+}
+
+function refreshHome() {
+  const date = todayUtc();
+  const day = S.days[date] || { attempts: [], best: 0, salt: 0, submitted: false };
+  const used = day.attempts.length;
+  ui.setAttemptDots(used);
+  ui.setBest(day.best || 0);
+  ui.setStreak(S.streak.n);
+  const playBtn = $('playBtn');
+  if (playBtn) {
+    if (used >= CONFIG.maxAttempts) {
+      playBtn.textContent = '🔒';
+      playBtn.disabled = true;
+    } else {
+      playBtn.textContent = '⛏️';
+      playBtn.disabled = false;
+    }
+  }
+  const country = S.country;
+  const flagEl = $('homeFlag');
+  if (flagEl) flagEl.textContent = country ? flagFor(country) : '🏳️';
+  const rankEl = $('homeRank');
+  if (rankEl) rankEl.textContent = '';
+  updateCountdown();
+}
+
+function updateCountdown() {
+  const date = todayUtc();
+  const day = S.days[date] || { attempts: [] };
+  if ((day.attempts || []).length >= CONFIG.maxAttempts) {
+    const end = Date.parse(date + 'T00:00:00Z') + 86400000;
+    const ms = end - Date.now();
+    const h = Math.floor(ms / 3600000);
+    const m = Math.floor((ms % 3600000) / 60000);
+    ui.setCountdown(`${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
+  } else {
+    ui.setCountdown('');
+  }
+}
+
+function resumeRunIfAny() {
+  if (!S.run) return false;
+  if (S.run.date !== todayUtc() && !S.run.practice) {
+    // stale ranked run from another day: discard
+    S.run = null;
+    persist();
+    return false;
+  }
+  return true;
+}
+
+function startRun(practice) {
+  ensureAudio();
+  const date = todayUtc();
+  if (!practice) {
+    const day = S.days[date] || { attempts: [], best: 0, salt: 0 };
+    if ((day.attempts || []).length >= CONFIG.maxAttempts) return;
+    if (!S.days[date]) {
+      S.days[date] = { salt: dailySalt(date), attempts: [], best: 0, submitted: false };
+    }
+    const salt = S.days[date].salt;
+    const seed = dailySeed(date, salt);
+    // prev tunnel: best attempt moves
+    let prev = null;
+    const bestAtt = (S.days[date].attempts || []).reduce((a, b) => (b.score > (a ? a.score : -1) ? b : a), null);
+    if (bestAtt) {
+      try {
+        prev = decodeMoves(bestAtt.moves).map((m, i) => null);
+      } catch {}
+    }
+    // compute prev tunnel positions
+    let prevTunnel = null;
+    if (bestAtt) {
+      try {
+        const moves = decodeMoves(bestAtt.moves);
+        const st = createState(seed);
+        const positions = [{ row: st.row, col: st.col }];
+        for (const m of moves) {
+          step(st, m);
+          positions.push({ row: st.row, col: st.col });
+        }
+        prevTunnel = positions;
+      } catch {}
+    }
+    game = {
+      state: createState(seed),
+      practice: false,
+      date,
+      salt,
+      moves: [],
+      prevTunnel,
+      tutorial: false,
+      started: false,
+      attemptConsumed: false,
+    };
+    S.run = { date, salt, practice: false, moves: '' };
+    persist();
+  } else {
+    // practice: random seed
+    const bytes = new Uint8Array(8);
+    crypto.getRandomValues(bytes);
+    const seed = 'vein1|practice|' + [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+    game = {
+      state: createState(seed),
+      practice: true,
+      date: null,
+      salt: 0,
+      moves: [],
+      prevTunnel: null,
+      tutorial: false,
+      started: false,
+      attemptConsumed: false,
+    };
+    S.run = { date: 'practice', salt: 0, practice: true, moves: '' };
+    persist();
+  }
+  mode = 'play';
+  ui.showScreen('play');
+  const hudEl2 = document.querySelector('.hud');
+  if (hudEl2) hudEl2.style.display = '';
+  const chainEl2 = document.querySelector('.chainBarWrap');
+  if (chainEl2) chainEl2.style.display = '';
+  renderer.setGame(game);
+  renderer.playerVisual.row = game.state.row;
+  renderer.playerVisual.col = game.state.col;
+  renderer.playerVisual.t = 1;
+  ui.setHud({
+    score: game.state.score,
+    energy: game.state.energy,
+    maxEnergy: CONFIG.energyMax,
+    flag: S.country ? flagFor(S.country) : '',
+    rank: null,
+    chainLen: game.state.chain.len,
+    chainColor: game.state.chain.color,
+  });
+  const day = practice ? null : S.days[todayUtc()];
+  ui.setAttemptDots(practice ? 0 : (day ? day.attempts.length : 0));
+  startLoop();
+}
+
+function consumeAttemptIfNeeded() {
+  if (game.practice || game.tutorial) return;
+  if (game.attemptConsumed) return;
+  if (game.moves.length === 0) return;
+  game.attemptConsumed = true;
+  const date = game.date;
+  const day = S.days[date];
+  if (!day) return;
+  if (day.attempts.length >= CONFIG.maxAttempts) return;
+  day.attempts.push({ moves: encodeMoves(game.moves), score: game.state.score, depth: game.state.depth, longest: game.state.longest });
+  day.best = Math.max(day.best || 0, game.state.score);
+  persist();
+  ui.setAttemptDots(day.attempts.length);
+}
+
+function hasLegalMove(state) {
+  if (!state || state.over) return false;
+  const COLS = CONFIG.cols;
+  for (const d of [0, 1, 2]) {
+    let nr = state.row, nc = state.col;
+    if (d === 0) nc--;
+    else if (d === 1) nc++;
+    else nr++;
+    if (nc < 0 || nc >= COLS) continue;
+    const key = nr * COLS + nc;
+    const tile = state.mined.has(key) ? T.EMPTY : state.tileAt(state.seed, nr, nc);
+    const cost = CONFIG.cost[kindOf(tile)];
+    if (state.energy - cost > 0) return true;
+  }
+  return false;
+}
+
+function applyMove(dir, auto = false) {
+  if (!game || mode !== 'play') return;
+  // tutorial is a guided demo: ignore manual input
+  if (game.tutorial && !auto) return;
+  // end at once if no legal move remains
+  if (!hasLegalMove(game.state)) {
+    if (!game.state.over) {
+      if (game.state.chain.len > 0) {
+        game.state.chains.push({ color: game.state.chain.color, len: game.state.chain.len });
+        game.state.chain.color = -1;
+        game.state.chain.len = 0;
+      }
+      game.state.over = true;
+    }
+    onRunEnd();
+    return;
+  }
+  if (game.state.over) return;
+  const before = { row: game.state.row, col: game.state.col };
+  const ev = step(game.state, dir);
+  if (!ev || ev.length === 0) return;
+  // notify renderer move
+  const after = { row: game.state.row, col: game.state.col };
+  if (before.row !== after.row || before.col !== after.col) {
+    renderer.notifyMove(before.row, before.col, after.row, after.col);
+  }
+  // audio/haptics based on events
+  for (const e of ev) {
+    if (e.type === 'move' && e.tile === 1) audio.soundDirt();
+    if (e.type === 'move' && e.tile === 2) audio.soundRock();
+    if (e.type === 'move' && e.tile >= 5 && e.tile <= 8) {
+      audio.soundGem(e.tile - 5, game.state.chain.len);
+      renderer.notifyGem(e.row, e.col, e.tile - 5, game.state.chain.len);
+      haptic(10);
+    }
+    if (e.type === 'move' && e.tile === 4) audio.soundBattery();
+    if (e.type === 'move' && e.tile === 3) {
+      audio.soundLava();
+      renderer.notifyShake();
+      haptic(40);
+    }
+    if (e.type === 'chainBreak') {
+      audio.soundChainBreak();
+      haptic(game.state.chains.length >= 2 ? [20, 30, 20] : 5);
+    }
+    if (e.type === 'blocked') {
+      // tiny shake
+      renderer.notifyShake();
+    }
+    if (e.type === 'battery') audio.soundBattery();
+  }
+  if (ev.some((e) => e.type === 'blocked')) {
+    // shake small
+  }
+  // update hud
+  ui.setHud({
+    score: game.state.score,
+    energy: game.state.energy,
+    maxEnergy: CONFIG.energyMax,
+    flag: S.country ? flagFor(S.country) : '',
+    rank: null,
+    chainLen: game.state.chain.len,
+    chainColor: game.state.chain.color,
+  });
+  // record move
+  game.moves.push(dir);
+  // consume attempt on first move
+  if (game.moves.length === 1) consumeAttemptIfNeeded();
+  else {
+    // update stored attempt
+    if (!game.practice && !game.tutorial && game.attemptConsumed) {
+      const date = game.date;
+      const day = S.days[date];
+      if (day && day.attempts.length > 0) {
+        const last = day.attempts[day.attempts.length - 1];
+        last.moves = encodeMoves(game.moves);
+        last.score = game.state.score;
+        last.depth = game.state.depth;
+        last.longest = game.state.longest;
+        day.best = Math.max(day.best || 0, game.state.score);
+        persist();
+      }
+    }
+  }
+  S.run = {
+    date: game.practice ? 'practice' : game.date,
+    salt: game.practice ? 0 : game.salt,
+    practice: game.practice,
+    moves: encodeMoves(game.moves),
+  };
+  persist();
+  // check end: energy depleted OR no legal move remains
+  if (!game.state.over && !hasLegalMove(game.state)) {
+    if (game.state.chain.len > 0) {
+      game.state.chains.push({ color: game.state.chain.color, len: game.state.chain.len });
+      game.state.chain.color = -1;
+      game.state.chain.len = 0;
+    }
+    game.state.over = true;
+  }
+  if (game.state.over) {
+    onRunEnd();
+  }
+}
+
+function onRunEnd() {
+  audio.soundRunEnd();
+  haptic(60);
+  mode = 'dead';
+  // save final attempt state already saved in applyMove
+  // update streak for ranked
+  if (!game.practice && !game.tutorial) {
+    updateStreak(game.date);
+  }
+  // submit score if ranked and attempts used? submit best attempt
+  if (!game.practice && !game.tutorial) {
+    submitBestIfNeeded();
+  }
+  // dead screen shows at once with the final score
+  ui.showScreen('dead');
+  const replay = $('replay');
+  if (replay) replay.classList.remove('active');
+  const hudEl = document.querySelector('.hud');
+  if (hudEl) hudEl.style.display = 'none';
+  const chainEl = document.querySelector('.chainBarWrap');
+  if (chainEl) chainEl.style.display = 'none';
+  renderDeadCard();
+}
+
+function renderDeadCard() {
+  const sc = $('deadScore');
+  if (sc) sc.textContent = String(game.state.score);
+  const dep = $('deadDepth');
+  if (dep) dep.textContent = game.state.depth + 'm';
+  const lng = $('deadLongest');
+  if (lng) lng.textContent = '🔗' + game.state.longest;
+  const strip = $('deadChainStrip');
+  if (strip) {
+    const E = ['🟥', '🟦', '🟨', '🟩'];
+    strip.textContent = (game.state.chains || [])
+      .filter((c) => c.len >= 3)
+      .map((c) => E[c.color].repeat(Math.min(c.len, 8)))
+      .join('')
+      .slice(0, 48);
+  }
+  const againBtn = $('againBtn');
+  if (againBtn) {
+    const date = game.date;
+    const day = date ? S.days[date] : null;
+    const used = day ? day.attempts.length : 0;
+    againBtn.style.display = used < CONFIG.maxAttempts && !game.practice ? '' : 'none';
+  }
+  const shareBtn = $('shareBtn');
+  if (shareBtn) shareBtn.style.display = game.practice ? 'none' : '';
+}
+
+function updateStreak(date) {
+  const last = S.streak.last;
+  if (last === date) return;
+  const diff = last ? daysBetween(last, date) : null;
+  if (diff === 1) S.streak.n = (S.streak.n || 0) + 1;
+  else if (diff === null || diff > 1) S.streak.n = 1;
+  S.streak.last = date;
+  persist();
+  ui.setStreak(S.streak.n);
+}
+
+async function submitBestIfNeeded() {
+  const date = game.date;
+  const day = S.days[date];
+  if (!day || day.attempts.length === 0) return;
+  const last = day.attempts[day.attempts.length - 1];
+  const payload = {
+    date,
+    pid: S.pid,
+    salt: day.salt,
+    country: S.country,
+    moves: last.moves,
+    clientScore: last.score,
+  };
+  try {
+    const res = await net.submitScore(payload);
+    if (res && res.ok) {
+      day.submitted = true;
+      persist();
+    }
+  } catch (e) {
+    // queue
+    S.pending.push(payload);
+    persist();
+  }
+}
+
+async function flushPending() {
+  if (!net.hasBackend()) return;
+  const pending = [...S.pending];
+  S.pending = [];
+  for (const p of pending) {
+    try {
+      const res = await net.submitScore(p);
+      if (res && res.ok) {
+        const day = S.days[p.date];
+        if (day) day.submitted = true;
+      } else {
+        S.pending.push(p);
+      }
+    } catch {
+      S.pending.push(p);
+    }
+  }
+  persist();
+}
+
+function startTutorial() {
+  ensureAudio();
+  const seed = CONFIG.tutorialSeed || 'vein1|tutorial|0';
+  // TUTORIAL_SEED exported? use string
+  const ts = 'vein1|tutorial|0';
+  game = {
+    state: createState(ts),
+    practice: true,
+    date: null,
+    salt: 0,
+    moves: [],
+    prevTunnel: null,
+    tutorial: true,
+    started: false,
+    attemptConsumed: false,
+    tutorialStep: 0,
+    tutorialTimer: 0,
+  };
+  mode = 'play';
+  ui.showScreen('play');
+  const hudEl2 = document.querySelector('.hud');
+  if (hudEl2) hudEl2.style.display = '';
+  const chainEl2 = document.querySelector('.chainBarWrap');
+  if (chainEl2) chainEl2.style.display = '';
+  renderer.setGame(game);
+  renderer.playerVisual.row = game.state.row;
+  renderer.playerVisual.col = game.state.col;
+  renderer.playerVisual.t = 1;
+  ui.setHud({
+    score: game.state.score,
+    energy: game.state.energy,
+    maxEnergy: CONFIG.energyMax,
+    flag: '',
+    rank: null,
+    chainLen: game.state.chain.len,
+    chainColor: game.state.chain.color,
+  });
+  startLoop();
+  runTutorialScript();
+}
+
+function runTutorialScript() {
+  // ghost hand taps middle 3 times, then right, then down onto battery
+  const hand = $('hand');
+  const seq = [
+    { zone: 'mid', delay: 600 },
+    { zone: 'mid', delay: 600 },
+    { zone: 'mid', delay: 600 },
+    { zone: 'right', delay: 800 },
+    { zone: 'down', delay: 800 },
+  ];
+  let i = 0;
+  function showHand(zone) {
+    if (!hand) return;
+    const rect = renderer.canvas.getBoundingClientRect();
+    const T = renderer.T;
+    let x, y;
+    if (zone === 'mid') {
+      x = rect.left + rect.width / 2;
+      y = rect.top + rect.height * 0.5;
+    } else if (zone === 'right') {
+      x = rect.left + (rect.width * 2) / 3;
+      y = rect.top + rect.height * 0.5;
+    } else {
+      x = rect.left + rect.width / 2;
+      y = rect.top + rect.height * 0.66;
+    }
+    hand.style.left = x + 'px';
+    hand.style.top = y + 'px';
+    hand.classList.add('show');
+  }
+  function hideHand() {
+    if (hand) hand.classList.remove('show');
+  }
+  function stepSeq() {
+    if (i >= seq.length) {
+      hideHand();
+      S.tutorialDone = true;
+      persist();
+      goHome();
+      return;
+    }
+    const s = seq[i];
+    showHand(s.zone);
+    setTimeout(() => {
+      hideHand();
+      // perform move
+      let dir = 2; // down
+      if (s.zone === 'mid') dir = 2;
+      if (s.zone === 'right') dir = 1;
+      if (s.zone === 'down') dir = 2;
+      // for right zone tap right
+      if (s.zone === 'right') dir = 1;
+      applyMove(dir, true);
+      i++;
+      setTimeout(stepSeq, 400);
+    }, s.delay);
+  }
+  setTimeout(stepSeq, 800);
+}
+
+function openCountry() {
+  mode = 'country';
+  ui.showScreen('country');
+  const hudEl = document.querySelector('.hud');
+  if (hudEl) hudEl.style.display = 'none';
+  const chainEl = document.querySelector('.chainBarWrap');
+  if (chainEl) chainEl.style.display = 'none';
+  loadCountry();
+}
+
+async function loadCountry() {
+  const list = $('countryList');
+  if (list) list.innerHTML = '';
+  const date = todayUtc();
+  try {
+    const data = await net.fetchDaily(date);
+    if (!data) {
+      if (list) list.textContent = '';
+      return;
+    }
+    const hasData = (data.countries && data.countries.length > 0) || (data.global && data.global.n > 0);
+    if (!hasData) {
+      // calm empty state: icon + number
+      if (list) {
+        const row = document.createElement('div');
+        row.className = 'countryRow';
+        const flag = document.createElement('span');
+        flag.textContent = '🌍';
+        const avg = document.createElement('span');
+        avg.textContent = '0';
+        const n = countEl(0);
+        row.appendChild(flag);
+        row.appendChild(avg);
+        row.appendChild(n);
+        list.appendChild(row);
+      }
+      return;
+    }
+    // global average row
+    if (list && data.global) {
+      const row = document.createElement('div');
+      row.className = 'countryRow';
+      const flag = document.createElement('span');
+      flag.textContent = '🌍';
+      const name = document.createElement('span');
+      name.textContent = 'ALL';
+      const avg = document.createElement('span');
+      avg.textContent = Math.round(data.global.avg || 0);
+      const n = countEl(data.global.n || 0);
+      row.appendChild(flag);
+      row.appendChild(name);
+      row.appendChild(avg);
+      row.appendChild(n);
+      list.appendChild(row);
+    }
+    const countries = (data.countries || []).slice(0, 10);
+    for (const c of countries) {
+      const row = document.createElement('div');
+      row.className = 'countryRow' + (c.c === S.country ? ' me' : '');
+      const fi = flagImg(c.c);
+      if (fi) row.appendChild(fi);
+      const name = document.createElement('span');
+      name.textContent = c.c;
+      row.appendChild(name);
+      const avg = document.createElement('span');
+      avg.textContent = Math.round(c.shrunk || c.avg || 0);
+      const n = countEl(c.n);
+      row.appendChild(avg);
+      row.appendChild(n);
+      if (list) list.appendChild(row);
+    }
+    // pin own if not in list
+    if (S.country && !countries.find((c) => c.c === S.country)) {
+      const own = (data.countries || []).find((c) => c.c === S.country);
+      if (own) {
+        const row = document.createElement('div');
+        row.className = 'countryRow me';
+        const fi = flagImg(own.c);
+        if (fi) row.appendChild(fi);
+        const name = document.createElement('span');
+        name.textContent = own.c;
+        row.appendChild(name);
+        const avg = document.createElement('span');
+        avg.textContent = Math.round(own.shrunk || own.avg || 0);
+        const n = countEl(own.n);
+        row.appendChild(avg);
+        row.appendChild(n);
+        if (list) list.appendChild(row);
+      } else if (S.country) {
+        // show own country even before any submission
+        const row = document.createElement('div');
+        row.className = 'countryRow me';
+        const fi = flagImg(S.country);
+        if (fi) row.appendChild(fi);
+        const name = document.createElement('span');
+        name.textContent = S.country;
+        row.appendChild(name);
+        const avg = document.createElement('span');
+        avg.textContent = '0';
+        const n = countEl(0);
+        row.appendChild(avg);
+        row.appendChild(n);
+        if (list) list.appendChild(row);
+      }
+    }
+  } catch {
+    if (list) list.textContent = '';
+  }
+}
+
+function openPicker() {
+  mode = 'picker';
+  ui.showScreen('picker');
+  const hudEl = document.querySelector('.hud');
+  if (hudEl) hudEl.style.display = 'none';
+  const chainEl = document.querySelector('.chainBarWrap');
+  if (chainEl) chainEl.style.display = 'none';
+  const grid = $('pickerGrid');
+  if (!grid) return;
+  grid.innerHTML = '';
+  // import countries lazily
+  import('../engine/countries.js').then((m) => {
+    for (const c of m.COUNTRIES) {
+      const btn = document.createElement('button');
+      btn.className = 'flagBtn';
+      const fi = flagImg(c.code);
+      if (fi) { fi.width = 28; fi.height = 18; btn.appendChild(fi); }
+      else btn.textContent = c.code;
+      btn.addEventListener('click', () => {
+        S.country = c.code;
+        persist();
+        goHome();
+      });
+      grid.appendChild(btn);
+    }
+  });
+}
+
+function handlePlay() {
+  if (mode !== 'home') return;
+  if (!S.tutorialDone) {
+    startTutorial();
+    return;
+  }
+  startRun(false);
+}
+
+function handlePractice() {
+  if (!S.tutorialDone) {
+    startTutorial();
+    return;
+  }
+  startRun(true);
+}
+
+function handleAgain() {
+  if (game && game.practice) {
+    startRun(true);
+    return;
+  }
+  startRun(false);
+}
+
+function handleShare() {
+  if (!game || game.practice) return;
+  const date = game.date;
+  const day = S.days[date];
+  const best = day
+    ? day.attempts.reduce((a, b) => (b.score > a.score ? b : a), day.attempts[0])
+    : null;
+  const moves = best ? best.moves : encodeMoves(game.moves);
+  let st;
+  try {
+    st = simulate(dailySeed(date, game.salt), moves);
+  } catch {
+    st = game.state;
+  }
+  const text = share.buildShareText({
+    dayNumber: dayNumber(date),
+    flag: S.country ? flagFor(S.country) : '🏳️',
+    score: best ? best.score : game.state.score,
+    meters: (best ? best.depth : game.state.depth) || 0,
+    chains: st.chains || game.state.chains,
+    longest: best ? best.longest : game.state.longest,
+    origin: location.origin,
+  });
+  share.shareText(text).then((r) => {
+    if (r === 'copied') ui.toast('✓');
+  });
+}
+
+function boot() {
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  }
+  // country auto-detect
+  if (!S.country) {
+    try {
+      const loc = Intl.DateTimeFormat().resolvedOptions().locale || '';
+      const region = loc.split('-').pop();
+      if (region && region.length === 2) {
+        import('../engine/countries.js').then((m) => {
+          if (m.COUNTRY_CODES.has(region.toUpperCase())) {
+            S.country = region.toUpperCase();
+            persist();
+            refreshHome();
+          }
+        });
+      }
+    } catch {}
+  }
+
+  const canvas = $('canvas');
+  renderer = new Renderer(canvas);
+  initInput(canvas, {
+    left: () => applyMove(0),
+    right: () => applyMove(1),
+    down: () => applyMove(2),
+  });
+  // first pointerdown: audio
+  const unlock = () => {
+    ensureAudio();
+    const c = audio.getCtx();
+    if (c && c.state === 'suspended') c.resume();
+    window.removeEventListener('pointerdown', unlock);
+  };
+  window.addEventListener('pointerdown', unlock, { once: true });
+
+  // wire buttons
+  const playBtn = $('playBtn');
+  if (playBtn) playBtn.addEventListener('click', handlePlay);
+  const practiceBtn = $('practiceBtn');
+  if (practiceBtn) practiceBtn.addEventListener('click', handlePractice);
+  const soundBtn = $('soundBtn');
+  if (soundBtn) {
+    soundBtn.addEventListener('click', () => {
+      S.mute = !S.mute;
+      audio.setMuted(S.mute);
+      soundBtn.textContent = S.mute ? '🔇' : '🔊';
+      persist();
+    });
+    soundBtn.textContent = S.mute ? '🔇' : '🔊';
+  }
+  audio.setMuted(S.mute);
+  const flagBtn = $('flagBtn');
+  if (flagBtn) flagBtn.addEventListener('click', openPicker);
+  const countryBtn = $('countryBtn');
+  if (countryBtn) countryBtn.addEventListener('click', openCountry);
+  const homeBtn = $('homeBtn');
+  if (homeBtn) homeBtn.addEventListener('click', goHome);
+  const againBtn = $('againBtn');
+  if (againBtn) againBtn.addEventListener('click', handleAgain);
+  const shareBtn = $('shareBtn');
+  if (shareBtn) shareBtn.addEventListener('click', handleShare);
+  const countriesBtn = $('countriesBtn');
+  if (countriesBtn) countriesBtn.addEventListener('click', openCountry);
+  const pickerBack = $('pickerBack');
+  if (pickerBack) pickerBack.addEventListener('click', goHome);
+  const countryBack = $('countryBack');
+  if (countryBack) countryBack.addEventListener('click', goHome);
+
+  // resume run
+  if (resumeRunIfAny() && S.run && S.run.moves) {
+    // reconstruct game
+    const practice = !!S.run.practice;
+    const date = practice ? null : S.run.date;
+    const salt = practice ? 0 : S.run.salt || (S.days[S.run.date] ? S.days[S.run.date].salt : dailySalt(S.run.date));
+    const seed = practice ? S.run.moves && 'vein1|practice|0' : dailySeed(date, salt);
+    // seed for practice not stored; use a stored seed? We didn't store seed. For practice resume, regenerate? Can't. So practice runs don't resume reliably; discard practice run on reload.
+    if (practice) {
+      S.run = null;
+      persist();
+    } else {
+      game = {
+        state: createState(seed),
+        practice: false,
+        date,
+        salt,
+        moves: [],
+        prevTunnel: null,
+        tutorial: false,
+        started: true,
+        attemptConsumed: false,
+      };
+      // replay moves
+      try {
+        const moves = decodeMoves(S.run.moves);
+        for (const m of moves) {
+          if (game.state.over) break;
+          step(game.state, m);
+          game.moves.push(m);
+        }
+      } catch {}
+      game.attemptConsumed = game.moves.length > 0;
+      mode = 'play';
+      ui.showScreen('play');
+      renderer.setGame(game);
+      renderer.playerVisual.row = game.state.row;
+      renderer.playerVisual.col = game.state.col;
+      renderer.playerVisual.t = 1;
+      ui.setHud({
+        score: game.state.score,
+        energy: game.state.energy,
+        maxEnergy: CONFIG.energyMax,
+        flag: S.country ? flagFor(S.country) : '',
+        rank: null,
+        chainLen: game.state.chain.len,
+        chainColor: game.state.chain.color,
+      });
+      const day = S.days[date];
+      ui.setAttemptDots(day ? day.attempts.length : 0);
+      if (game.state.over) {
+        onRunEnd();
+      } else {
+        startLoop();
+      }
+    }
+  }
+
+  if (!S.tutorialDone && mode === 'home') {
+    // show home; tutorial starts on first play
+  }
+
+  goHome();
+  // periodic countdown
+  setInterval(updateCountdown, 30000);
+}
+
+// expose CONFIG.tutorialSeed? not needed
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+else boot();
+window.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') {
+    // refresh day
+    if (mode === 'home') refreshHome();
+  }
+});

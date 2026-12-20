@@ -1,0 +1,173 @@
+// VEIN rules engine. Pure: no DOM, no Date, no Math.random.
+import { CONFIG } from './config.js';
+import { T, isGem, gemColor, kindOf, getTile } from './gen.js';
+
+const COLS = CONFIG.cols;
+const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+
+export function multFor(len) {
+  let m = 1;
+  for (const [min, mult] of CONFIG.mult) {
+    if (len >= min) m = mult;
+  }
+  return m;
+}
+
+export function createState(seedStr, tileAt = getTile) {
+  return {
+    seed: seedStr,
+    tileAt,
+    row: 0,
+    col: CONFIG.startCol,
+    depth: 0,
+    energy: CONFIG.energyStart,
+    score: 0,
+    chain: { color: -1, len: 0 },
+    longest: 0,
+    moves: [],
+    over: false,
+    mined: new Set(),
+    chains: [],
+  };
+}
+
+function closeChain(state, events) {
+  if (state.chain.len > 0) {
+    state.chains.push({ color: state.chain.color, len: state.chain.len });
+    events.push({ type: 'chainBreak', len: state.chain.len });
+  }
+  state.chain.color = -1;
+  state.chain.len = 0;
+}
+
+// step(state, dir) mutates the state and returns the events of this move.
+// dir: 0 = left, 1 = right, 2 = down.
+export function step(state, dir) {
+  const events = [];
+  if (state.over) return events;
+  if (dir !== 0 && dir !== 1 && dir !== 2) return events;
+
+  let nr = state.row;
+  let nc = state.col;
+  if (dir === 0) nc--;
+  else if (dir === 1) nc++;
+  else nr++;
+
+  // 1. Wall: blocked, free, not recorded.
+  if (nc < 0 || nc >= COLS) {
+    events.push({ type: 'blocked' });
+    return events;
+  }
+
+  // 2. Tile and position.
+  const key = nr * COLS + nc;
+  let tile;
+  if (state.mined.has(key)) {
+    tile = T.EMPTY;
+  } else {
+    tile = state.tileAt(state.seed, nr, nc);
+    state.mined.add(key);
+  }
+  state.row = nr;
+  state.col = nc;
+  if (nr > state.depth) state.depth = nr;
+  state.moves.push(dir);
+
+  // 3. Energy cost.
+  state.energy -= CONFIG.cost[kindOf(tile)];
+  events.push({ type: 'move', dir, row: nr, col: nc, tile });
+
+  // 4. Effects.
+  if (isGem(tile)) {
+    const c = gemColor(tile);
+    if (state.chain.color === c) {
+      state.chain.len++;
+    } else {
+      closeChain(state, events);
+      state.chain.color = c;
+      state.chain.len = 1;
+    }
+    const len = state.chain.len;
+    const pts = len * multFor(len);
+    state.score += pts;
+    if (len > state.longest) state.longest = len;
+    events.push({ type: 'gem', color: c, len, pts });
+  } else if (tile === T.LAVA) {
+    closeChain(state, events);
+    events.push({ type: 'lava' });
+  } else if (tile === T.BATTERY) {
+    state.energy = Math.min(CONFIG.energyMax, state.energy + CONFIG.batteryGain);
+    events.push({ type: 'battery' });
+  } else if (tile === T.ROCK) {
+    events.push({ type: 'rock' });
+  }
+
+  // 5. End check. The battery effect runs before this check.
+  if (state.energy <= 0) {
+    closeChain(state, events);
+    state.over = true;
+    events.push({ type: 'end' });
+  }
+  return events;
+}
+
+export function encodeMoves(arr) {
+  const bytes = new Uint8Array(Math.ceil(arr.length / 4));
+  for (let i = 0; i < arr.length; i++) {
+    bytes[i >> 2] |= (arr[i] & 3) << (6 - 2 * (i & 3));
+  }
+  let body = '';
+  for (const b of bytes) body += B64[b >> 6] + B64[b & 63];
+  return arr.length + '.' + body;
+}
+
+export function decodeMoves(str) {
+  if (typeof str !== 'string') return null;
+  const m = /^(\d{1,6})\.([A-Za-z0-9_-]*)$/.exec(str);
+  if (!m) return null;
+  const n = Number(m[1]);
+  if (n > 100000) return null;
+  const body = m[2];
+  if (body.length % 2 !== 0) return null;
+  const bytes = [];
+  for (let i = 0; i < body.length; i += 2) {
+    const hi = B64.indexOf(body[i]);
+    const lo = B64.indexOf(body[i + 1]);
+    if (hi < 0 || lo < 0) return null;
+    bytes.push((hi << 6) | lo);
+  }
+  if (bytes.length !== Math.ceil(n / 4)) return null;
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const v = (bytes[i >> 2] >> (6 - 2 * (i & 3))) & 3;
+    if (v > 2) return null;
+    out.push(v);
+  }
+  const rem = n % 4;
+  if (rem) {
+    const padMask = (1 << (8 - 2 * rem)) - 1;
+    if (bytes[bytes.length - 1] & padMask) return null;
+  }
+  return out;
+}
+
+const INVALID = { valid: false, score: 0, depth: 0, longest: 0, moves: 0, chains: [] };
+
+// simulate(seedStr, moveStr) re-plays a move string. depth is in meters.
+export function simulate(seedStr, moveStr) {
+  const moves = decodeMoves(moveStr);
+  if (!moves) return { ...INVALID, chains: [] };
+  const state = createState(seedStr);
+  for (const dir of moves) {
+    if (state.over) return { ...INVALID, chains: [] };
+    step(state, dir);
+  }
+  return {
+    valid: true,
+    score: state.score,
+    depth: state.depth * CONFIG.metersPerRow,
+    longest: state.longest,
+    moves: state.moves.length,
+    chains: state.chains.map((c) => ({ color: c.color, len: c.len })),
+  };
+}

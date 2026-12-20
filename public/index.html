@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#1a1410">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/icon-192.png">
+<title>VEIN</title>
+<style>
+:root{--bg:#1a1410;--panel:#2a211a;--accent:#E4572E;--gold:#F5C518;--blue:#2E86DE;--green:#2ECC71;--text:#f2e9dc}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow:hidden}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center}
+canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
+.screen{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);background:rgba(26,20,16,0.55);z-index:10}
+.screen.active{display:flex}
+.hud{position:fixed;top:env(safe-area-inset-top);left:50%;transform:translateX(-50%);width:100%;max-width:480px;display:flex;align-items:center;justify-content:space-between;padding:8px 12px;z-index:5;pointer-events:none;background:rgba(20,14,10,0.72);border-radius:12px;backdrop-filter:blur(4px)}
+.hud .left,.hud .right{display:flex;align-items:center;gap:8px;pointer-events:auto}
+.hud .mid{font-size:28px;font-weight:700;font-variant-numeric:tabular-nums}
+.energyWrap{width:90px;height:12px;background:#3a2a1e;border-radius:6px;overflow:hidden;border:1px solid #5a4a3e}
+.energyBar{height:100%;background:linear-gradient(90deg,#2ECC71,#F5C518,#E4572E);width:0%;transition:width .1s linear}
+.energyBar.low{animation:pulse 0.6s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.energyNum{font-size:14px;font-weight:600;margin-left:4px}
+.chainBarWrap{position:fixed;top:calc(env(safe-area-inset-top)+46px);left:50%;transform:translateX(-50%);width:100%;max-width:480px;padding:0 12px;z-index:5;pointer-events:none}
+.chainBar{height:4px;background:#888;border-radius:2px;transition:width .1s linear,background .1s linear}
+.btn{background:var(--panel);color:var(--text);border:1px solid #5a4a3e;border-radius:12px;padding:12px 18px;font-size:22px;cursor:pointer;min-width:56px}
+.btn:active{transform:scale(.96)}
+.btnBig{font-size:32px;padding:18px 28px}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.dots{display:flex;gap:6px}
+.dot{width:10px;height:10px;border-radius:50%;background:#3a2a1e;border:1px solid #5a4a3e}
+.dot.used{background:var(--gold)}
+#attempts{display:flex;gap:6px}
+#toast{position:fixed;bottom:20%;left:50%;transform:translateX(-50%);background:#2a211a;padding:10px 18px;border-radius:10px;opacity:0;transition:opacity .2s;z-index:30;pointer-events:none}
+#toast.show{opacity:1}
+#hand{position:fixed;width:40px;height:40px;border-radius:50%;background:rgba(245,197,24,.6);pointer-events:none;opacity:0;transition:opacity .2s;z-index:20;transform:translate(-50%,-50%)}
+#hand.show{opacity:1}
+.replay{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:15;display:none}
+.replay.active{display:block}
+#deadScore{font-size:48px;font-weight:700}
+#deadDepth{font-size:18px}
+#deadChainStrip{font-size:20px;letter-spacing:2px;min-height:24px}
+.countryRow{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:8px;background:var(--panel);width:100%;max-width:360px}
+.countryRow.me{outline:2px solid var(--gold)}
+.countryRow span{flex:1;text-align:center}
+#pickerGrid{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;max-width:400px;max-height:60vh;overflow:auto}
+.flagBtn{font-size:22px;padding:6px;border-radius:8px;background:var(--panel);border:1px solid #5a4a3e;cursor:pointer}
+#countdown{font-size:14px;opacity:.7}
+.streak{font-size:16px}
+.best{font-size:16px;opacity:.8}
+.homeTop{display:flex;align-items:center;gap:12px}
+.homeMid{display:flex;flex-direction:column;align-items:center;gap:8px}
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="canvas"></canvas>
+  <div class="hud">
+    <div class="left">
+      <span id="energyNum" class="energyNum">0</span>
+      <div class="energyWrap"><div id="energyBar" class="energyBar"></div></div>
+    </div>
+    <div class="mid" id="score">0</div>
+    <div class="right">
+      <span id="flag"></span>
+      <span id="rank"></span>
+      <button id="soundBtn" class="btn" style="min-width:40px;padding:6px 10px;font-size:16px">🔊</button>
+    </div>
+  </div>
+  <div class="chainBarWrap"><div id="chainBar" class="chainBar" style="width:0%"></div></div>
+
+  <!-- Home -->
+  <div id="home" class="screen active">
+    <div class="homeTop">
+      <span id="streak" class="streak"></span>
+      <span id="best" class="best"></span>
+    </div>
+    <div class="homeMid">
+      <button id="playBtn" class="btn btnBig">⛏️</button>
+      <div id="attempts" class="dots"></div>
+      <div id="countdown"></div>
+    </div>
+    <div class="row">
+      <button id="practiceBtn" class="btn">⛏️∞</button>
+      <button id="flagBtn" class="btn">🏳️</button>
+      <button id="countryBtn" class="btn">🌍</button>
+    </div>
+  </div>
+
+  <!-- Play (canvas only) -->
+  <div id="play" class="screen" style="background:transparent;pointer-events:none"></div>
+
+  <!-- Dead -->
+  <div id="dead" class="screen">
+    <div id="replay" class="replay"></div>
+    <div id="deadScore">0</div>
+    <div id="deadDepth">0m</div>
+    <div id="deadChainStrip"></div>
+    <div class="row">
+      <button id="againBtn" class="btn">↻</button>
+      <button id="shareBtn" class="btn">📤</button>
+      <button id="countriesBtn" class="btn">🌍</button>
+      <button id="homeBtn" class="btn">⌂</button>
+    </div>
+  </div>
+
+  <!-- Country -->
+  <div id="country" class="screen">
+    <div class="row" style="width:100%;max-width:400px;justify-content:flex-start">
+      <button id="countryBack" class="btn" style="min-width:40px;padding:6px 10px">⌂</button>
+    </div>
+    <div id="countryList" style="display:flex;flex-direction:column;gap:8px;width:100%;align-items:center;flex:1;justify-content:center"></div>
+  </div>
+
+  <!-- Picker -->
+  <div id="picker" class="screen">
+    <div class="row" style="width:100%;max-width:400px;justify-content:flex-start">
+      <button id="pickerBack" class="btn" style="min-width:40px;padding:6px 10px">⌂</button>
+    </div>
+    <div id="pickerGrid"></div>
+  </div>
+</div>
+<div id="toast"></div>
+<div id="hand"></div>
+<script type="module">import('/app.js').catch(e=>console.error('app load failed',e));</script>
+</body>
+</html>
