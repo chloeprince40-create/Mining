@@ -184,6 +184,13 @@ function refreshHome() {
   const leg = $('legend');
   if (leg) {
     leg.innerHTML = '';
+    leg.style.display = 'flex';
+    leg.style.flexWrap = 'wrap';
+    leg.style.gap = '10px';
+    leg.style.justifyContent = 'center';
+    leg.style.padding = '8px 12px';
+    leg.style.borderRadius = '12px';
+    leg.style.background = 'rgba(26,20,16,0.55)';
     const items = [
       { i: 'energy', t: '35' },
       { i: 'gem', t: 'x1' },
@@ -198,8 +205,9 @@ function refreshHome() {
       const s = document.createElement('span');
       s.style.display = 'inline-flex';
       s.style.alignItems = 'center';
-      s.style.gap = '3px';
-      s.innerHTML = ui.icon(it.i, 14) + ' ' + it.t;
+      s.style.gap = '4px';
+      s.style.fontSize = '13px';
+      s.innerHTML = ui.icon(it.i, 20) + ' ' + it.t;
       leg.appendChild(s);
     }
   }
@@ -931,9 +939,17 @@ function openPicker() {
     for (const c of m.COUNTRIES) {
       const btn = document.createElement('button');
       btn.className = 'flagBtn';
+      btn.style.display = 'flex';
+      btn.style.flexDirection = 'column';
+      btn.style.alignItems = 'center';
+      btn.style.gap = '2px';
       const fi = flagImg(c.code);
       if (fi) { fi.width = 28; fi.height = 18; btn.appendChild(fi); }
       else btn.textContent = c.code;
+      const lbl = document.createElement('span');
+      lbl.style.fontSize = '9px';
+      lbl.textContent = c.code;
+      btn.appendChild(lbl);
       btn.addEventListener('click', () => {
         S.country = c.code;
         persist();
@@ -1026,6 +1042,9 @@ function boot() {
         S.country = detected;
         persist();
         refreshHome();
+      } else if (!S.country) {
+        // ask on first launch
+        setTimeout(openPicker, 200);
       }
     })();
   }

@@ -103,8 +103,9 @@ async function handleScore(request, env) {
   } catch {
     return err('BAD_JSON', 400);
   }
-  const { date, pid, salt, moves } = body || {};
-  const country = (request.cf && request.cf.country) || null;
+  const { date, pid, salt, moves, country: clientCountry } = body || {};
+  const cfCountry = (request.cf && request.cf.country) || null;
+  const country = cfCountry || (typeof clientCountry === 'string' ? clientCountry.toUpperCase() : null);
   if (!validDate(date)) return err('BAD_DATE', 400);
   if (typeof pid !== 'string' || !/^[0-9a-f-]{36}$/i.test(pid)) return err('BAD_PID', 400);
   if (typeof moves !== 'string' || moves.length > 2048) return err('BAD_MOVES', 400);

@@ -431,35 +431,42 @@ export class Renderer {
       ctx.globalAlpha = 1;
     }
 
-    // player (miner)
+    // player (miner) with strong silhouette + lamp glow
     const pr = this.playerVisual.row;
     const pc = this.playerVisual.col;
     const px = pc * T + T / 2;
     const py = pr * T + T / 2 - camY;
-    // body
-    ctx.fillStyle = '#c9a27a';
+    // glow
+    ctx.shadowColor = 'rgba(245,197,24,0.6)';
+    ctx.shadowBlur = T * 0.6;
+    // body (bright silhouette)
+    ctx.fillStyle = '#ff8a3d';
     ctx.beginPath();
-    ctx.arc(px, py + T * 0.05, T * 0.28, 0, Math.PI * 2);
+    ctx.arc(px, py + T * 0.05, T * 0.3, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = '#3a2a1e';
-    ctx.lineWidth = 1.5;
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = '#1a120e';
+    ctx.lineWidth = 2;
     ctx.stroke();
     // helmet
     ctx.fillStyle = '#f5c518';
     ctx.beginPath();
-    ctx.arc(px, py - T * 0.18, T * 0.22, Math.PI, 0);
+    ctx.arc(px, py - T * 0.18, T * 0.24, Math.PI, 0);
     ctx.fill();
-    ctx.strokeStyle = '#3a2a1e';
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = '#1a120e';
+    ctx.lineWidth = 2;
     ctx.stroke();
-    // lamp
+    // lamp glow
+    ctx.shadowColor = 'rgba(255,247,214,0.9)';
+    ctx.shadowBlur = T * 0.5;
     ctx.fillStyle = '#fff7d6';
     ctx.beginPath();
-    ctx.arc(px, py - T * 0.22, T * 0.07, 0, Math.PI * 2);
+    ctx.arc(px, py - T * 0.22, T * 0.09, 0, Math.PI * 2);
     ctx.fill();
+    ctx.shadowBlur = 0;
     ctx.fillStyle = '#f5c518';
     ctx.beginPath();
-    ctx.arc(px, py - T * 0.22, T * 0.04, 0, Math.PI * 2);
+    ctx.arc(px, py - T * 0.22, T * 0.05, 0, Math.PI * 2);
     ctx.fill();
 
     // vignette
