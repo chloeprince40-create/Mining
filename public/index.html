@@ -28,7 +28,7 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
 .energyBar{height:100%;background:linear-gradient(90deg,#2ECC71,#F5C518,#E4572E);width:0%;transition:width .1s linear}
 .energyBar.low{animation:pulse 0.6s ease-in-out infinite}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
-.energyNum{font-size:14px;font-weight:600;margin-left:4px}
+.energyNum{font-size:16px;font-weight:600;margin-left:4px}
 .chainBarWrap{position:fixed;top:calc(env(safe-area-inset-top)+46px);left:50%;transform:translateX(-50%);width:100%;max-width:480px;padding:0 12px;z-index:5;pointer-events:none;display:flex;align-items:center;gap:8px;justify-content:center}
 #chainGems{display:flex;gap:2px;align-items:center;min-width:20px}
 #chainMult{font-size:16px;font-weight:700;color:var(--gold)}
@@ -60,11 +60,11 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
 .homeTop{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:center}
 .homeMid{display:flex;flex-direction:column;align-items:center;gap:8px}
 .card{background:var(--panel);border:1px solid #5a4a3e;border-radius:16px;padding:14px 16px;max-width:360px;width:100%;display:flex;flex-direction:column;gap:8px}
-.card .line{display:flex;align-items:center;gap:8px;font-size:14px}
+.card .line{display:flex;align-items:center;gap:8px;font-size:15px}
 .card .line svg{flex-shrink:0}
-.legend{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;max-width:360px;padding:8px 12px;border-radius:12px;background:rgba(26,20,16,0.55);font-size:13px}
+.legend{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;max-width:360px;padding:8px 12px;border-radius:12px;background:rgba(26,20,16,0.55);font-size:14px}
 .legend span{display:inline-flex;align-items:center;gap:4px}
-#tutorialPrompt{position:fixed;top:calc(env(safe-area-inset-top)+56px);left:50%;transform:translateX(-50%);max-width:360px;width:calc(100% - 32px);z-index:6;background:rgba(20,14,10,0.85);border:1px solid #5a4a3e;border-radius:12px;padding:8px 12px;text-align:center;font-size:14px;display:none}
+#tutorialPrompt{position:fixed;top:calc(env(safe-area-inset-top)+84px);left:50%;transform:translateX(-50%);max-width:360px;width:calc(100% - 32px);z-index:6;background:rgba(20,14,10,0.85);border:1px solid #5a4a3e;border-radius:12px;padding:8px 12px;text-align:center;font-size:15px;display:none}
 .title{font-size:32px;font-weight:800;letter-spacing:2px}
 .subtitle{font-size:14px;opacity:.8}
 </style>
@@ -90,6 +90,7 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
     <div id="chainHint">5 → x2 / 10 → x3</div>
   </div>
   <div id="tutorialPrompt"></div>
+  <button id="tutorialSkip" class="btn" style="position:fixed;top:calc(env(safe-area-inset-top)+8px);right:12px;z-index:7;display:none;font-size:12px;padding:6px 10px">Skip</button>
 
   <!-- Home -->
   <div id="home" class="screen home active">
@@ -106,14 +107,6 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
       <div id="attempts" class="dots"></div>
       <div id="countdown"></div>
       <div class="subtitle">3 tries a day</div>
-    </div>
-    <div class="card" id="howtoCard">
-      <div class="line"><span id="howtoIcon1"></span>Tap left, middle or right to move. No going up.</div>
-      <div class="line"><span id="howtoIcon2"></span>Every step costs energy. Dirt 1, rock 3, lava 5.</div>
-      <div class="line"><span id="howtoIcon3"></span>Same-shape gems build a chain. Chain 5 pays x2, chain 10 pays x3.</div>
-      <div class="line"><span id="howtoIcon4"></span>Dirt keeps the chain. A different gem or lava breaks it.</div>
-      <div class="line"><span id="howtoIcon5"></span>Battery gives +20 energy. At 0 energy the run ends.</div>
-      <div class="line"><span id="howtoIcon6"></span>Dig deeper for more meters. Your best score counts for your country.</div>
     </div>
     <div id="legend" class="legend"></div>
     <div class="row">
@@ -175,6 +168,7 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
       <button id="pickerBack" class="btn" style="min-width:40px;padding:6px 10px"></button>
     </div>
     <div id="pickerGrid"></div>
+    <button id="pickerSkip" class="btn">Skip</button>
   </div>
 </div>
 <div id="toast"></div>

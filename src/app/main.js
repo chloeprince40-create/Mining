@@ -99,21 +99,20 @@ function renderRankSlot(el, data, country) {
   const idx = ranked.findIndex((c) => c.c === country);
   if (own && idx >= 0) {
     const r = document.createElement('span');
-    r.textContent = '#' + (idx + 1);
+    r.textContent = '#' + (idx + 1) + ' of ' + ranked.length + ' · avg ' + Math.round(own.shrunk != null ? own.shrunk : (own.avg || 0));
     el.appendChild(r);
-    const s = document.createElement('span');
-    s.textContent = ' ' + Math.round(own.shrunk != null ? own.shrunk : (own.avg || 0));
-    el.appendChild(s);
+  } else if (own && (own.n || 0) >= minPlayers) {
+    const r = document.createElement('span');
+    r.textContent = '#' + (ranked.length + 1) + ' of ' + (ranked.length + 1) + ' · avg ' + Math.round(own.avg || 0);
+    el.appendChild(r);
   } else if (own) {
-    el.appendChild(countEl(own.n || 0));
-    const s = document.createElement('span');
-    s.textContent = ' ' + Math.round(own.avg || 0);
-    el.appendChild(s);
+    const r = document.createElement('span');
+    r.textContent = 'Few players today';
+    el.appendChild(r);
   } else {
-    el.appendChild(countEl(0));
-    const s = document.createElement('span');
-    s.textContent = ' 0';
-    el.appendChild(s);
+    const r = document.createElement('span');
+    r.textContent = 'Few players today';
+    el.appendChild(r);
   }
 }
 
@@ -152,6 +151,8 @@ function persist() {
 function goHome() {
   const tp = $('tutorialPrompt');
   if (tp) tp.style.display = 'none';
+  const ts = $('tutorialSkip');
+  if (ts) ts.style.display = 'none';
   mode = 'home';
   game = null;
   stopLoop();
@@ -188,6 +189,7 @@ function refreshHome() {
     flagEl.innerHTML = '';
     const fi = country ? flagImg(country) : null;
     if (fi) flagEl.appendChild(fi);
+    else flagEl.innerHTML = ui.icon('globe', 18);
   }
   const rankEl = $('homeRank');
   if (rankEl) rankEl.innerHTML = '';
@@ -325,6 +327,8 @@ function startRun(practice) {
   if (chainEl2) chainEl2.style.display = '';
   const tp2 = $('tutorialPrompt');
   if (tp2) tp2.style.display = 'none';
+  const ts = $('tutorialSkip');
+  if (ts) ts.style.display = 'none';
   renderer.setGame(game);
   renderer.playerVisual.row = game.state.row;
   renderer.playerVisual.col = game.state.col;
@@ -505,6 +509,8 @@ function applyMove(dir, auto = false) {
 function onRunEnd() {
   const tp = $('tutorialPrompt');
   if (tp) tp.style.display = 'none';
+  const ts = $('tutorialSkip');
+  if (ts) ts.style.display = 'none';
   audio.soundRunEnd();
   haptic(60);
   mode = 'dead';
@@ -603,12 +609,13 @@ function renderDeadCard() {
         const idx = ranked.findIndex((c) => c.c === ctry);
         const own = countries.find((c) => c.c === ctry);
         const rankText = document.createElement('span');
+        const minP = (data && data.minPlayers) || 5;
         if (own && idx >= 0) {
-          rankText.textContent = ' #' + (idx + 1) + ' of ' + ranked.length + ' average ' + Math.round(own.shrunk != null ? own.shrunk : (own.avg || 0));
-        } else if (own) {
-          rankText.textContent = ' ' + (own.n || 0) + ' players  average ' + Math.round(own.avg || 0);
+          rankText.textContent = ' #' + (idx + 1) + ' of ' + ranked.length + ' · avg ' + Math.round(own.shrunk != null ? own.shrunk : (own.avg || 0));
+        } else if (own && (own.n || 0) >= minP) {
+          rankText.textContent = ' #' + (ranked.length + 1) + ' of ' + (ranked.length + 1) + ' · avg ' + Math.round(own.avg || 0);
         } else {
-          rankText.textContent = ' 0 players  average 0';
+          rankText.textContent = ' Few players today';
         }
         dr.appendChild(rankText);
       }).catch(() => {});
@@ -783,6 +790,8 @@ function startTutorial() {
   game.tutorialExpected = game.tutorialSeq[0];
   updateTutorialHand();
   updateTutorialPrompt();
+  const tsk = $('tutorialSkip');
+  if (tsk) tsk.style.display = '';
 }
 
 function openCountry() {
@@ -1059,13 +1068,15 @@ function boot() {
   }
   audio.setMuted(S.mute);
   const flagBtn = $('flagBtn');
-  if (flagBtn) { flagBtn.innerHTML = ui.icon('flag', 18) + ' Country'; flagBtn.addEventListener('click', openPicker); }
+  if (flagBtn) { flagBtn.innerHTML = ui.icon('flag', 18) + ' My country'; flagBtn.addEventListener('click', openPicker); }
   const countryBtn = $('countryBtn');
-  if (countryBtn) { countryBtn.innerHTML = ui.icon('globe', 18) + ' Countries'; countryBtn.addEventListener('click', openCountry); }
+  if (countryBtn) { countryBtn.innerHTML = ui.icon('globe', 18) + ' Ranking'; countryBtn.addEventListener('click', openCountry); }
   const howtoBtn = $('howtoBtn');
   if (howtoBtn) { howtoBtn.innerHTML = ui.icon('home', 18) + ' How to play'; howtoBtn.addEventListener('click', () => { ui.showScreen('howto'); }); }
   const howtoBack = $('howtoBack');
   if (howtoBack) { howtoBack.innerHTML = ui.icon('home', 18) + ' Home'; howtoBack.addEventListener('click', goHome); }
+  const tutorialSkip = $('tutorialSkip');
+  if (tutorialSkip) { tutorialSkip.addEventListener('click', () => { S.tutorialDone = true; persist(); goHome(); }); }
   const homeSoundBtn = $('homeSoundBtn');
   if (homeSoundBtn) {
     homeSoundBtn.innerHTML = S.mute ? ui.icon('soundOff', 18) + ' Sound' : ui.icon('sound', 18) + ' Sound';
@@ -1089,9 +1100,11 @@ function boot() {
   const replayEl = $('replay');
   if (replayEl) replayEl.addEventListener('click', replayRun);
   const countriesBtn = $('countriesBtn');
-  if (countriesBtn) { countriesBtn.innerHTML = ui.icon('globe', 18) + ' Countries'; countriesBtn.addEventListener('click', openCountry); }
+  if (countriesBtn) { countriesBtn.innerHTML = ui.icon('globe', 18) + ' Ranking'; countriesBtn.addEventListener('click', openCountry); }
   const pickerBack = $('pickerBack');
   if (pickerBack) { pickerBack.innerHTML = ui.icon('home', 18) + ' Home'; pickerBack.addEventListener('click', goHome); }
+  const pickerSkip = $('pickerSkip');
+  if (pickerSkip) { pickerSkip.innerHTML = ui.icon('home', 18) + ' Skip'; pickerSkip.addEventListener('click', () => { S.country = null; persist(); goHome(); }); }
   const countryBack = $('countryBack');
   if (countryBack) { countryBack.innerHTML = ui.icon('home', 18) + ' Home'; countryBack.addEventListener('click', goHome); }
 
