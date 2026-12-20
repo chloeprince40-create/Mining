@@ -314,11 +314,11 @@ export class Renderer {
         else if (tile === 3) sprite = this.sprites['lava' + lavaFrame];
         else if (tile === 4) sprite = this.sprites.battery;
         else if (tile >= 5 && tile <= 8) sprite = this.sprites['gem' + (tile - 5)];
-        ctx.drawImage(sprite, x, y, T, T);
-        // mined cells are excavated: show empty tunnel, no tint
+        // mined cells are excavated: show empty tunnel, no gem stays
         if (state.mined && state.mined.has(row * 7 + col)) {
           sprite = this.sprites.empty;
         }
+        ctx.drawImage(sprite, x, y, T, T);
       }
     }
 

@@ -77,6 +77,37 @@ function countEl(num) {
   return span;
 }
 
+function renderRankSlot(el, data, country) {
+  if (!el) return;
+  el.innerHTML = '';
+  const minPlayers = (data && data.minPlayers) || 5;
+  const countries = (data && data.countries) || [];
+  const own = countries.find((c) => c.c === country);
+  const ranked = countries
+    .filter((c) => (c.n || 0) >= minPlayers)
+    .slice()
+    .sort((a, b) => (b.shrunk || b.avg || 0) - (a.shrunk || a.avg || 0));
+  const idx = ranked.findIndex((c) => c.c === country);
+  if (own && idx >= 0) {
+    const r = document.createElement('span');
+    r.textContent = '#' + (idx + 1);
+    el.appendChild(r);
+    const s = document.createElement('span');
+    s.textContent = ' ' + Math.round(own.shrunk != null ? own.shrunk : (own.avg || 0));
+    el.appendChild(s);
+  } else if (own) {
+    el.appendChild(countEl(own.n || 0));
+    const s = document.createElement('span');
+    s.textContent = ' ' + Math.round(own.avg || 0);
+    el.appendChild(s);
+  } else {
+    el.appendChild(countEl(0));
+    const s = document.createElement('span');
+    s.textContent = ' 0';
+    el.appendChild(s);
+  }
+}
+
 function ensureAudio() {
   audio.ensureAudio();
 }
@@ -148,16 +179,21 @@ function refreshHome() {
     if (fi) flagEl.appendChild(fi);
   }
   const rankEl = $('homeRank');
-  if (rankEl) rankEl.textContent = '';
+  if (rankEl) rankEl.innerHTML = '';
+  if (rankEl) {
+    const c0 = countEl(0);
+    rankEl.appendChild(c0);
+    const s0 = document.createElement('span');
+    s0.textContent = ' 0';
+    rankEl.appendChild(s0);
+  }
   updateCountdown();
   // fetch country rank
   if (country) {
     net.fetchDaily(todayUtc()).then((data) => {
-      if (!data || !data.countries) return;
-      const ranked = data.countries;
-      const idx = ranked.findIndex((c) => c.c === country);
       const rEl = $('homeRank');
-      if (rEl) rEl.textContent = idx >= 0 ? '#' + (idx + 1) : '';
+      if (!rEl) return;
+      renderRankSlot(rEl, data, country);
     }).catch(() => {});
   }
 }
@@ -510,22 +546,43 @@ function renderDeadCard() {
   const lng = $('deadLongest');
   if (lng) lng.textContent = '🔗' + game.state.longest;
   const dr = $('deadRank');
-  if (dr && S.country) {
-    dr.textContent = '';
-    net.fetchDaily(game.date || todayUtc()).then((data) => {
-      if (!data || !data.countries) return;
-      const idx = data.countries.findIndex((c) => c.c === S.country);
-      if (dr) dr.textContent = idx >= 0 ? S.country + ' #' + (idx + 1) : '';
-    }).catch(() => {});
+  if (dr) {
+    dr.innerHTML = '';
+    const ctry = S.country;
+    const c0 = countEl(0);
+    dr.appendChild(c0);
+    const s0 = document.createElement('span');
+    s0.textContent = ' 0';
+    dr.appendChild(s0);
+    if (ctry) {
+      net.fetchDaily(game.date || todayUtc()).then((data) => {
+        if (!dr) return;
+        renderRankSlot(dr, data, ctry);
+      }).catch(() => {});
+    }
   }
   const strip = $('deadChainStrip');
   if (strip) {
-    const E = ['🟥', '🟦', '🟨', '🟩'];
-    strip.textContent = (game.state.chains || [])
-      .filter((c) => c.len >= 3)
-      .map((c) => E[c.color].repeat(Math.min(c.len, 8)))
-      .join('')
-      .slice(0, 48);
+    const colors = ['#E4572E', '#2E86DE', '#F5C518', '#2ECC71'];
+    const shape = (ci, color) => {
+      if (ci === 0) return `<svg width="14" height="14" viewBox="0 0 12 12" style="display:inline-block"><polygon points="6,1 11,11 1,11" fill="${color}" stroke="#fff" stroke-width="1"/></svg>`;
+      if (ci === 1) return `<svg width="14" height="14" viewBox="0 0 12 12" style="display:inline-block"><circle cx="6" cy="6" r="5" fill="${color}" stroke="#fff" stroke-width="1"/></svg>`;
+      if (ci === 2) return `<svg width="14" height="14" viewBox="0 0 12 12" style="display:inline-block"><rect x="1" y="1" width="10" height="10" fill="${color}" stroke="#fff" stroke-width="1"/></svg>`;
+      return `<svg width="14" height="14" viewBox="0 0 12 12" style="display:inline-block"><polygon points="6,1 11,6 6,11 1,6" fill="${color}" stroke="#fff" stroke-width="1"/></svg>`;
+    };
+    let html = '';
+    let n = 0;
+    for (const ch of game.state.chains || []) {
+      if ((ch.len || 0) < 3) continue;
+      const ci = ch.color >= 0 ? ch.color : 0;
+      const color = colors[ci];
+      const k = Math.min(ch.len, 8);
+      for (let i = 0; i < k && n < 48; i++) {
+        html += shape(ci, color);
+        n++;
+      }
+    }
+    strip.innerHTML = html;
   }
   const againBtn = $('againBtn');
   if (againBtn) {

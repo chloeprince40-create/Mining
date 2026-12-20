@@ -139,3 +139,9 @@ Known run (tutorial seed `vein1|tutorial|0`, moves down,down,down,right,down):
 - Death replay via #replay / chain strip click.
 - Animation loop stops when idle.
 - Server: per-country totals, /api/daily cached 60s, duplicate-submission protection, permanent errors not retried, country from IP.
+
+## Bugfix pass (Dec 20, second)
+
+- Dug tiles: sprite chosen before draw; mined cells always render empty tunnel (gem removed).
+- Country rank slot never blank: qualifying countries show rank + average; non-qualifying show player count + average. Icons and numbers only.
+- Dead screen chain strip uses gem shapes (SVG) instead of coloured squares.
