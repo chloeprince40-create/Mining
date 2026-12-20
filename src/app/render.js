@@ -63,12 +63,13 @@ export class Renderer {
       const c = off(T, T);
       const x = c.getContext('2d');
       x.fillStyle = ['#7a5538', '#855e40', '#704e32', '#8f6848'][v];
-      x.fillRect(0, 0, T, T);
+      if (x.roundRect) { x.beginPath(); x.roundRect(1, 1, T - 2, T - 2, 4); x.fill(); }
+      else x.fillRect(0, 0, T, T);
       // specks
       for (let i = 0; i < 6; i++) {
-        const px = (v * 7 + i * 13) % T;
-        const py = (v * 11 + i * 17) % T;
-        x.fillStyle = i % 2 ? '#3a2818' : '#7a5a3a';
+        const px = (v * 7 + i * 13) % (T - 4) + 2;
+        const py = (v * 11 + i * 17) % (T - 4) + 2;
+        x.fillStyle = i % 2 ? '#3a2818' : '#a07a58';
         x.fillRect(px, py, 2, 2);
       }
       this.sprites['dirt' + v] = c;
@@ -78,7 +79,8 @@ export class Renderer {
       const c = off(T, T);
       const x = c.getContext('2d');
       x.fillStyle = v ? '#6a6a6a' : '#5e5e5e';
-      x.fillRect(0, 0, T, T);
+      if (x.roundRect) { x.beginPath(); x.roundRect(1, 1, T - 2, T - 2, 4); x.fill(); }
+      else x.fillRect(0, 0, T, T);
       x.strokeStyle = '#333';
       x.lineWidth = 1;
       x.beginPath();
@@ -95,8 +97,8 @@ export class Renderer {
       const c = off(T, T);
       const x = c.getContext('2d');
       x.fillStyle = gemColors[i];
-      x.strokeStyle = '#fff';
-      x.lineWidth = 2;
+      x.strokeStyle = 'rgba(255,255,255,0.9)';
+      x.lineWidth = 1.5;
       const m = T * 0.2,
         s = T * 0.6;
       if (shapes[i] === 'tri') {
@@ -125,6 +127,11 @@ export class Renderer {
         x.fill();
         x.stroke();
       }
+      // facet highlight
+      x.fillStyle = 'rgba(255,255,255,0.35)';
+      x.beginPath();
+      x.arc(T * 0.4, T * 0.35, T * 0.12, 0, Math.PI * 2);
+      x.fill();
       this.sprites['gem' + i] = c;
     }
     // battery
@@ -259,7 +266,10 @@ export class Renderer {
     const W = this.cssW;
     const H = this.cssH;
     ctx.clearRect(0, 0, W, H);
-    ctx.fillStyle = '#1a120e';
+    const bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, '#2a1e16');
+    bg.addColorStop(1, '#0e0906');
+    ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
 
     // shake offset
@@ -319,6 +329,12 @@ export class Renderer {
           sprite = this.sprites.empty;
         }
         ctx.drawImage(sprite, x, y, T, T);
+        // depth shading
+        const shade = Math.min(0.32, Math.max(0, row) * 0.004);
+        if (shade > 0) {
+          ctx.fillStyle = 'rgba(0,0,0,' + shade + ')';
+          ctx.fillRect(x, y, T, T);
+        }
       }
     }
 
@@ -375,11 +391,25 @@ export class Renderer {
       }
       const pulse = 0.5 + 0.5 * Math.sin(now / 200);
       ctx.strokeStyle = `rgba(245,197,24,${0.4 + 0.4 * pulse})`;
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 2;
       for (const { nr, nc } of neighbors) {
         const x = nc * T;
         const y = nr * T - camY;
         ctx.strokeRect(x + 1, y + 1, T - 2, T - 2);
+        // cost badge
+        const tile = state.mined.has(nr * 7 + nc) ? 0 : state.tileAt(state.seed, nr, nc);
+        const kind = kindOf ? null : null;
+        let cost = 1;
+        if (tile === 2) cost = 3;
+        else if (tile === 3) cost = 5;
+        else if (tile === 4) cost = 1;
+        const isDanger = tile === 2 || tile === 3;
+        ctx.fillStyle = isDanger ? 'rgba(230,57,70,0.85)' : 'rgba(0,0,0,0.55)';
+        ctx.fillRect(x + T - 14, y + 2, 12, 12);
+        ctx.fillStyle = '#fff';
+        ctx.font = 'bold 9px system-ui';
+        ctx.textAlign = 'center';
+        ctx.fillText(String(cost), x + T - 8, y + 11);
       }
     }
 
@@ -401,26 +431,43 @@ export class Renderer {
       ctx.globalAlpha = 1;
     }
 
-    // player
+    // player (miner)
     const pr = this.playerVisual.row;
     const pc = this.playerVisual.col;
     const px = pc * T + T / 2;
     const py = pr * T + T / 2 - camY;
     // body
-    ctx.fillStyle = '#e8e8e8';
+    ctx.fillStyle = '#c9a27a';
     ctx.beginPath();
-    ctx.arc(px, py, T * 0.32, 0, Math.PI * 2);
+    ctx.arc(px, py + T * 0.05, T * 0.28, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = '#fff';
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#3a2a1e';
+    ctx.lineWidth = 1.5;
     ctx.stroke();
-    // pickaxe
-    ctx.strokeStyle = '#ccc';
-    ctx.lineWidth = 2;
+    // helmet
+    ctx.fillStyle = '#f5c518';
     ctx.beginPath();
-    ctx.moveTo(px + T * 0.2, py - T * 0.1);
-    ctx.lineTo(px + T * 0.45, py - T * 0.35);
+    ctx.arc(px, py - T * 0.18, T * 0.22, Math.PI, 0);
+    ctx.fill();
+    ctx.strokeStyle = '#3a2a1e';
+    ctx.lineWidth = 1.5;
     ctx.stroke();
+    // lamp
+    ctx.fillStyle = '#fff7d6';
+    ctx.beginPath();
+    ctx.arc(px, py - T * 0.22, T * 0.07, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#f5c518';
+    ctx.beginPath();
+    ctx.arc(px, py - T * 0.22, T * 0.04, 0, Math.PI * 2);
+    ctx.fill();
+
+    // vignette
+    const vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.max(W, H) * 0.75);
+    vg.addColorStop(0, 'rgba(0,0,0,0)');
+    vg.addColorStop(1, 'rgba(0,0,0,0.45)');
+    ctx.fillStyle = vg;
+    ctx.fillRect(0, 0, W, H);
 
     // low-energy pulse indicator handled by DOM; nothing here.
 

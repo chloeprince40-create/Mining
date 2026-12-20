@@ -164,10 +164,10 @@ function refreshHome() {
   const playBtn = $('playBtn');
   if (playBtn) {
     if (used >= CONFIG.maxAttempts) {
-      playBtn.textContent = '🔒';
+      playBtn.innerHTML = ui.icon('lock', 28);
       playBtn.disabled = true;
     } else {
-      playBtn.textContent = '⛏️';
+      playBtn.innerHTML = ui.icon('play', 28);
       playBtn.disabled = false;
     }
   }
@@ -180,6 +180,29 @@ function refreshHome() {
   }
   const rankEl = $('homeRank');
   if (rankEl) rankEl.innerHTML = '';
+  // legend
+  const leg = $('legend');
+  if (leg) {
+    leg.innerHTML = '';
+    const items = [
+      { i: 'energy', t: '35' },
+      { i: 'gem', t: 'x1' },
+      { i: 'gem', t: 'x2' },
+      { i: 'gem', t: 'x3' },
+      { i: 'battery', t: '+20' },
+      { i: 'rock', t: '3' },
+      { i: 'lava', t: '5' },
+      { i: 'depth', t: '5m' },
+    ];
+    for (const it of items) {
+      const s = document.createElement('span');
+      s.style.display = 'inline-flex';
+      s.style.alignItems = 'center';
+      s.style.gap = '3px';
+      s.innerHTML = ui.icon(it.i, 14) + ' ' + it.t;
+      leg.appendChild(s);
+    }
+  }
   if (rankEl) {
     const c0 = countEl(0);
     rankEl.appendChild(c0);
@@ -302,7 +325,7 @@ function startRun(practice) {
     score: game.state.score,
     energy: game.state.energy,
     maxEnergy: CONFIG.energyMax,
-    flag: S.country ? flagFor(S.country) : '',
+    flag: S.country || '',
     rank: null,
     chainLen: game.state.chain.len,
     chainColor: game.state.chain.color,
@@ -408,7 +431,7 @@ function applyMove(dir, auto = false) {
     score: game.state.score,
     energy: game.state.energy,
     maxEnergy: CONFIG.energyMax,
-    flag: S.country ? flagFor(S.country) : '',
+    flag: S.country || '',
     rank: null,
     chainLen: game.state.chain.len,
     chainColor: game.state.chain.color,
@@ -664,7 +687,10 @@ function updateTutorialHand() {
   const dir = game.tutorialExpected;
   const rect = renderer.canvas.getBoundingClientRect();
   let x, y;
-  if (dir === 1) {
+  if (dir === 0) {
+    x = rect.left + rect.width / 3;
+    y = rect.top + rect.height * 0.5;
+  } else if (dir === 1) {
     x = rect.left + (rect.width * 2) / 3;
     y = rect.top + rect.height * 0.5;
   } else {
@@ -715,7 +741,7 @@ function startTutorial() {
   });
   startLoop();
   game.tutorialStep = 0;
-  game.tutorialSeq = [2, 2, 2, 1, 2];
+  game.tutorialSeq = [2, 1, 0, 2, 2, 1, 2, 2, 2, 2, 1, 2, 2, 0, 0, 2];
   game.tutorialExpected = game.tutorialSeq[0];
   updateTutorialHand();
 }
@@ -807,7 +833,7 @@ async function loadCountry() {
         const row = document.createElement('div');
         row.className = 'countryRow';
         const flag = document.createElement('span');
-        flag.textContent = '🌍';
+        flag.innerHTML = ui.icon('globe', 16);
         const avg = document.createElement('span');
         avg.textContent = '0';
         const n = countEl(0);
@@ -823,7 +849,7 @@ async function loadCountry() {
       const row = document.createElement('div');
       row.className = 'countryRow';
       const flag = document.createElement('span');
-      flag.textContent = '🌍';
+      flag.innerHTML = ui.icon('globe', 16);
       const name = document.createElement('span');
       name.textContent = 'ALL';
       const avg = document.createElement('span');
@@ -1022,40 +1048,40 @@ function boot() {
 
   // wire buttons
   const playBtn = $('playBtn');
-  if (playBtn) playBtn.addEventListener('click', handlePlay);
+  if (playBtn) { playBtn.innerHTML = ui.icon('play', 28); playBtn.addEventListener('click', handlePlay); }
   const practiceBtn = $('practiceBtn');
-  if (practiceBtn) practiceBtn.addEventListener('click', handlePractice);
+  if (practiceBtn) { practiceBtn.innerHTML = ui.icon('practice', 22); practiceBtn.addEventListener('click', handlePractice); }
   const soundBtn = $('soundBtn');
   if (soundBtn) {
     soundBtn.addEventListener('click', () => {
       S.mute = !S.mute;
       audio.setMuted(S.mute);
-      soundBtn.textContent = S.mute ? '🔇' : '🔊';
+      soundBtn.innerHTML = S.mute ? ui.icon('soundOff', 16) : ui.icon('sound', 16);
       persist();
     });
-    soundBtn.textContent = S.mute ? '🔇' : '🔊';
+    soundBtn.innerHTML = S.mute ? ui.icon('soundOff', 16) : ui.icon('sound', 16);
   }
   audio.setMuted(S.mute);
   const flagBtn = $('flagBtn');
-  if (flagBtn) flagBtn.addEventListener('click', openPicker);
+  if (flagBtn) { flagBtn.innerHTML = ui.icon('flag' , 22); flagBtn.addEventListener('click', openPicker); }
   const countryBtn = $('countryBtn');
-  if (countryBtn) countryBtn.addEventListener('click', openCountry);
+  if (countryBtn) { countryBtn.innerHTML = ui.icon('country', 22); countryBtn.addEventListener('click', openCountry); }
   const homeBtn = $('homeBtn');
-  if (homeBtn) homeBtn.addEventListener('click', goHome);
+  if (homeBtn) { homeBtn.innerHTML = ui.icon('home', 22); homeBtn.addEventListener('click', goHome); }
   const againBtn = $('againBtn');
-  if (againBtn) againBtn.addEventListener('click', handleAgain);
+  if (againBtn) { againBtn.innerHTML = ui.icon('retry', 22); againBtn.addEventListener('click', handleAgain); }
   const shareBtn = $('shareBtn');
-  if (shareBtn) shareBtn.addEventListener('click', handleShare);
+  if (shareBtn) { shareBtn.innerHTML = ui.icon('share', 22); shareBtn.addEventListener('click', handleShare); }
   const strip = $('deadChainStrip');
   if (strip) strip.addEventListener('click', replayRun);
   const replayEl = $('replay');
   if (replayEl) replayEl.addEventListener('click', replayRun);
   const countriesBtn = $('countriesBtn');
-  if (countriesBtn) countriesBtn.addEventListener('click', openCountry);
+  if (countriesBtn) { countriesBtn.innerHTML = ui.icon('globe', 22); countriesBtn.addEventListener('click', openCountry); }
   const pickerBack = $('pickerBack');
-  if (pickerBack) pickerBack.addEventListener('click', goHome);
+  if (pickerBack) { pickerBack.innerHTML = ui.icon('home', 18); pickerBack.addEventListener('click', goHome); }
   const countryBack = $('countryBack');
-  if (countryBack) countryBack.addEventListener('click', goHome);
+  if (countryBack) { countryBack.innerHTML = ui.icon('home', 18); countryBack.addEventListener('click', goHome); }
 
   // resume run
   if (resumeRunIfAny() && S.run) {
@@ -1100,7 +1126,7 @@ function boot() {
         score: game.state.score,
         energy: game.state.energy,
         maxEnergy: CONFIG.energyMax,
-        flag: S.country ? flagFor(S.country) : '',
+        flag: S.country || '',
         rank: null,
         chainLen: game.state.chain.len,
         chainColor: game.state.chain.color,

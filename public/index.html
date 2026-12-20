@@ -28,8 +28,9 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
 .energyNum{font-size:14px;font-weight:600;margin-left:4px}
 .chainBarWrap{position:fixed;top:calc(env(safe-area-inset-top)+46px);left:50%;transform:translateX(-50%);width:100%;max-width:480px;padding:0 12px;z-index:5;pointer-events:none}
 .chainBar{height:4px;background:#888;border-radius:2px;transition:width .1s linear,background .1s linear}
-.btn{background:var(--panel);color:var(--text);border:1px solid #5a4a3e;border-radius:12px;padding:12px 18px;font-size:22px;cursor:pointer;min-width:56px}
+.btn{background:var(--panel);color:var(--text);border:1px solid #5a4a3e;border-radius:14px;padding:10px 14px;font-size:20px;cursor:pointer;min-width:48px;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(0,0,0,0.35)}
 .btn:active{transform:scale(.96)}
+.btnBig{font-size:32px;padding:18px 28px;border-radius:20px}
 .btnBig{font-size:32px;padding:18px 28px}
 .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
 .dots{display:flex;gap:6px}
@@ -83,10 +84,11 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
       <span id="best" class="best"></span>
     </div>
     <div class="homeMid">
-      <button id="playBtn" class="btn btnBig">⛏️</button>
+      <button id="playBtn" class="btn btnBig"></button>
       <div id="attempts" class="dots"></div>
       <div id="countdown"></div>
     </div>
+    <div id="legend" style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:360px;opacity:.85;font-size:12px"></div>
     <div class="row">
       <button id="practiceBtn" class="btn">⛏️∞</button>
       <button id="flagBtn" class="btn">🏳️</button>
@@ -100,15 +102,17 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
   <!-- Dead -->
   <div id="dead" class="screen">
     <div id="replay" class="replay"></div>
-    <div id="deadScore">0</div>
-    <div id="deadDepth">0m</div>
-    <div id="deadRank"></div>
-    <div id="deadChainStrip"></div>
-    <div class="row">
-      <button id="againBtn" class="btn">↻</button>
-      <button id="shareBtn" class="btn">📤</button>
-      <button id="countriesBtn" class="btn">🌍</button>
-      <button id="homeBtn" class="btn">⌂</button>
+    <div class="panel" style="display:flex;flex-direction:column;align-items:center;gap:10px;padding:24px 28px;border-radius:18px;background:rgba(26,20,16,0.85);box-shadow:0 12px 40px rgba(0,0,0,0.5);backdrop-filter:blur(6px);max-width:90vw">
+      <div id="deadScore" style="font-size:56px;font-weight:800;line-height:1">0</div>
+      <div id="deadDepth" style="font-size:18px;opacity:.8">0m</div>
+      <div id="deadRank" style="display:flex;gap:6px;align-items:center"></div>
+      <div id="deadChainStrip" style="display:flex;flex-wrap:wrap;gap:2px;justify-content:center;min-height:20px"></div>
+      <div class="row" style="margin-top:6px">
+        <button id="againBtn" class="btn"></button>
+        <button id="shareBtn" class="btn"></button>
+        <button id="countriesBtn" class="btn"></button>
+        <button id="homeBtn" class="btn"></button>
+      </div>
     </div>
   </div>
 
