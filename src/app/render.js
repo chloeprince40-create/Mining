@@ -20,6 +20,7 @@ export class Renderer {
     this.maxParticles = 80;
     this.sprites = {};
     this.lastFrame = 0;
+    this.camInitialized = false;
     this.frameTimes = [];
     this.lowDpr = false;
     this.resize();
@@ -170,6 +171,7 @@ export class Renderer {
 
   setGame(game) {
     this.game = game;
+    this.camInitialized = false;
     if (game && game.state) {
       this.playerVisual.row = game.state.row;
       this.playerVisual.col = game.state.col;
@@ -246,13 +248,23 @@ export class Renderer {
       }
     }
 
-    // camera
+    // camera: keep miner below the top HUD at row 0, follow when digging
     if (this.game && this.game.state) {
       const T = this.T;
-      const target = this.playerVisual.row * T - this.cssH * 0.35;
+      const minerY = this.playerVisual.row * T + T / 2;
+      const desired = Math.max(64, this.cssH * 0.3);
+      const target = minerY - desired;
       this.camTarget = target;
+      if (this.lastFrame === now) {
+        // first frame: snap, no slide
+      }
       const k = 1 - Math.exp(-dt * 12);
-      this.camY += (this.camTarget - this.camY) * k;
+      if (!this.camInitialized) {
+        this.camY = target;
+        this.camInitialized = true;
+      } else {
+        this.camY += (this.camTarget - this.camY) * k;
+      }
     }
     if (this.shake > 0) {
       const el = now - this.shakeT;
