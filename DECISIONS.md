@@ -109,3 +109,33 @@ Known run (tutorial seed `vein1|tutorial|0`, moves down,down,down,right,down):
 - Gems collected: 4 gems. Three form one chain of color 0 (pts 1+2+3 = 6),
   the fourth is color 1 (pts 1). Total = 7. Verified by stepping the engine
   and engine tests pass (14/14).
+
+## Upgrade pass (Dec 20)
+
+### Balance (ruleVersion 2)
+- energyStart 35 (was shipped as 50). energyMax 80, batteryGain 20, batteriesPerChunk 3, veinGem 0.5, scatterGem 0.03, rock.base 0.10, mult [[1,1],[5,2],[10,3]].
+- Gate updated to gate.greedyMin 14, gate.greedyMax 417 (5th/95th percentile greedy score).
+- 1000-seed results: greedy median moves 55, planner 109, greedy score 95.5, planner 264.5 (2.77x), dive 17 (6.4%), within 27.2%, 1 early end, 0 lava-blocked.
+- ruleVersion bumped to 2 because generation constants changed.
+
+### Country source
+- Server derives country from request.cf.country (Cloudflare IP). Client sends no country; /api/country endpoint exposes IP country. Fallback to locale then picker. Country stored per score from server, not client (anti-spoof).
+
+### Home screen country
+- #homeFlag and #homeRank elements added. Home shows SVG flag + rank.
+
+### Fixes
+- Dug tiles render as empty tunnel (mined set).
+- Reload mid-run resumes (goHome no longer wipes); attempt recorded; score submits on end.
+- Service worker bypasses /api/* (no stale daily).
+- hasLegalMove allows battery at 1 energy.
+- Icons committed (npm run icons); .gitignore allows public/icons.
+- HUD hidden on home/country/picker/dead.
+
+### Adds
+- Chain shown as gem shapes.
+- +n score pop and pulsing neighbor outlines; country rank on home and dead screens.
+- Interactive tutorial (tap expected move).
+- Death replay via #replay / chain strip click.
+- Animation loop stops when idle.
+- Server: per-country totals, /api/daily cached 60s, duplicate-submission protection, permanent errors not retried, country from IP.

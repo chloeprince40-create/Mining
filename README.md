@@ -8,6 +8,7 @@ Live: https://vein-7uzt2z.freebuff.site
 
 ```
 npm install
+npm run icons
 npm run build
 npx serve dist/public
 ```
