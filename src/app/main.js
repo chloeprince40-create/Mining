@@ -954,7 +954,7 @@ function openPicker() {
       if (fi) { fi.width = 28; fi.height = 18; fi.style.maxWidth = '100%'; fi.style.height = 'auto'; btn.appendChild(fi); }
       else btn.textContent = c.code;
       const lbl = document.createElement('span');
-      lbl.style.fontSize = '9px';
+      lbl.style.fontSize = '12px';
       lbl.textContent = c.code;
       btn.appendChild(lbl);
       btn.addEventListener('click', () => {

@@ -205,32 +205,51 @@ export class Renderer {
       x.fillRect(T * 0.44, T * 0.25, T * 0.12, T * 0.04);
       this.sprites.battery = c;
     }
-    // lava: dark crust with bright molten glow and bubbles
+    // lava: dark cracked crust, bright molten cracks and bubbles (unmistakable)
     for (let f = 0; f < 2; f++) {
       const c = off(T, T);
       const x = c.getContext('2d');
-      x.fillStyle = '#1a0806';
+      // dark crust base
+      x.fillStyle = '#120504';
       x.fillRect(0, 0, T, T);
-      // crust patches
-      x.fillStyle = '#2a1208';
-      for (let i = 0; i < 4; i++) {
-        const px = (i * 11 + f * 3) % (T - 6);
-        const py = (i * 7 + f * 5) % (T - 6);
-        x.fillRect(px, py, 5, 4);
+      // crust plates (flat dark areas)
+      x.fillStyle = '#1f0a06';
+      for (let i = 0; i < 5; i++) {
+        const px = (i * 9 + f * 4) % (T - 8);
+        const py = (i * 13 + f * 6) % (T - 8);
+        x.fillRect(px, py, 6, 5);
       }
-      // molten glow
-      const glow = x.createRadialGradient(T / 2, T / 2, 2, T / 2, T / 2, T * 0.6);
-      glow.addColorStop(0, f ? 'rgba(255,180,60,0.9)' : 'rgba(255,120,40,0.9)');
-      glow.addColorStop(1, 'rgba(230,57,70,0)');
-      x.fillStyle = glow;
+      // bright molten cracks (lines)
+      x.strokeStyle = f ? '#ff9f1c' : '#ff6b35';
+      x.lineWidth = 2;
+      x.beginPath();
+      x.moveTo(2, T * 0.2);
+      x.lineTo(T * 0.45, T * 0.45);
+      x.lineTo(T * 0.3, T - 2);
+      x.stroke();
+      x.beginPath();
+      x.moveTo(T - 2, T * 0.15);
+      x.lineTo(T * 0.6, T * 0.5);
+      x.lineTo(T - 3, T - 3);
+      x.stroke();
+      x.beginPath();
+      x.moveTo(T * 0.15, T / 2);
+      x.lineTo(T * 0.5, T * 0.55);
+      x.lineTo(T * 0.85, T * 0.45);
+      x.stroke();
+      // warm bloom
+      const bloom = x.createRadialGradient(T / 2, T / 2, 2, T / 2, T / 2, T * 0.7);
+      bloom.addColorStop(0, f ? 'rgba(255,160,40,0.35)' : 'rgba(255,100,30,0.35)');
+      bloom.addColorStop(1, 'rgba(230,57,70,0)');
+      x.fillStyle = bloom;
       x.fillRect(0, 0, T, T);
-      // bubbles
-      x.fillStyle = f ? '#ff9f1c' : '#ff6b35';
-      for (let i = 0; i < 3; i++) {
-        const bx = (i * 9 + f * 4) % (T - 6) + 3;
-        const by = (i * 7 + f * 3) % (T - 6) + 3;
+      // molten bubbles
+      x.fillStyle = f ? '#ffd166' : '#ff8c42';
+      for (let i = 0; i < 4; i++) {
+        const bx = (i * 11 + f * 5) % (T - 6) + 3;
+        const by = (i * 7 + f * 4) % (T - 6) + 3;
         x.beginPath();
-        x.arc(bx, by, 2, 0, Math.PI * 2);
+        x.arc(bx, by, 2.5, 0, Math.PI * 2);
         x.fill();
       }
       this.sprites['lava' + f] = c;
@@ -530,29 +549,29 @@ export class Renderer {
     const px = pc * T + T / 2;
     const py = pr * T + T / 2 - camY;
     // warm glow
-    ctx.shadowColor = 'rgba(245,197,24,0.7)';
-    ctx.shadowBlur = T * 0.8;
-    ctx.fillStyle = 'rgba(245,197,24,0.15)';
+    ctx.shadowColor = 'rgba(245,197,24,0.85)';
+    ctx.shadowBlur = T * 1.0;
+    ctx.fillStyle = 'rgba(245,197,24,0.25)';
     ctx.beginPath();
-    ctx.arc(px, py, T * 0.6, 0, Math.PI * 2);
+    ctx.arc(px, py, T * 0.65, 0, Math.PI * 2);
     ctx.fill();
     ctx.shadowBlur = 0;
     // jacket body
     ctx.fillStyle = '#E4572E';
     ctx.beginPath();
-    ctx.roundRect ? ctx.roundRect(px - T * 0.22, py - T * 0.05, T * 0.44, T * 0.35, 4) : ctx.rect(px - T * 0.22, py - T * 0.05, T * 0.44, T * 0.35);
+    ctx.roundRect ? ctx.roundRect(px - T * 0.26, py - T * 0.06, T * 0.52, T * 0.42, 4) : ctx.rect(px - T * 0.26, py - T * 0.06, T * 0.52, T * 0.42);
     ctx.fill();
     ctx.strokeStyle = '#1a120e';
     ctx.lineWidth = 1.5;
     ctx.stroke();
     // arms
     ctx.fillStyle = '#E4572E';
-    ctx.fillRect(px - T * 0.3, py, T * 0.1, T * 0.2);
-    ctx.fillRect(px + T * 0.2, py, T * 0.1, T * 0.2);
+    ctx.fillRect(px - T * 0.34, py, T * 0.12, T * 0.24);
+    ctx.fillRect(px + T * 0.22, py, T * 0.12, T * 0.24);
     // face
     ctx.fillStyle = '#f2d6b3';
     ctx.beginPath();
-    ctx.arc(px, py - T * 0.18, T * 0.16, 0, Math.PI * 2);
+    ctx.arc(px, py - T * 0.2, T * 0.18, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = '#1a120e';
     ctx.lineWidth = 1;
@@ -565,22 +584,22 @@ export class Renderer {
     // helmet
     ctx.fillStyle = '#f5c518';
     ctx.beginPath();
-    ctx.arc(px, py - T * 0.28, T * 0.2, Math.PI, 0);
+    ctx.arc(px, py - T * 0.3, T * 0.22, Math.PI, 0);
     ctx.fill();
     ctx.strokeStyle = '#1a120e';
     ctx.lineWidth = 1.5;
     ctx.stroke();
     // lamp
     ctx.shadowColor = 'rgba(255,247,214,0.9)';
-    ctx.shadowBlur = T * 0.5;
+    ctx.shadowBlur = T * 0.7;
     ctx.fillStyle = '#fff7d6';
     ctx.beginPath();
-    ctx.arc(px, py - T * 0.3, T * 0.07, 0, Math.PI * 2);
+    ctx.arc(px, py - T * 0.32, T * 0.08, 0, Math.PI * 2);
     ctx.fill();
     ctx.shadowBlur = 0;
     ctx.fillStyle = '#f5c518';
     ctx.beginPath();
-    ctx.arc(px, py - T * 0.3, T * 0.04, 0, Math.PI * 2);
+    ctx.arc(px, py - T * 0.32, T * 0.05, 0, Math.PI * 2);
     ctx.fill();
 
     // vignette

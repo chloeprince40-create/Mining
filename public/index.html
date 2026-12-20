@@ -32,11 +32,11 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
 .chainBarWrap{position:fixed;top:calc(env(safe-area-inset-top,0px)+46px);left:50%;transform:translateX(-50%);width:100%;max-width:480px;padding:0 12px;z-index:5;pointer-events:none;display:flex;align-items:center;gap:8px;justify-content:center}
 #chainGems{display:flex;gap:2px;align-items:center;min-width:20px}
 #chainMult{font-size:16px;font-weight:700;color:var(--gold)}
-#chainHint{font-size:11px;opacity:.7;margin-left:6px}
+#chainHint{font-size:16px;opacity:.7;margin-left:6px}
 .btn{background:var(--panel);color:var(--text);border:1px solid #5a4a3e;border-radius:14px;padding:12px 16px;font-size:16px;cursor:pointer;min-width:52px;display:inline-flex;align-items:center;justify-content:center;gap:6px;box-shadow:0 4px 12px rgba(0,0,0,0.35)}
 .btn:active{transform:scale(.96)}
 .btnBig{font-size:20px;padding:16px 32px;border-radius:20px}
-.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
 .dots{display:flex;gap:6px}
 .dot{width:10px;height:10px;border-radius:50%;background:#3a2a1e;border:1px solid #5a4a3e}
 .dot.used{background:var(--gold)}
@@ -49,12 +49,12 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
 #deadScore{font-size:56px;font-weight:800;line-height:1}
 #deadDepth{font-size:18px;opacity:.8}
 #deadChainStrip{display:flex;flex-wrap:wrap;gap:2px;justify-content:center;min-height:20px}
-.countryRow{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:8px;background:var(--panel);width:100%;max-width:360px}
+.countryRow{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:8px;background:var(--panel);width:100%;max-width:360px;min-height:44px}
 .countryRow.me{outline:2px solid var(--gold)}
 .countryRow span{flex:1;text-align:center}
 #pickerGrid{display:grid;grid-template-columns:repeat(auto-fill,44px);gap:6px;max-width:100%;max-height:60vh;overflow:auto;justify-content:center;padding:4px}
 .flagBtn{font-size:22px;padding:6px;border-radius:8px;background:var(--panel);border:1px solid #5a4a3e;cursor:pointer}
-#countdown{font-size:14px;opacity:.7}
+#countdown{font-size:16px;opacity:.7}
 .streak{font-size:16px}
 .best{font-size:16px;opacity:.8}
 .homeTop{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:center}
@@ -64,9 +64,9 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
 .card .line svg{flex-shrink:0}
 .legend{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;max-width:360px;padding:8px 12px;border-radius:12px;background:rgba(26,20,16,0.55);font-size:17px}
 .legend span{display:inline-flex;align-items:center;gap:4px}
-#tutorialPrompt{position:fixed;top:calc(env(safe-area-inset-top,0px)+100px);left:50%;transform:translateX(-50%);max-width:360px;width:calc(100% - 32px);z-index:6;background:rgba(20,14,10,0.85);border:1px solid #5a4a3e;border-radius:12px;padding:8px 12px;text-align:center;font-size:15px;display:none}
+#tutorialPrompt{position:fixed;top:calc(env(safe-area-inset-top,0px)+100px);left:50%;transform:translateX(-50%);max-width:360px;width:calc(100% - 32px);z-index:6;background:rgba(20,14,10,0.85);border:1px solid #5a4a3e;border-radius:12px;padding:8px 12px;text-align:center;font-size:16px;display:none}
 .title{font-size:32px;font-weight:800;letter-spacing:2px}
-.subtitle{font-size:15px;opacity:.8}
+.subtitle{font-size:16px;opacity:.8}
 </style>
 </head>
 <body>
@@ -90,7 +90,7 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
     <div id="chainHint">5 → x2 / 10 → x3</div>
   </div>
   <div id="tutorialPrompt"></div>
-  <button id="tutorialSkip" class="btn" style="position:fixed;top:calc(env(safe-area-inset-top,0px)+8px);right:12px;z-index:7;display:none;font-size:12px;padding:6px 10px">Skip</button>
+  <button id="tutorialSkip" class="btn" style="position:fixed;top:calc(env(safe-area-inset-top,0px)+8px);right:12px;z-index:7;display:none;font-size:16px;padding:8px 12px">Skip</button>
 
   <!-- Home -->
   <div id="home" class="screen home active">
@@ -139,7 +139,7 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
   <div id="dead" class="screen dead">
     <div id="replay" class="replay"></div>
     <div class="card" style="align-items:center;text-align:center">
-      <div style="font-size:14px;opacity:.7">Run over</div>
+      <div style="font-size:16px;opacity:.7">Run over</div>
       <div id="deadScore">0</div>
       <div id="deadDepth">0 m deep</div>
       <div id="deadLongest" style="font-size:16px">Best chain 0</div>
