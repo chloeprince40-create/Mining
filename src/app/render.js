@@ -398,7 +398,6 @@ export class Renderer {
         ctx.strokeRect(x + 1, y + 1, T - 2, T - 2);
         // cost badge
         const tile = state.mined.has(nr * 7 + nc) ? 0 : state.tileAt(state.seed, nr, nc);
-        const kind = kindOf ? null : null;
         let cost = 1;
         if (tile === 2) cost = 3;
         else if (tile === 3) cost = 5;

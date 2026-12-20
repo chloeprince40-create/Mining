@@ -54,6 +54,13 @@ function flagImg(code) {
   img.alt = c.toUpperCase();
   img.style.verticalAlign = 'middle';
   img.loading = 'lazy';
+  img.onerror = () => {
+    const s = document.createElement('span');
+    s.textContent = c.toUpperCase();
+    s.style.fontSize = '9px';
+    s.style.fontWeight = '700';
+    img.replaceWith(s);
+  };
   return img;
 }
 
@@ -942,9 +949,15 @@ function openPicker() {
       btn.style.display = 'flex';
       btn.style.flexDirection = 'column';
       btn.style.alignItems = 'center';
+      btn.style.justifyContent = 'center';
       btn.style.gap = '2px';
+      btn.style.width = '44px';
+      btn.style.height = '44px';
+      btn.style.padding = '2px';
+      btn.style.boxSizing = 'border-box';
+      btn.style.overflow = 'hidden';
       const fi = flagImg(c.code);
-      if (fi) { fi.width = 28; fi.height = 18; btn.appendChild(fi); }
+      if (fi) { fi.width = 28; fi.height = 18; fi.style.maxWidth = '100%'; fi.style.height = 'auto'; btn.appendChild(fi); }
       else btn.textContent = c.code;
       const lbl = document.createElement('span');
       lbl.style.fontSize = '9px';

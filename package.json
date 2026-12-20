@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test test/engine.test.js",
+    "test": "node --test test/*.test.js",
     "icons": "node tools/icons.js",
     "balance": "node tools/balance.js",
     "build": "node scripts/build.mjs"
