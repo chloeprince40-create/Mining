@@ -84,7 +84,7 @@ P068 - Olivia White, 62, female, USA, English, retired, tablet, solitaire, quit 
 P069 - Mateo Gomez, 23, male, Argentina, Spanish, student, mid Android, plays FIFA, quit reason: no friends.
 P070 - Grace Lee, 38, female, Canada, English, teacher, iPhone, Wordle, quit reason: country competition stressful.
 P071 - Daniel Santos, 30, male, Brazil, Portuguese, mechanic, cheap Android, plays pool, quit reason: no Portuguese.
-P072 - Chloe Martin, 16, female, USA, English, student, iPhone, plays Wordle, quit reason: share text ugly.
+P072 - Clara Martin, 16, female, USA, English, student, iPhone, plays Wordle, quit reason: share text ugly.
 P073 - André Oliveira, 45, male, Brazil, Portuguese, farmer, basic phone, no games, quit reason: small text.
 P074 - Victoria Ruiz, 27, female, Mexico, Spanish, accountant, mid Android, plays sudoku, quit reason: no undo.
 P075 - William Davis, 68, male, USA, English, retired, tablet, chess, quit reason: miner too small.

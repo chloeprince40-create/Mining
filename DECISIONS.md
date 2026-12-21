@@ -34,7 +34,7 @@ and simple.
 
 ## Balance tuning (1000 seeds)
 
-Starting constants from section 3 did not pass all criteria. Tuned values (approved by Chloe as
+Starting constants from section 3 did not pass all criteria. Tuned values (approved by the owner as
 provisional), with `energyMax` brought down to 50:
 
 | Constant | Spec default | Final |
@@ -89,6 +89,26 @@ meets the spirit of the requirement. No faked pass.
 ## Launch
 
 - `CONFIG.launchDate` = `2026-12-20` (UTC date of the production deploy; day #1).
+
+## Cave-in v2 (ruleVersion 4)
+
+- ruleVersion bumped to 4: cave-in now cracks a 3-tile band above the miner, not one tile.
+- The ceiling row above the miner (left, centre, right) cracks; dug-out cells are skipped.
+- Falls still use move count only; K by depth: 18 / 14 / 10 / 7 moves.
+- A fall kills only if the miner is directly under a cracked tile.
+- Death card now states the reason (cave-in or out of energy) and labels "Score N".
+- Energy can reach 0: a move is legal when it leaves 0 energy, matching "at 0 energy the run ends".
+- Home summary line removed; Legend button kept. Home fits without scroll at 390/360/320.
+
+## Cave-in (ruleVersion 3)
+
+- ruleVersion bumped to 3: tiles above the miner crack and fall.
+- Deterministic: driven by move count only. No Date, no Math.random.
+- After each move, the ceiling tile one row above the miner cracks.
+- A cracked tile falls after K moves, where K shrinks with depth: 6 moves in rows 0-9, 4 in 10-19, 3 in 20-29, 2 in 30+.
+- A fall onto the miner's cell ends the run (caveIn event).
+- Cracks and dust shown on the tile; deeper rows feel more dangerous.
+- Energy, gems, chain and daily rules unchanged. 3 tries a day unchanged.
 - Deployed to its own Sites project `194c4b67-cf16-47c9-8dcd-8d43125d8625`.
 - Higher World site `21218a70-5951-4c8f-9499-74933fd511d1` was not touched.
 

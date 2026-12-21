@@ -1,7 +1,7 @@
 # VEIN balance report
 
 Seeds: 1000 (`vein1|bal|0` .. `vein1|bal|999`)
-ruleVersion: 1
+ruleVersion: 4
 
 ## Constants
 ```json
@@ -53,22 +53,22 @@ ruleVersion: 1
 | Metric | Value |
 |---|---|
 | Greedy median moves | 55 |
-| Planner median moves | 109 |
-| Greedy median score | 95.5 |
-| Planner median score | 264.5 |
+| Planner median moves | 56 |
+| Greedy median score | 95 |
+| Planner median score | 123 |
 | Dive median score | 17 |
 
 ## Criteria
 
 | Criterion | Result | Detail |
 |---|---|---|
-| Planner median score >= 2.0x greedy median score | PASS | 264.5 vs 95.5 (2.77x) |
+| Planner median score >= 2.0x greedy median score | FAIL | 123 vs 95 (1.29x) |
 | Greedy median moves 55-85 | PASS | 55 |
-| Planner median moves 90-140 | PASS | 109 |
-| >=95% of planner scores within 0.6x-1.6x of median | FAIL | 27.2% |
-| Dive bot score < 25% of planner median | PASS | 17 = 6.4% |
+| Planner median moves 90-140 | FAIL | 56 |
+| >=95% of planner scores within 0.6x-1.6x of median | FAIL | 23.8% |
+| Dive bot score < 25% of planner median | PASS | 17 = 13.8% |
 | No seed makes lava unavoidable | PASS | 0 seeds blocked |
-| No planner run ends before move 30 | FAIL | 1 early ends |
+| No planner run ends before move 30 | FAIL | 27 early ends |
 
 **All criteria pass: no**
 

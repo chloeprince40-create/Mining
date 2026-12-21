@@ -17,19 +17,19 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:system-
 #app{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center}
 canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
 .screen{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:env(safe-area-inset-top,0px) 16px env(safe-area-inset-bottom,0px) 16px;z-index:10;overflow:auto}
-.screen.home{justify-content:flex-start;padding-top:12px}
+.screen.home{justify-content:flex-start;padding-top:8px;gap:8px}
 .screen.active{display:flex}
 .screen.play{background:transparent;pointer-events:none;justify-content:flex-start;padding-top:calc(env(safe-area-inset-top,0px)+56px)}
 .screen.home,.screen.dead,.screen.country,.screen.picker,.screen.howto{background:var(--bg)}
-.hud{position:fixed;top:env(safe-area-inset-top,0px);left:50%;transform:translateX(-50%);width:100%;max-width:480px;display:flex;align-items:center;justify-content:space-between;padding:8px 12px;z-index:5;pointer-events:none;background:rgba(20,14,10,0.72);border-radius:12px;backdrop-filter:blur(4px)}
+.hud{position:fixed;top:8px;left:50%;transform:translateX(-50%);width:100%;max-width:480px;display:flex;align-items:center;justify-content:space-between;padding:10px 14px;gap:12px;z-index:5;pointer-events:none;background:rgba(20,14,10,0.78);border-radius:12px;backdrop-filter:blur(4px)}
 .hud .left,.hud .right{display:flex;align-items:center;gap:8px;pointer-events:auto}
-.hud .mid{font-size:28px;font-weight:700;font-variant-numeric:tabular-nums}
+.hud .mid{font-size:32px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:1px}
 .energyWrap{width:90px;height:12px;background:#3a2a1e;border-radius:6px;overflow:hidden;border:1px solid #5a4a3e}
 .energyBar{height:100%;background:linear-gradient(90deg,#2ECC71,#F5C518,#E4572E);width:0%;transition:width .1s linear}
 .energyBar.low{animation:pulse 0.6s ease-in-out infinite}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
 .energyNum{font-size:18px;font-weight:600;margin-left:4px}
-.chainBarWrap{position:fixed;top:calc(env(safe-area-inset-top,0px)+46px);left:50%;transform:translateX(-50%);width:100%;max-width:480px;padding:0 12px;z-index:5;pointer-events:none;display:flex;align-items:center;gap:8px;justify-content:center}
+.chainBarWrap{position:fixed;top:58px;left:50%;transform:translateX(-50%);width:100%;max-width:480px;padding:0 14px;z-index:5;pointer-events:none;display:flex;align-items:center;gap:10px;justify-content:center}
 #chainGems{display:flex;gap:2px;align-items:center;min-width:20px}
 #chainMult{font-size:16px;font-weight:700;color:var(--gold)}
 #chainHint{font-size:16px;opacity:.7;margin-left:6px}
@@ -89,13 +89,15 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
     <div id="chainMult">x1</div>
     <div id="chainHint">5 → x2 / 10 → x3</div>
   </div>
+  <div id="goalLine" style="position:fixed;bottom:8px;left:50%;transform:translateX(-50%);z-index:5;pointer-events:none;font-size:12px;opacity:.8;text-align:center;background:rgba(20,14,10,0.6);padding:3px 8px;border-radius:8px;display:none;white-space:nowrap">Score = gem chains. Rank uses score.</div>
   <div id="tutorialPrompt"></div>
   <button id="tutorialSkip" class="btn" style="position:fixed;top:calc(env(safe-area-inset-top,0px)+8px);right:12px;z-index:7;display:none;font-size:16px;padding:8px 12px">Skip</button>
 
   <!-- Home -->
   <div id="home" class="screen home active">
     <div class="title">VEIN</div>
-    <div class="subtitle">Dig down. Tap left, middle or right to move.</div>
+    <div class="subtitle">Dig deep. Chain gems for points.</div>
+    <div class="subtitle">Tap left, middle or right to move. No going up.</div>
     <div class="homeTop">
       <span id="homeFlag"></span>
       <span id="homeRank"></span>
@@ -108,8 +110,8 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
       <div id="countdown"></div>
       <div class="subtitle">3 tries a day</div>
     </div>
-    <div id="legend" class="legend"></div>
     <div class="row">
+      <button id="legendBtn" class="btn"></button>
       <button id="practiceBtn" class="btn"></button>
       <button id="howtoBtn" class="btn"></button>
       <button id="flagBtn" class="btn"></button>
@@ -122,24 +124,44 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
   <div id="howto" class="screen howto">
     <div class="title">How to play</div>
     <div class="card">
-      <div class="line">Tap left, middle or right to move. No going up.</div>
+      <div class="line">Goal: score points with gem chains. Depth is meters.</div>
+      <div class="line">Pick one of the 3 tiles below you each step. No going up.</div>
       <div class="line">Every step costs energy. Dirt 1, rock 3, lava 5.</div>
-      <div class="line">Same-shape gems build a chain. Chain 5 pays x2, chain 10 pays x3.</div>
-      <div class="line">Dirt keeps the chain. A different gem or lava breaks it.</div>
+      <div class="line">Same-shape gems build a chain. Chain of 5 pays x2. Chain of 10 pays x3.</div>
+      <div class="line">A different gem or lava breaks the chain.</div>
       <div class="line">Battery gives +20 energy. At 0 energy the run ends.</div>
-      <div class="line">Dig deeper for more meters. Your best score counts for your country.</div>
+      <div class="line">The ceiling cracks and falls. Deeper = faster.</div>
+      <div class="line">Your country rank uses your score.</div>
     </div>
     <button id="howtoBack" class="btn"></button>
   </div>
 
+  <!-- Legend -->
+  <div id="legendOverlay" class="screen" style="z-index:40">
+    <div class="card" style="align-items:flex-start;text-align:left;gap:6px">
+      <div class="title" style="font-size:20px">Legend</div>
+      <div class="line">Dirt: costs 1 energy to dig.</div>
+      <div class="line">Rock: costs 3 energy.</div>
+      <div class="line">Lava: costs 5 energy.</div>
+      <div class="line">Battery: gives 20 energy back.</div>
+      <div class="line">Blue, Red, Green, Gold gems: +1 point each.</div>
+      <div class="line">Chain: 5 gems in a row pays x2, 10 pays x3.</div>
+      <div class="line">Cave-in: tiles above you crack and fall. Deeper = faster.</div>
+      <button id="legendClose" class="btn" style="margin-top:6px">Close</button>
+    </div>
+  </div>
+
   <!-- Play (canvas only) -->
   <div id="play" class="screen play"></div>
+
+  <button id="legendRunBtn" class="btn" style="position:fixed;bottom:42px;left:8px;z-index:6;padding:6px 10px;font-size:14px;min-width:36px">?</button>
 
   <!-- Dead -->
   <div id="dead" class="screen dead">
     <div id="replay" class="replay"></div>
     <div class="card" style="align-items:center;text-align:center">
       <div style="font-size:16px;opacity:.7">Run over</div>
+      <div id="deadMsg" style="font-size:16px;opacity:.9"></div>
       <div id="deadScore">0</div>
       <div id="deadDepth">0 m deep</div>
       <div id="deadLongest" style="font-size:16px">Best chain 0</div>

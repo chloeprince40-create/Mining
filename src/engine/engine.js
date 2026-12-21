@@ -3,6 +3,15 @@ import { CONFIG } from './config.js';
 import { T, isGem, gemColor, kindOf, getTile } from './gen.js';
 
 const COLS = CONFIG.cols;
+
+function caveInK(row) {
+  const ts = (CONFIG.caveIn && CONFIG.caveIn.thresholds) || [[0, 6]];
+  let k = ts[0][1];
+  for (const [min, val] of ts) {
+    if (row >= min) k = val;
+  }
+  return k;
+}
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 
 export function multFor(len) {
@@ -28,6 +37,8 @@ export function createState(seedStr, tileAt = getTile) {
     over: false,
     mined: new Set(),
     chains: [],
+    cracks: [],
+    caveIn: false,
   };
 }
 
@@ -73,6 +84,42 @@ export function step(state, dir) {
   if (nr > state.depth) state.depth = nr;
   state.moves.push(dir);
 
+  // Cave-in: the ceiling row above the miner cracks. Every solid tile in that
+  // row can crack, so the tunnel above closes in as you advance.
+  const crackRow = nr - 1;
+  if (crackRow >= 0) {
+    if (!state.cracks) state.cracks = [];
+    for (let dcol = -1; dcol <= 1; dcol++) {
+      const col = nc + dcol;
+      if (col < 0 || col >= COLS) continue;
+      const ckey = crackRow * COLS + col;
+      if (state.mined.has(ckey)) continue; // already dug out, no tile to fall
+      const already = state.cracks.some((c) => c.row === crackRow && c.col === col);
+      if (already) continue;
+      state.cracks.push({ row: crackRow, col, move: state.moves.length, k: caveInK(nr) });
+    }
+  }
+  // Process falls.
+  if (state.cracks && state.cracks.length) {
+    const remaining = [];
+    for (const cr of state.cracks) {
+      const ckey = cr.row * COLS + cr.col;
+      if (state.mined.has(ckey)) continue; // dug away, no threat
+      const age = state.moves.length - cr.move;
+      if (age >= cr.k) {
+        if (state.row === cr.row + 1 && state.col === cr.col) {
+          closeChain(state, events);
+          state.over = true;
+          state.caveIn = true;
+          events.push({ type: 'caveIn' });
+        }
+      } else {
+        remaining.push(cr);
+      }
+    }
+    state.cracks = remaining;
+  }
+
   // 3. Energy cost.
   state.energy -= CONFIG.cost[kindOf(tile)];
   events.push({ type: 'move', dir, row: nr, col: nc, tile });
@@ -103,7 +150,7 @@ export function step(state, dir) {
   }
 
   // 5. End check. The battery effect runs before this check.
-  if (state.energy <= 0) {
+  if (!state.over && state.energy <= 0) {
     closeChain(state, events);
     state.over = true;
     events.push({ type: 'end' });

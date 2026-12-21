@@ -712,7 +712,7 @@ Blocker: competition.
 - Play weekly: no.
 Blocker: language.
 
-## P072 (Chloe, 16, USA)
+## P072 (Clara, 16, USA)
 - First impression: "Share text better."
 - Where they stop: share.
 - Liked: simpler text.

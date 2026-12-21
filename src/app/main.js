@@ -17,7 +17,7 @@ let renderer = null;
 let game = null; // { state, practice, date, salt, moves, prevTunnel, tutorial, endedAt }
 let mode = 'home';
 const _D = 'Now dig as deep as you can.';
-const TUTORIAL_PROMPTS = ['Tap the middle to dig down.','A gem! +1 point.','Take the next gem of the same shape.','A chain of 5 gives x2.','A battery gives +20 energy.','Rock costs 3.','Lava costs 5 and breaks your chain.',_D,_D,_D];
+const TUTORIAL_PROMPTS = ['Tap left, middle or right. Pick one of 3 tiles.','A gem! +1 point.','Take the next gem of the same shape.','A chain of 5 pays x2.','A battery gives +20 energy.','Rock costs 3 energy.','Lava costs 5 and breaks your chain.','Tiles above you crack and fall.','Dig deep. Chain gems for points.','Your country rank uses score.'];
 let rafId = 0;
 let lastTick = 0;
 let toastTimer = null;
@@ -148,6 +148,21 @@ function persist() {
   store.save(S);
 }
 
+function showLegend() {
+  const el = $('legendOverlay');
+  if (el) el.classList.add('active');
+  ui.showScreen('legendOverlay');
+}
+
+function hideLegend() {
+  const el = $('legendOverlay');
+  if (el) el.classList.remove('active');
+  if (mode === 'home') ui.showScreen('home');
+  else ui.showScreen('play');
+  S.legendClosed = true;
+  persist();
+}
+
 function goHome() {
   const tp = $('tutorialPrompt');
   if (tp) tp.style.display = 'none';
@@ -175,6 +190,10 @@ function goHome() {
   if (hudEl) hudEl.style.display = 'none';
   const chainEl = document.querySelector('.chainBarWrap');
   if (chainEl) chainEl.style.display = 'none';
+  const glh = $('goalLine');
+  if (glh) glh.style.display = 'none';
+  const lrb = $('legendRunBtn');
+  if (lrb) lrb.style.display = 'none';
   refreshHome();
   // retry pending
   flushPending();
@@ -207,28 +226,6 @@ function refreshHome() {
   }
   const rankEl = $('homeRank');
   if (rankEl) rankEl.innerHTML = '';
-  // legend with labels
-  const leg = $('legend');
-  if (leg) {
-    leg.innerHTML = '';
-    const items = [
-      { i: 'energy', t: 'Dirt 1' },
-      { i: 'rock', t: 'Rock 3' },
-      { i: 'lava', t: 'Lava 5' },
-      { i: 'battery', t: 'Battery +20' },
-      { i: 'gem', t: 'x2 at 5' },
-      { i: 'gem', t: 'x3 at 10' },
-    ];
-    for (const it of items) {
-      const s = document.createElement('span');
-      s.style.display = 'inline-flex';
-      s.style.alignItems = 'center';
-      s.style.gap = '4px';
-      s.style.fontSize = '13px';
-      s.innerHTML = ui.icon(it.i, 18) + ' ' + it.t;
-      leg.appendChild(s);
-    }
-  }
   if (rankEl) {
     rankEl.innerHTML = '';
   }
@@ -339,6 +336,10 @@ function startRun(practice) {
   if (hudEl2) hudEl2.style.display = '';
   const chainEl2 = document.querySelector('.chainBarWrap');
   if (chainEl2) chainEl2.style.display = '';
+  const gl = $('goalLine');
+  if (gl) gl.style.display = '';
+  const lrb0 = $('legendRunBtn');
+  if (lrb0) lrb0.style.display = '';
   const tp2 = $('tutorialPrompt');
   if (tp2) tp2.style.display = 'none';
   const ts = $('tutorialSkip');
@@ -390,7 +391,7 @@ function hasLegalMove(state) {
     const cost = CONFIG.cost[kindOf(tile)];
     let ne = state.energy - cost;
     if (tile === T.BATTERY) ne = Math.min(CONFIG.energyMax, ne + CONFIG.batteryGain);
-    if (ne > 0) return true;
+    if (ne >= 0) return true;
   }
   return false;
 }
@@ -443,6 +444,11 @@ function applyMove(dir, auto = false) {
       renderer.notifyShake();
       haptic(40);
     }
+    if (e.type === 'caveIn') {
+      audio.soundRunEnd();
+      renderer.notifyShake();
+      haptic(80);
+    }
     if (e.type === 'chainBreak') {
       audio.soundChainBreak();
       haptic(game.state.chains.length >= 2 ? [20, 30, 20] : 5);
@@ -468,6 +474,12 @@ function applyMove(dir, auto = false) {
   });
   // record move
   game.moves.push(dir);
+  // first crack hint
+  if (!game.tutorial && !S.crackHintShown && game.state.cracks && game.state.cracks.length) {
+    S.crackHintShown = true;
+    persist();
+    ui.toast('The ceiling is cracking. Keep moving.');
+  }
 
   if (game.tutorial) {
     game.tutorialStep = (game.tutorialStep || 0) + 1;
@@ -546,6 +558,10 @@ function onRunEnd() {
   if (hudEl) hudEl.style.display = 'none';
   const chainEl = document.querySelector('.chainBarWrap');
   if (chainEl) chainEl.style.display = 'none';
+  const gld = $('goalLine');
+  if (gld) gld.style.display = 'none';
+  const lrbd = $('legendRunBtn');
+  if (lrbd) lrbd.style.display = 'none';
   renderDeadCard();
 }
 
@@ -597,8 +613,14 @@ function replayRun() {
 }
 
 function renderDeadCard() {
+  const msg = $('deadMsg');
+  let reason = '';
+  if (game.state.caveIn) reason = 'The ceiling fell on you. Dig faster.';
+  else if (game.state.energy <= 0) reason = 'Out of energy.';
+  else reason = 'No safe move.';
+  if (msg) msg.textContent = reason;
   const sc = $('deadScore');
-  if (sc) sc.textContent = String(game.state.score);
+  if (sc) sc.textContent = 'Score ' + String(game.state.score);
   const dep = $('deadDepth');
   if (dep) dep.textContent = (game.state.depth * CONFIG.metersPerRow) + ' m deep';
   const lng = $('deadLongest');
@@ -663,7 +685,7 @@ function renderDeadCard() {
     const date = game.date;
     const day = date ? S.days[date] : null;
     const used = day ? day.attempts.length : 0;
-    againBtn.style.display = used < CONFIG.maxAttempts && !game.practice ? '' : 'none';
+    againBtn.style.display = (game.practice || used < CONFIG.maxAttempts) ? '' : 'none';
   }
   const shareBtn = $('shareBtn');
   if (shareBtn) shareBtn.style.display = game.practice ? 'none' : '';
@@ -792,6 +814,10 @@ function startTutorial() {
   if (hudEl2) hudEl2.style.display = '';
   const chainEl2 = document.querySelector('.chainBarWrap');
   if (chainEl2) chainEl2.style.display = '';
+  const gl2 = $('goalLine');
+  if (gl2) gl2.style.display = '';
+  const lrb2 = $('legendRunBtn');
+  if (lrb2) lrb2.style.display = '';
   renderer.setGame(game);
   renderer.playerVisual.row = game.state.row;
   renderer.playerVisual.col = game.state.col;
@@ -1096,6 +1122,12 @@ function boot() {
   if (howtoBtn) { howtoBtn.innerHTML = ui.icon('home', 18) + ' How to play'; howtoBtn.addEventListener('click', () => { ui.showScreen('howto'); }); }
   const howtoBack = $('howtoBack');
   if (howtoBack) { howtoBack.innerHTML = ui.icon('home', 18) + ' Home'; howtoBack.addEventListener('click', goHome); }
+  const legendBtn = $('legendBtn');
+  if (legendBtn) { legendBtn.innerHTML = ui.icon('globe', 18) + ' Legend'; legendBtn.addEventListener('click', showLegend); }
+  const legendClose = $('legendClose');
+  if (legendClose) { legendClose.innerHTML = ui.icon('home', 18) + ' Close'; legendClose.addEventListener('click', hideLegend); }
+  const legendRunBtn = $('legendRunBtn');
+  if (legendRunBtn) { legendRunBtn.addEventListener('click', showLegend); }
   const tutorialSkip = $('tutorialSkip');
   if (tutorialSkip) { tutorialSkip.addEventListener('click', () => { S.tutorialDone = true; persist(); goHome(); }); }
   const homeSoundBtn = $('homeSoundBtn');
@@ -1177,6 +1209,8 @@ function boot() {
         chainLen: game.state.chain.len,
         chainColor: game.state.chain.color,
       });
+      const glr = $('goalLine');
+      if (glr) glr.style.display = '';
       const day = S.days[date];
       ui.setAttemptDots(day ? day.attempts.length : 0);
       if (game.state.over) {

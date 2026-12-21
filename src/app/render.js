@@ -33,7 +33,7 @@ export class Renderer {
     this.T = Math.floor(Math.min(w, 480) / 7);
     if (this.T < 20) this.T = 20;
     this.cssW = this.T * 7;
-    this.cssH = h;
+    this.cssH = h - 34;
     this.canvas.style.width = this.cssW + 'px';
     this.canvas.style.height = this.cssH + 'px';
     this.canvas.style.left = (w - this.cssW) / 2 + 'px';
@@ -59,26 +59,29 @@ export class Renderer {
       if (x.roundRect) x.roundRect(x0, y0, w, h, r);
       else x.rect(x0, y0, w, h);
     };
-    // dirt variants: soil with texture, rounded corners, soft inner shadow
-    for (let v = 0; v < 4; v++) {
+    // dirt: one calm, consistent tone with subtle texture and a clear border
+    {
       const c = off(T, T);
       const x = c.getContext('2d');
-      const base = ['#6b4a30', '#74503a', '#624228', '#7d5840'][v];
-      rr(x, 4, 1, 1, T - 2, T - 2);
-      x.fillStyle = base;
+      rr(x, 3, 1, 1, T - 2, T - 2);
+      x.fillStyle = '#5a3f2a';
       x.fill();
-      // inner shadow
-      x.fillStyle = 'rgba(0,0,0,0.25)';
-      rr(x, 4, 1, 1, T - 2, 3);
-      x.fill();
-      // specks
-      for (let i = 0; i < 8; i++) {
-        const px = (v * 7 + i * 13) % (T - 5) + 2;
-        const py = (v * 11 + i * 17) % (T - 5) + 2;
-        x.fillStyle = i % 2 ? '#3a2818' : '#9a7a58';
+      // subtle texture (a few tiny specks, same tone)
+      for (let i = 0; i < 6; i++) {
+        const px = (i * 13 + 3) % (T - 6) + 3;
+        const py = (i * 17 + 5) % (T - 6) + 3;
+        x.fillStyle = i % 2 ? 'rgba(0,0,0,0.18)' : 'rgba(255,255,255,0.06)';
         x.fillRect(px, py, 2, 2);
       }
-      this.sprites['dirt' + v] = c;
+      // clear tile border
+      rr(x, 3, 1, 1, T - 2, T - 2);
+      x.strokeStyle = 'rgba(0,0,0,0.55)';
+      x.lineWidth = 1;
+      x.stroke();
+      this.sprites['dirt0'] = c;
+      this.sprites['dirt1'] = c;
+      this.sprites['dirt2'] = c;
+      this.sprites['dirt3'] = c;
     }
     // mined tunnel: dark tunnel with pick marks
     {
@@ -86,6 +89,9 @@ export class Renderer {
       const x = c.getContext('2d');
       x.fillStyle = '#1a120e';
       x.fillRect(0, 0, T, T);
+      x.strokeStyle = 'rgba(255,255,255,0.06)';
+      x.lineWidth = 1;
+      x.strokeRect(0.5, 0.5, T - 1, T - 1);
       x.strokeStyle = 'rgba(255,255,255,0.08)';
       x.lineWidth = 1;
       for (let i = 0; i < 3; i++) {
@@ -106,6 +112,10 @@ export class Renderer {
       rr(x, 4, 1, 1, T - 2, T - 2);
       x.fillStyle = g;
       x.fill();
+      rr(x, 4, 1, 1, T - 2, T - 2);
+      x.strokeStyle = 'rgba(0,0,0,0.55)';
+      x.lineWidth = 1;
+      x.stroke();
       x.strokeStyle = 'rgba(0,0,0,0.6)';
       x.lineWidth = 1;
       x.beginPath();
@@ -428,11 +438,70 @@ export class Renderer {
           sprite = this.sprites.empty;
         }
         ctx.drawImage(sprite, x, y, T, T);
+        // crack overlay for cave-in warning: rock breaking, dust and pebbles
+        const crack = (state.cracks || []).find((c) => c.row === row && c.col === col);
+        if (crack) {
+          const age = (state.moves ? state.moves.length : 0) - (crack.move || 0);
+          const ratio = Math.max(0, Math.min(1, age / (crack.k || 1)));
+          const w = 1 + 2 * ratio;
+          ctx.strokeStyle = 'rgba(230,57,70,' + (0.55 + 0.4 * ratio) + ')';
+          ctx.lineWidth = w;
+          // main crack branches
+          ctx.beginPath();
+          ctx.moveTo(x + 2, y + 3);
+          ctx.lineTo(x + T * 0.32, y + T * 0.42);
+          ctx.lineTo(x + T * 0.22, y + T - 3);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(x + T - 3, y + 4);
+          ctx.lineTo(x + T * 0.62, y + T * 0.38);
+          ctx.lineTo(x + T - 4, y + T - 2);
+          ctx.stroke();
+          // extra branch as it gets closer
+          if (ratio > 0.35) {
+            ctx.beginPath();
+            ctx.moveTo(x + T * 0.5, y + 2);
+            ctx.lineTo(x + T * 0.48, y + T * 0.55);
+            ctx.lineTo(x + T * 0.52, y + T - 2);
+            ctx.stroke();
+          }
+          if (ratio > 0.65) {
+            ctx.beginPath();
+            ctx.moveTo(x + 4, y + T * 0.55);
+            ctx.lineTo(x + T - 4, y + T * 0.5);
+            ctx.stroke();
+          }
+          // falling dust and pebbles
+          ctx.fillStyle = 'rgba(210,205,195,' + (0.35 + 0.55 * ratio) + ')';
+          for (let i = 0; i < 6; i++) {
+            const px = x + 3 + ((i * 7 + 2) % (T - 6));
+            const py = y + 4 + ((i * 5 + 1) % (T - 6));
+            ctx.fillRect(px, py, 2, 2);
+          }
+          // thin dust line at the bottom
+          ctx.fillStyle = 'rgba(210,205,195,' + (0.25 + 0.5 * ratio) + ')';
+          ctx.fillRect(x, y + T - 3, T, 2);
+        }
         // depth shading
         const shade = Math.min(0.32, Math.max(0, row) * 0.004);
         if (shade > 0) {
           ctx.fillStyle = 'rgba(0,0,0,' + shade + ')';
           ctx.fillRect(x, y, T, T);
+        }
+        // battery keeps its +20 badge; other tiles stay clean icons only
+        const mined = state.mined && state.mined.has(row * 7 + col);
+        if (!mined && tile === 4) {
+          const badgeFont = Math.max(11, Math.floor(T / 3.5));
+          ctx.font = 'bold ' + badgeFont + 'px system-ui';
+          const badge = '+20';
+          const bw = Math.ceil(badge.length * (badgeFont * 0.6)) + 4;
+          const bh = badgeFont + 3;
+          ctx.fillStyle = 'rgba(0,0,0,0.6)';
+          ctx.fillRect(x + T - bw - 2, y + T - bh - 2, bw, bh);
+          ctx.fillStyle = '#F5C518';
+          ctx.textAlign = 'right';
+          ctx.textBaseline = 'bottom';
+          ctx.fillText(badge, x + T - 4, y + T - 3);
         }
       }
     }
@@ -499,29 +568,6 @@ export class Renderer {
         ctx.strokeStyle = edgeColor;
         ctx.lineWidth = 2;
         ctx.strokeRect(x + 1, y + 1, T - 2, T - 2);
-        // cost badge
-        let cost = 1;
-        if (tile === 2) cost = 3;
-        else if (tile === 3) cost = 5;
-        else if (tile === 4) cost = 1;
-        const isDanger = tile === 2 || tile === 3;
-        ctx.fillStyle = isDanger ? 'rgba(230,57,70,0.85)' : 'rgba(0,0,0,0.55)';
-        ctx.fillRect(x + T - 17, y + 2, 15, 12);
-        // lightning icon
-        ctx.fillStyle = '#F5C518';
-        ctx.beginPath();
-        ctx.moveTo(x + T - 15, y + 3);
-        ctx.lineTo(x + T - 12, y + 7);
-        ctx.lineTo(x + T - 14, y + 7);
-        ctx.lineTo(x + T - 11, y + 13);
-        ctx.lineTo(x + T - 14, y + 9);
-        ctx.lineTo(x + T - 12, y + 9);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = '#fff';
-        ctx.font = 'bold 9px system-ui';
-        ctx.textAlign = 'center';
-        ctx.fillText(String(cost), x + T - 6, y + 11);
       }
     }
 

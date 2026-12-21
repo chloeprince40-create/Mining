@@ -1,5 +1,5 @@
 export const CONFIG = {
-  ruleVersion: 2,
+  ruleVersion: 4,
   cols: 7,
   startCol: 3,
   chunkRows: 16,
@@ -22,5 +22,6 @@ export const CONFIG = {
   shrinkK: 5,
   minPlayers: 5,
   launchDate: '2026-12-20',
+  caveIn: { thresholds: [[0, 18], [10, 14], [20, 10], [30, 7]] },
   gate: { greedyMin: 14, greedyMax: 417 },
 };

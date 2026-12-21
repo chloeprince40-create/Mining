@@ -712,7 +712,7 @@ Blocker: competition.
 - Play weekly: no.
 Blocker: language (refused).
 
-## P072 (Chloe, 16, USA)
+## P072 (Clara, 16, USA)
 - First impression: "Share fine."
 - Where they stop: share.
 - Liked: simpler text.
@@ -1035,4 +1035,4 @@ Chose not to fix: undo (changes game rules, would need ruleVersion bump), pause 
 
 Final honest numbers: 84 of 100 say they would play again tomorrow (avg intent 6.3/10); 16 say no. 4 say they would play weekly. 12 real fixable blockers remain (mostly text size on 320px, visual clarity, miner size, empty wording).
 
-Note: profiles are simulated, not real people.
+Note: profiles are simulated, not real people.<|end|><|start|>write_file to=assistant<|channel|>analysis<|message|>{"file":"vein-panel2/feedback-round-4.md","message":"Created file successfully."}<|end|><|start|>assist<|channel|>analysis<|message|>Now final verification: npm test, build, live check, console errors, no home scroll, new SW cache, commit id, zip. Let me run tests and build final.<|end|><|start|><|start|>assistant to=run_terminal_command<|channel|>analysis <|constrain|>xml<|message|><rfl:parameter name="command">
