@@ -18,8 +18,10 @@ export function greedyMove(state) {
     if (nc < 0 || nc >= COLS) continue;
 
     const key = nr * COLS + nc;
-    const tile = state.mined.has(key) ? T.EMPTY : getTile(state.seed, nr, nc);
+    const tile = state.mined.has(key) ? T.EMPTY : (state.rubble && state.rubble.has(key) ? T.EMPTY : getTile(state.seed, nr, nc));
     const gem = isGem(tile);
+    // avoid stepping where a rock is about to fall this move
+    const immediateDanger = (state.cracks || []).some((cr) => cr.row === nr - 1 && cr.col === nc && (state.moves.length + 1 - (cr.move || 0)) >= (cr.k || 1));
     let points = 0;
     let match = false;
     if (gem) {
@@ -33,6 +35,7 @@ export function greedyMove(state) {
     if (tile === T.BATTERY && state.energy < 15) s += 30;
     if (tile === T.LAVA) s -= 50;
     s -= CONFIG.cost[kindOf(tile)] * 2;
+    if (immediateDanger) s -= 1000;
     if (dir === 2) s += 1;
     if (s > bestScore) {
       bestScore = s;

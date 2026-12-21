@@ -111,6 +111,8 @@ export function plannerMove(state) {
     let hi = hi0;
     if (state.mined.has(k)) {
       tile = T.EMPTY;
+    } else if (state.rubble && state.rubble.has(k)) {
+      tile = T.EMPTY;
     } else {
       tile = getTile(state.seed, nr, nc);
       state.mined.add(k);
@@ -145,8 +147,10 @@ export function plannerMove(state) {
     if (ne <= 0) val = gain + 0.8 * ne;
     else val = gain + searchValue(state.seed, nr, nc, ne, ncc, ncl, state.mined, PLANNER_DEPTH - 1, rootRow, lo, hi, memo);
     if (added) state.mined.delete(k);
-    if (val > bestVal) {
-      bestVal = val;
+    const immediateDanger = (state.cracks || []).some((cr) => cr.row === nr - 1 && cr.col === nc && (state.moves.length + 1 - (cr.move || 0)) >= (cr.k || 1));
+    const adjVal = immediateDanger ? -Infinity : val;
+    if (adjVal > bestVal) {
+      bestVal = adjVal;
       bestDir = dir;
     }
   }

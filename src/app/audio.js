@@ -106,6 +106,11 @@ export function soundRock() {
   noise(0.12, 300, 0.18);
 }
 
+export function soundRumble() {
+  noise(0.3, 180, 0.22);
+  voice('sine', 60, 0.3, 0.12, 30);
+}
+
 export function soundLava() {
   noise(0.25, 1200, 0.22);
   voice('sawtooth', 220, 0.25, 0.15, 55);

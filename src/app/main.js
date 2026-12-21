@@ -177,6 +177,7 @@ function goHome() {
   if (renderer) {
     renderer.game = null;
     renderer.gems = [];
+    renderer.rockFalls = [];
     renderer.scorePops = [];
     renderer.particles = [];
     renderer.moveAnim = null;
@@ -425,6 +426,7 @@ function applyMove(dir, auto = false) {
     renderer.notifyMove(before.row, before.col, after.row, after.col);
   }
   // audio/haptics based on events
+  let shook = false;
   for (const e of ev) {
     if (e.type === 'move' && e.tile === 1) audio.soundDirt();
     if (e.type === 'move' && e.tile === 2) audio.soundRock();
@@ -448,6 +450,11 @@ function applyMove(dir, auto = false) {
       audio.soundRunEnd();
       renderer.notifyShake();
       haptic(80);
+    }
+    if (e.type === 'rockFall') {
+      audio.soundRumble();
+      renderer.notifyRockFall(e.row - 1, e.row, e.col);
+      if (!shook) { renderer.notifyShake(); shook = true; }
     }
     if (e.type === 'chainBreak') {
       audio.soundChainBreak();
@@ -540,7 +547,6 @@ function onRunEnd() {
   audio.soundRunEnd();
   haptic(60);
   mode = 'dead';
-  stopLoop();
   // save final attempt state already saved in applyMove
   // update streak for ranked
   if (!game.practice && !game.tutorial) {
@@ -550,19 +556,27 @@ function onRunEnd() {
   if (!game.practice && !game.tutorial) {
     submitBestIfNeeded();
   }
-  // dead screen shows at once with the final score
-  ui.showScreen('dead');
-  const replay = $('replay');
-  if (replay) replay.classList.remove('active');
-  const hudEl = document.querySelector('.hud');
-  if (hudEl) hudEl.style.display = 'none';
-  const chainEl = document.querySelector('.chainBarWrap');
-  if (chainEl) chainEl.style.display = 'none';
-  const gld = $('goalLine');
-  if (gld) gld.style.display = 'none';
-  const lrbd = $('legendRunBtn');
-  if (lrbd) lrbd.style.display = 'none';
-  renderDeadCard();
+  const showDead = () => {
+    stopLoop();
+    ui.showScreen('dead');
+    const replay = $('replay');
+    if (replay) replay.classList.remove('active');
+    const hudEl = document.querySelector('.hud');
+    if (hudEl) hudEl.style.display = 'none';
+    const chainEl = document.querySelector('.chainBarWrap');
+    if (chainEl) chainEl.style.display = 'none';
+    const gld = $('goalLine');
+    if (gld) gld.style.display = 'none';
+    const lrbd = $('legendRunBtn');
+    if (lrbd) lrbd.style.display = 'none';
+    renderDeadCard();
+  };
+  if (game.state.caveIn) {
+    // let the fall animation play before the death card
+    setTimeout(showDead, 750);
+  } else {
+    showDead();
+  }
 }
 
 function replayRun() {

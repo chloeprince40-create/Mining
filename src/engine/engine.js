@@ -38,6 +38,7 @@ export function createState(seedStr, tileAt = getTile) {
     mined: new Set(),
     chains: [],
     cracks: [],
+    rubble: new Set(),
     caveIn: false,
   };
 }
@@ -73,7 +74,12 @@ export function step(state, dir) {
   // 2. Tile and position.
   const key = nr * COLS + nc;
   let tile;
-  if (state.mined.has(key)) {
+  if (!state.rubble) state.rubble = new Set();
+  if (state.rubble.has(key)) {
+    tile = T.EMPTY;
+    state.rubble.delete(key);
+    if (!state.mined.has(key)) state.mined.add(key);
+  } else if (state.mined.has(key)) {
     tile = T.EMPTY;
   } else {
     tile = state.tileAt(state.seed, nr, nc);
@@ -84,30 +90,35 @@ export function step(state, dir) {
   if (nr > state.depth) state.depth = nr;
   state.moves.push(dir);
 
-  // Cave-in: the ceiling row above the miner cracks. Every solid tile in that
-  // row can crack, so the tunnel above closes in as you advance.
+  // Cave-in: a 3-tile band of ceiling above the miner cracks each move.
   const crackRow = nr - 1;
   if (crackRow >= 0) {
     if (!state.cracks) state.cracks = [];
+    if (!state.rubble) state.rubble = new Set();
     for (let dcol = -1; dcol <= 1; dcol++) {
       const col = nc + dcol;
       if (col < 0 || col >= COLS) continue;
       const ckey = crackRow * COLS + col;
-      if (state.mined.has(ckey)) continue; // already dug out, no tile to fall
-      const already = state.cracks.some((c) => c.row === crackRow && c.col === col);
-      if (already) continue;
-      state.cracks.push({ row: crackRow, col, move: state.moves.length, k: caveInK(nr) });
+      if (state.mined.has(ckey)) continue; // ceiling already dug out
+      if (state.rubble.has(ckey)) continue;
+      if (state.cracks.some((cr) => cr.row === crackRow && cr.col === col)) continue;
+      state.cracks.push({ row: crackRow, col, move: state.moves.length, k: caveInK(crackRow) });
     }
   }
-  // Process falls.
-  if (state.cracks && state.cracks.length) {
+  // Process falls: oldest cracked tiles break loose on schedule.
+  if (state.cracks.length) {
     const remaining = [];
     for (const cr of state.cracks) {
       const ckey = cr.row * COLS + cr.col;
-      if (state.mined.has(ckey)) continue; // dug away, no threat
+      if (state.mined.has(ckey)) continue; // ceiling dug away, no threat
       const age = state.moves.length - cr.move;
       if (age >= cr.k) {
-        if (state.row === cr.row + 1 && state.col === cr.col) {
+        const destRow = cr.row + 1;
+        const destCol = cr.col;
+        const destKey = destRow * COLS + destCol;
+        state.rubble.add(destKey);
+        events.push({ type: 'rockFall', row: destRow, col: destCol });
+        if (state.row === destRow && state.col === destCol) {
           closeChain(state, events);
           state.over = true;
           state.caveIn = true;

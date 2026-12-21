@@ -34,7 +34,7 @@ and simple.
 
 ## Balance tuning (1000 seeds)
 
-Starting constants from section 3 did not pass all criteria. Tuned values (approved by the owner as
+Starting constants from section 3 did not pass all criteria. Tuned values (approved by Chloe as
 provisional), with `energyMax` brought down to 50:
 
 | Constant | Spec default | Final |
@@ -170,3 +170,56 @@ Known run (tutorial seed `vein1|tutorial|0`, moves down,down,down,right,down):
 - Dug tiles: sprite chosen before draw; mined cells always render empty tunnel (gem removed).
 - Country rank slot never blank: qualifying countries show rank + average; non-qualifying show player count + average. Icons and numbers only.
 - Dead screen chain strip uses gem shapes (SVG) instead of coloured squares.
+
+## Cave-in v3 (ruleVersion 5)
+
+- ruleVersion bumped to 5: ceiling now falls visibly into the tunnel.
+- Ceiling tiles directly above mined tunnel cells crack (3-tile band when tunnel widens).
+- Oldest cracked tiles break loose on a move-count schedule and fall one row down into
+  the tunnel, staying as rubble (rendered as rock, costs 1 energy).
+- If a rock lands on the miner's cell, the run ends: "The ceiling fell on you. Dig faster."
+- K by depth: 14 / 10 / 7 / 5 moves. First fall within the first 15 moves of a straight-down run.
+- Deterministic by move count only; no Date or Math.random in engine.
+- Miner redrawn as a cute flat-shape miner with yellow hard hat and headlamp.
+- Gate updated to greedyMin 17.
+
+## Cave-in v4 (ruleVersion 6)
+
+- ruleVersion bumped to 6: fall schedule sped up and made unmissable.
+- K by depth: 8 / 6 / 5 / 4 moves. First fall by move 9-10 on a straight-down run.
+- 3-tile crack band above the miner; wide pale fissures plus dust trickling.
+- Fall animation 550 ms with dust puffs top and bottom, shake, rumble; rubble bright grey.
+- Miner redrawn compact: fits one tile with 8% margin, simplified face, no overflow.
+- Gate updated to greedyMin 17, greedyMax 447.
+
+## Pass 10: camera and crack art (ruleVersion 6, no rule change)
+
+- Camera now keeps the miner ~58% down the play area; camY clamped at 0 so top rows stay visible at shallow depth.
+- Cracks redrawn as broken rock on the dirt tile: pale jagged cracks, chips, loose shadow; no chevrons or red frame. Shake + dust trickle just before a fall.
+- Fall animation 500 ms with dust trail, dust puffs, shake, rumble; rubble stays bright grey.
+- No rule, timer, energy, legend or home changes.
+
+## Pass 13: roof pin, angular falling rock, staggered falls (ruleVersion 6, no rule change)
+
+- Falling rock is drawn as one angular dark-grey chunk about 0.9 tile, with a darker outline and flat facets, same family as rubble. Dust trail behind it. Never wider than one tile.
+- Multiple rocks falling in the same move are staggered by 140 ms each so they fall one after another; the screen shakes once per move.
+- The cave roof is pinned to the top of the play area, just under the score bar, so it stays visible at all depths. Mid-grey textured rock, ragged edge, two big cracks.
+- ruleVersion stays 6; no rule, energy, timer, legend, camera, miner, or home changes.
+- Proof frames captured at 390 wide at normal speed: pass13-roof.png, pass13-midair.png, pass13-rubble.png, pass13-death.png.
+
+## Pass 12: display-only crack, roof, and rubble (ruleVersion 6, no rule change)
+
+- A cracked tile draws nothing until it is 2 moves from falling; before that it is plain dirt. At 2 moves away, draw one short irregular dark crack that opens with the countdown, plus falling grains at its lower edge. Only tiles that will actually fall are marked; other cracked tiles stay plain dirt. No dust speckles on plain dirt.
+- On the move before the fall, the marked tile sags 10% and shakes, and the dirt below it at the tunnel gets a dust trickle.
+- The ceiling band is drawn as mid-grey textured rock about 0.8 tile tall with a ragged lower edge and two big cracks; the old invisible #2e2e2e band is gone.
+- Rubble is drawn as 3-4 small angular dark-grey rocks in a low pile about 0.8 tile, clearly different from the round rock tile, never overlapping neighbouring tiles.
+- Falling boulder and dust, camera, miner, timer, energy, legend unchanged. ruleVersion stays 6.
+- Proof frames captured at 390 wide without slow-motion: pass12-marked.png, pass12-midair.png, pass12-rubble.png, pass12-death.png.
+
+## Pass 11: final roof visuals (ruleVersion 6, no rule change)
+
+- Cracks never drawn on surface row or before depth 2. Per-tile irregular hairline cracks, chip, sag shadow. No chevrons.
+- Ceiling band drawn as dark grey rock with ragged lower edge across the top.
+- Fall: 1.3-tile boulder drops 1.5 tiles over 700 ms with dust trickle, burst, shake, rumble; bright grey rubble pile after.
+- Sag 10% and shake for one move before the drop.
+- No rule, timer, energy, legend, home or miner changes.
