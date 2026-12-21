@@ -13,6 +13,7 @@ export class Renderer {
     this.moveAnim = null; // {fromRow,fromCol,toRow,toCol,start, dur:0.09}
     this.gems = []; // {x,y,t0}
     this.rockFalls = []; // {fromRow,toRow,col,start}
+    this.remotePlayers = []; // [{pid,country,row,col,alive,score}]
     this.scorePops = [];
     this.shake = 0;
     this.shakeT = 0;
@@ -406,7 +407,9 @@ export class Renderer {
       const lastStart = Math.max.apply(null, recent.map((r) => r.start));
       start = lastStart + 140;
     }
-    this.rockFalls.push({ fromRow, toRow, col, start });
+    const dist = Math.max(1, toRow - fromRow + 1);
+    const dur = Math.max(650, dist * 90);
+    this.rockFalls.push({ fromRow, toRow, col, start, dur, landed: false });
   }
 
   tick(now) {
@@ -729,6 +732,43 @@ export class Renderer {
     ctx.fillStyle = vg;
     ctx.fillRect(0, 0, W, H);
 
+    // remote players (multiplayer): small flag markers
+    if (this.remotePlayers && this.remotePlayers.length) {
+      for (const rp of this.remotePlayers) {
+        if (!rp || !rp.alive) continue;
+        const rr = rp.row, cc = rp.col;
+        if (rr < firstRow || rr > lastRow) continue;
+        const x = cc * T + T / 2;
+        const y = rr * T + T / 2 - camY;
+        const code = String(rp.country || '').toUpperCase();
+        // small flag badge in the tile corner, thin outline, does not cover tile
+        const badgeSize = Math.max(10, Math.floor(T * 0.42));
+        const bx = cc * T + 2;
+        const by = rr * T + 2 - camY;
+        ctx.fillStyle = 'rgba(20,14,10,0.7)';
+        ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(bx, by, badgeSize, Math.floor(badgeSize * 0.7), 2);
+        else ctx.rect(bx, by, badgeSize, Math.floor(badgeSize * 0.7));
+        ctx.fill();
+        ctx.stroke();
+        if (/^[A-Z]{2}$/.test(code)) {
+          const flag = String.fromCodePoint(...[...code].map((ch) => 127397 + ch.charCodeAt(0)));
+          ctx.font = Math.floor(badgeSize * 0.7) + 'px system-ui, Apple Color Emoji, Segoe UI Emoji';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'top';
+          ctx.fillStyle = '#fff';
+          ctx.fillText(flag, bx + 2, by + 1);
+        }
+        ctx.font = 'bold ' + Math.max(8, Math.floor(T * 0.28)) + 'px system-ui';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillStyle = '#F5C518';
+        ctx.fillText(code.slice(0, 2), bx + 2, by + Math.floor(badgeSize * 0.7) + 1);
+      }
+    }
+
     // player (miner): compact, fits inside one tile with 8% margin
     const pr = this.playerVisual.row;
     const pc = this.playerVisual.col;
@@ -919,13 +959,14 @@ export class Renderer {
     for (let i = this.rockFalls.length - 1; i >= 0; i--) {
       const rf = this.rockFalls[i];
       const el = now - rf.start;
-      const dist = Math.max(1, rf.toRow - rf.fromRow + 1);
-      const dur = Math.max(650, dist * 90);
-      const p = Math.min(1, Math.max(0, el / dur));
-      if (p >= 1) {
+      const dur = rf.dur || Math.max(650, Math.max(1, rf.toRow - rf.fromRow + 1) * 90);
+      const HOLD = 450;
+      if (el >= dur + HOLD) {
         this.rockFalls.splice(i, 1);
         continue;
       }
+      const p = Math.min(1, Math.max(0, el / dur));
+      const landed = p >= 1;
       // ease-in: slow start, faster at the end
       const e = p * p;
       const fromY = rf.fromRow < 0 ? bottomY2 : (rf.fromRow * T + T / 2 - camY);
@@ -933,7 +974,7 @@ export class Renderer {
       const y = fromY + (toY - fromY) * e;
       const x = rf.col * T + T / 2;
       const size = T * 0.9;
-      const impact = p > 0.85;
+      const impact = p > 0.85 || landed;
       // stronger shadow under the fall
       ctx.globalAlpha = 0.35 + 0.55 * p;
       ctx.fillStyle = '#000';
@@ -951,9 +992,14 @@ export class Renderer {
       const angle = p * (25 * Math.PI / 180);
       let sxScale = 1, syScale = 1;
       if (impact) {
-        const q = (p - 0.85) / 0.15;
-        sxScale = 1 + 0.12 * Math.sin(q * Math.PI);
-        syScale = 1 - 0.18 * Math.sin(q * Math.PI);
+        if (landed) {
+          sxScale = 1.22;
+          syScale = 0.72;
+        } else {
+          const q = (p - 0.85) / 0.15;
+          sxScale = 1 + 0.12 * Math.sin(q * Math.PI);
+          syScale = 1 - 0.18 * Math.sin(q * Math.PI);
+        }
       }
       ctx.save();
       ctx.translate(x, y);
@@ -997,12 +1043,13 @@ export class Renderer {
       ctx.fill();
       ctx.restore();
       if (impact) {
-        const q = (p - 0.85) / 0.15;
-        const a = 1 - q;
+        let q = (p - 0.85) / 0.15;
+        if (landed) q = 0;
+        const a = landed ? 0.7 : (1 - q);
         ctx.globalAlpha = a * 0.7;
         ctx.fillStyle = 'rgba(210,205,195,0.85)';
         ctx.beginPath();
-        ctx.arc(x, toY, T * 0.6 * (1 + q * 0.5), 0, Math.PI * 2);
+        ctx.arc(x, toY, T * 0.6 * (landed ? 1.3 : (1 + q * 0.5)), 0, Math.PI * 2);
         ctx.fill();
         ctx.globalAlpha = 1;
       }

@@ -39,48 +39,62 @@ function todayUtc() {
 }
 
 function ensureSchema(db) {
-  return db
-    .prepare(
-      `CREATE TABLE IF NOT EXISTS scores (
-        date TEXT NOT NULL,
-        pid TEXT NOT NULL,
-        att INTEGER NOT NULL,
-        salt INTEGER NOT NULL,
-        country TEXT,
-        moves TEXT NOT NULL,
-        score INTEGER NOT NULL,
-        depth INTEGER NOT NULL,
-        longest INTEGER NOT NULL,
-        submitted_at INTEGER NOT NULL,
-        PRIMARY KEY (date, pid, att)
-      )`,
-    )
-    .run()
-    .then(() =>
-      db
-        .prepare(
-          `CREATE TABLE IF NOT EXISTS rate (
-            pid TEXT NOT NULL,
-            window INTEGER NOT NULL,
-            count INTEGER NOT NULL,
-            PRIMARY KEY (pid, window)
-          )`,
-        )
-        .run(),
-    )
-    .then(() =>
-      db
-        .prepare(
-          `CREATE TABLE IF NOT EXISTS country_totals (
-            date TEXT NOT NULL,
-            country TEXT NOT NULL,
-            n INTEGER NOT NULL DEFAULT 0,
-            sum INTEGER NOT NULL DEFAULT 0,
-            PRIMARY KEY (date, country)
-          )`,
-        )
-        .run(),
-    );
+  const run = (sql) => db.prepare(sql).run();
+  return run(`CREATE TABLE IF NOT EXISTS mp_rooms (
+    id TEXT PRIMARY KEY,
+    seed TEXT NOT NULL,
+    status TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    started_at INTEGER,
+    player_count INTEGER NOT NULL DEFAULT 0,
+    result_recorded INTEGER NOT NULL DEFAULT 0
+  )`)
+    .then(() => run(`CREATE TABLE IF NOT EXISTS mp_members (
+      room_id TEXT NOT NULL,
+      pid TEXT NOT NULL,
+      country TEXT,
+      joined_at INTEGER NOT NULL,
+      last_seen INTEGER NOT NULL,
+      score INTEGER NOT NULL DEFAULT 0,
+      depth INTEGER NOT NULL DEFAULT 0,
+      chain INTEGER NOT NULL DEFAULT 0,
+      alive INTEGER NOT NULL DEFAULT 1,
+      row INTEGER NOT NULL DEFAULT 0,
+      col INTEGER NOT NULL DEFAULT 3,
+      PRIMARY KEY (room_id, pid)
+    )`))
+    .then(() => run(`CREATE TABLE IF NOT EXISTS scores (
+      date TEXT NOT NULL,
+      pid TEXT NOT NULL,
+      att INTEGER NOT NULL,
+      salt INTEGER NOT NULL,
+      country TEXT,
+      moves TEXT NOT NULL,
+      score INTEGER NOT NULL,
+      depth INTEGER NOT NULL,
+      longest INTEGER NOT NULL,
+      submitted_at INTEGER NOT NULL,
+      PRIMARY KEY (date, pid, att)
+    )`))
+    .then(() => run(`CREATE TABLE IF NOT EXISTS rate (
+      pid TEXT NOT NULL,
+      window INTEGER NOT NULL,
+      count INTEGER NOT NULL,
+      PRIMARY KEY (pid, window)
+    )`))
+    .then(() => run(`CREATE TABLE IF NOT EXISTS country_totals (
+      date TEXT NOT NULL,
+      country TEXT NOT NULL,
+      n INTEGER NOT NULL DEFAULT 0,
+      sum INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (date, country)
+    )`))
+    .then(() => run(`CREATE TABLE IF NOT EXISTS mp_country_stats (
+      country TEXT PRIMARY KEY,
+      score_sum INTEGER NOT NULL DEFAULT 0,
+      wins INTEGER NOT NULL DEFAULT 0
+    )`))
+    .then(() => db.prepare('ALTER TABLE mp_rooms ADD COLUMN result_recorded INTEGER NOT NULL DEFAULT 0').run().catch(() => {}));
 }
 
 async function rateLimit(db, pid) {
@@ -308,6 +322,187 @@ async function handleDaily(request, env) {
   return json(data);
 }
 
+async function recordRoomResult(db, roomId, force = false, membersOverride = null) {
+  const room = await db.prepare('SELECT * FROM mp_rooms WHERE id = ?').bind(roomId).first();
+  if (!room || room.result_recorded) return;
+  if (room.status !== 'playing' && room.status !== 'finished') return;
+  let members = membersOverride;
+  if (!members) {
+    const mems = await db.prepare('SELECT pid, country, score, depth, alive FROM mp_members WHERE room_id = ?').bind(roomId).all();
+    members = mems.results || [];
+  }
+  if (members.length === 0) return;
+  if (!force && !members.every((m) => !m.alive)) return;
+  const byCountry = new Map();
+  for (const m of members) {
+    const c = m.country || '?';
+    if (!byCountry.has(c)) byCountry.set(c, { total: 0, bestDepth: 0 });
+    const g = byCountry.get(c);
+    g.total += Number(m.score) || 0;
+    g.bestDepth = Math.max(g.bestDepth, Number(m.depth) || 0);
+  }
+  const entries = [...byCountry.entries()].map(([c, v]) => ({ country: c, total: v.total, bestDepth: v.bestDepth }));
+  entries.sort((a, b) => b.total - a.total || b.bestDepth - a.bestDepth);
+  let winner = null;
+  let tie = false;
+  if (entries.length === 1) {
+    winner = entries[0].country;
+  } else if (entries.length > 1) {
+    const top = entries[0];
+    const second = entries[1];
+    if (top.total === second.total && top.bestDepth === second.bestDepth) tie = true;
+    else winner = top.country;
+  }
+  for (const e of entries) {
+    await db.prepare('INSERT INTO mp_country_stats (country, score_sum, wins) VALUES (?, ?, 0) ON CONFLICT(country) DO UPDATE SET score_sum = score_sum + ?')
+      .bind(e.country, e.total, e.total).run();
+  }
+  if (winner && !tie) {
+    await db.prepare('INSERT INTO mp_country_stats (country, score_sum, wins) VALUES (?, 0, 1) ON CONFLICT(country) DO UPDATE SET wins = wins + 1')
+      .bind(winner).run();
+  }
+  await db.prepare('UPDATE mp_rooms SET result_recorded = 1 WHERE id = ?').bind(roomId).run();
+}
+
+async function pruneMembers(db, roomId, now) {
+  const pre = await db.prepare('SELECT pid, country, score, depth, alive, last_seen FROM mp_members WHERE room_id = ?').bind(roomId).all();
+  const preMembers = pre.results || [];
+  const remaining = preMembers.filter((m) => (m.last_seen || 0) >= now - 30000);
+  if (remaining.length === 0 && preMembers.length > 0) {
+    await recordRoomResult(db, roomId, true, preMembers);
+  } else {
+    await recordRoomResult(db, roomId);
+  }
+  await db.prepare('DELETE FROM mp_members WHERE room_id = ? AND last_seen < ?').bind(roomId, now - 30000).run();
+  const cnt = await db.prepare('SELECT COUNT(*) AS c FROM mp_members WHERE room_id = ?').bind(roomId).first();
+  await db.prepare('UPDATE mp_rooms SET player_count = ? WHERE id = ?').bind((cnt && cnt.c) || 0, roomId).run();
+  const room = await db.prepare('SELECT player_count FROM mp_rooms WHERE id = ?').bind(roomId).first();
+  if (room && room.player_count === 0) {
+    await db.prepare("UPDATE mp_rooms SET status = 'finished' WHERE id = ?").bind(roomId).run();
+  }
+}
+
+async function maybeStartRoom(db, roomId, now) {
+  const room = await db.prepare('SELECT * FROM mp_rooms WHERE id = ?').bind(roomId).first();
+  if (!room || room.status !== 'waiting') return;
+  const cntRow = await db.prepare('SELECT COUNT(*) AS c FROM mp_members WHERE room_id = ?').bind(roomId).first();
+  const count = (cntRow && cntRow.c) || 0;
+  const age = now - room.created_at;
+  let start = false;
+  if (count >= 10) start = true;
+  else if (count >= 2 && age >= 10000) start = true;
+  if (start) {
+    const startedAt = now + 3500;
+    await db.prepare("UPDATE mp_rooms SET status = 'playing', started_at = ?, player_count = ? WHERE id = ?").bind(startedAt, count, roomId).run();
+  }
+}
+
+async function handleMpJoin(request, env) {
+  if (!originOk(request)) return err('BAD_ORIGIN', 403);
+  let body;
+  try {
+    const text = await request.text();
+    if (text.length > 2048) return err('TOO_LARGE', 413);
+    body = JSON.parse(text);
+  } catch {
+    return err('BAD_JSON', 400);
+  }
+  const { pid, country: clientCountry } = body || {};
+  if (typeof pid !== 'string' || !/^[0-9a-f-]{36}$/i.test(pid)) return err('BAD_PID', 400);
+  const cfCountry = (request.cf && request.cf.country) || null;
+  const country = cfCountry || (typeof clientCountry === 'string' ? clientCountry.toUpperCase() : null);
+  const countryClean = typeof country === 'string' && COUNTRY_CODES.has(country.toUpperCase()) ? country.toUpperCase() : null;
+
+  const db = env.DB;
+  await ensureSchema(db);
+  const now = Date.now();
+
+  // remove stale waiting rooms older than 60s
+  const stale = await db.prepare("SELECT id FROM mp_rooms WHERE status = 'waiting' AND created_at < ?").bind(now - 60000).all();
+  for (const r of stale.results || []) {
+    await db.prepare('DELETE FROM mp_members WHERE room_id = ?').bind(r.id).run();
+    await db.prepare('DELETE FROM mp_rooms WHERE id = ?').bind(r.id).run();
+  }
+
+  // find waiting room
+  const room = await db.prepare("SELECT * FROM mp_rooms WHERE status = 'waiting' AND player_count < 10 ORDER BY created_at ASC LIMIT 1").first();
+  let roomId;
+  if (room) {
+    roomId = room.id;
+    await db.prepare('INSERT OR IGNORE INTO mp_members (room_id, pid, country, joined_at, last_seen) VALUES (?, ?, ?, ?, ?)').bind(roomId, pid, countryClean, now, now).run();
+    await db.prepare('UPDATE mp_members SET country = ?, last_seen = ? WHERE room_id = ? AND pid = ?').bind(countryClean, now, roomId, pid).run();
+    await pruneMembers(db, roomId, now);
+    await maybeStartRoom(db, roomId, now);
+  } else {
+    roomId = crypto.randomUUID();
+    const bytes = new Uint8Array(8);
+    crypto.getRandomValues(bytes);
+    const seed = 'vein1|mp|' + [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+    await db.prepare("INSERT INTO mp_rooms (id, seed, status, created_at, player_count) VALUES (?, ?, 'waiting', ?, 1)").bind(roomId, seed, now).run();
+    await db.prepare('INSERT INTO mp_members (room_id, pid, country, joined_at, last_seen) VALUES (?, ?, ?, ?, ?)').bind(roomId, pid, countryClean, now, now).run();
+  }
+  const r = await db.prepare('SELECT * FROM mp_rooms WHERE id = ?').bind(roomId).first();
+  return json({ ok: true, roomId, seed: r.seed, status: r.status, startedAt: r.started_at, playerCount: r.player_count });
+}
+
+async function handleMpRoom(request, env) {
+  const url = new URL(request.url);
+  const roomId = url.searchParams.get('roomId');
+  const pid = url.searchParams.get('pid');
+  if (!roomId || !pid) return err('BAD_PARAMS', 400);
+  const db = env.DB;
+  await ensureSchema(db);
+  const now = Date.now();
+  await pruneMembers(db, roomId, now);
+  await maybeStartRoom(db, roomId, now);
+  await recordRoomResult(db, roomId);
+  const room = await db.prepare('SELECT * FROM mp_rooms WHERE id = ?').bind(roomId).first();
+  if (!room) return err('NOT_FOUND', 404);
+  const mems = await db.prepare('SELECT pid, country, score, depth, chain, alive, row, col, last_seen FROM mp_members WHERE room_id = ?').bind(roomId).all();
+  const members = (mems.results || []).map((m) => ({
+    pid: m.pid,
+    country: m.country,
+    score: m.score,
+    depth: m.depth,
+    chain: m.chain,
+    alive: !!m.alive,
+    row: m.row,
+    col: m.col,
+    lastSeen: m.last_seen,
+  }));
+  return json({ ok: true, room: { id: room.id, seed: room.seed, status: room.status, createdAt: room.created_at, startedAt: room.started_at, playerCount: room.player_count }, members });
+}
+
+async function handleMpUpdate(request, env) {
+  if (!originOk(request)) return err('BAD_ORIGIN', 403);
+  let body;
+  try {
+    const text = await request.text();
+    if (text.length > 2048) return err('TOO_LARGE', 413);
+    body = JSON.parse(text);
+  } catch {
+    return err('BAD_JSON', 400);
+  }
+  const { roomId, pid, score, depth, chain, alive, row, col } = body || {};
+  if (!roomId || !pid) return err('BAD_PARAMS', 400);
+  const db = env.DB;
+  await ensureSchema(db);
+  const now = Date.now();
+  await db.prepare('UPDATE mp_members SET score = ?, depth = ?, chain = ?, alive = ?, row = ?, col = ?, last_seen = ? WHERE room_id = ? AND pid = ?')
+    .bind(Number(score) || 0, Number(depth) || 0, Number(chain) || 0, alive ? 1 : 0, Number(row) || 0, Number(col) || 0, now, roomId, pid).run();
+  await pruneMembers(db, roomId, now);
+  await recordRoomResult(db, roomId);
+  return json({ ok: true });
+}
+
+async function handleMpRanking(request, env) {
+  const db = env.DB;
+  await ensureSchema(db);
+  const rows = await db.prepare('SELECT country, score_sum, wins FROM mp_country_stats ORDER BY score_sum DESC, wins DESC').all();
+  const countries = (rows.results || []).map((r) => ({ c: r.country, sum: r.score_sum, wins: r.wins }));
+  return json({ ok: true, countries });
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -320,6 +515,18 @@ export default {
     if (url.pathname === '/api/country' && request.method === 'GET') {
       const c = (request.cf && request.cf.country) || null;
       return json({ ok: true, country: c });
+    }
+    if (url.pathname === '/api/mp/join' && request.method === 'POST') {
+      return handleMpJoin(request, env);
+    }
+    if (url.pathname === '/api/mp/room' && request.method === 'GET') {
+      return handleMpRoom(request, env);
+    }
+    if (url.pathname === '/api/mp/update' && request.method === 'POST') {
+      return handleMpUpdate(request, env);
+    }
+    if (url.pathname === '/api/mp/ranking' && request.method === 'GET') {
+      return handleMpRanking(request, env);
     }
     // static assets
     if (env.ASSETS) {

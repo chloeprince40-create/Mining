@@ -15,6 +15,9 @@ const $ = ui.$;
 let S = store.load();
 let renderer = null;
 let game = null; // { state, practice, date, salt, moves, prevTunnel, tutorial, endedAt }
+let mpRoomId = null;
+let mpPollTimer = null;
+let mpWaitingShown = false;
 let mode = 'home';
 const _D = 'Now dig as deep as you can.';
 const TUTORIAL_PROMPTS = ['Tap the lit tile below you to dig. Yellow lines show tiles you can dig.','That gem gives 1 point. Dig gems for points.','Tap a tile next to the miner. Yellow lines show tiles you can dig.','Same shape builds a chain. Dig the same gem again.','Chain grows. Multiplier rises on the score bar at 5 and 10.','A different shape breaks the chain. Dig the gem to the right.','The green battery gives +20 energy. Each dig costs energy.','Dirt costs 1. Rock costs 3. Lava costs 5 and breaks the chain.','Cracked grey tiles can fall. Do not stand under a cracked tile.','The ceiling cracks and drops rubble. Dig deep and chain gems.'];
@@ -233,6 +236,9 @@ function goHome() {
   if (hand) hand.classList.remove('show');
   mode = 'home';
   game = null;
+  if (mpRoomId) cancelMp();
+  const rs = $('roomStrip');
+  if (rs) { rs.style.display = 'none'; rs.innerHTML = ''; }
   stopLoop();
   // clear any leftover play canvas and sprite lists
   if (renderer) {
@@ -399,7 +405,7 @@ function startRun(practice) {
   const chainEl2 = document.querySelector('.chainBarWrap');
   if (chainEl2) chainEl2.style.display = '';
   const gl = $('goalLine');
-  if (gl) gl.style.display = '';
+  if (gl) { gl.style.display = ''; gl.textContent = 'Score = gem chains. Rank uses score.'; }
   const lrb0 = $('legendRunBtn');
   if (lrb0) lrb0.style.display = '';
   const tp2 = $('tutorialPrompt');
@@ -457,6 +463,143 @@ function hasLegalMove(state) {
     if (ne >= 0) return true;
   }
   return false;
+}
+
+function showMpWaiting(show) {
+  const el = $('mpWaiting');
+  if (!el) return;
+  if (show) el.classList.add('active');
+  else el.classList.remove('active');
+  mpWaitingShown = show;
+}
+
+function cancelMp() {
+  if (mpPollTimer) { clearInterval(mpPollTimer); mpPollTimer = null; }
+  mpRoomId = null;
+  showMpWaiting(false);
+  const rs = $('roomStrip');
+  if (rs) { rs.style.display = 'none'; rs.innerHTML = ''; }
+}
+
+function startMpPolling() {
+  if (mpPollTimer) clearInterval(mpPollTimer);
+  mpPollTimer = setInterval(async () => {
+    if (!mpRoomId) return;
+    try {
+      const data = await net.mpRoom(mpRoomId, S.pid);
+      if (!data || !data.room) return;
+      const room = data.room;
+      const members = data.members || [];
+      // update remote players
+      if (game && game.multiplayer) {
+        game.remotePlayers = members.filter((m) => m.pid !== S.pid);
+        // update renderer remotePlayers
+        if (renderer) renderer.remotePlayers = game.remotePlayers;
+        if (mode === 'play') updateRoomStrip();
+        if (mode === 'dead') renderRoomStandings();
+      }
+      // handle waiting fallback
+      if (room.status === 'waiting' && mpWaitingShown) {
+        const age = Date.now() - room.createdAt;
+        const count = members.length;
+        const cntEl = $('mpWaitingCount');
+        if (cntEl) cntEl.textContent = count + ' player' + (count === 1 ? '' : 's');
+        if (count <= 1 && age >= 10000) {
+          // fall back to solo
+          cancelMp();
+          if (S.days[todayUtc()] && (S.days[todayUtc()].attempts || []).length >= CONFIG.maxAttempts) startRun(true);
+          else startRun(false);
+        }
+      }
+      // handle start
+      if (room.status === 'playing' && room.startedAt) {
+        if (mpWaitingShown) {
+          const ms = room.startedAt - Date.now();
+          const txt = $('mpWaitingText');
+          if (txt) {
+            if (ms > 0) txt.textContent = 'Starting in ' + Math.ceil(ms / 1000) + '...';
+            else txt.textContent = 'Go!';
+          }
+          if (ms <= 0) {
+            showMpWaiting(false);
+            if (mpPollTimer) { clearInterval(mpPollTimer); mpPollTimer = null; }
+            startMpGame(room.seed, mpRoomId);
+          }
+        }
+      }
+    } catch (e) {}
+  }, 1000);
+}
+
+function startMpGame(seed, roomId) {
+  ensureAudio();
+  game = {
+    state: createState(seed),
+    practice: true,
+    date: null,
+    salt: 0,
+    moves: [],
+    prevTunnel: null,
+    tutorial: false,
+    started: true,
+    attemptConsumed: false,
+    multiplayer: true,
+    roomId,
+    remotePlayers: [],
+  };
+  mode = 'play';
+  ui.showScreen('play');
+  const hudEl2 = document.querySelector('.hud');
+  if (hudEl2) hudEl2.style.display = '';
+  const chainEl2 = document.querySelector('.chainBarWrap');
+  if (chainEl2) chainEl2.style.display = '';
+  const gl = $('goalLine');
+  if (gl) { gl.style.display = ''; gl.textContent = 'Score = gem chains. Rank uses score.'; }
+  const lrb0 = $('legendRunBtn');
+  if (lrb0) lrb0.style.display = '';
+  renderer.setGame(game);
+  renderer.remotePlayers = [];
+  const rs = $('roomStrip');
+  if (rs) rs.style.display = 'flex';
+  updateRoomStrip();
+  renderer.playerVisual.row = game.state.row;
+  renderer.playerVisual.col = game.state.col;
+  renderer.playerVisual.t = 1;
+  ui.setHud({
+    score: game.state.score,
+    energy: game.state.energy,
+    maxEnergy: CONFIG.energyMax,
+    flag: S.country || '',
+    rank: null,
+    chainLen: game.state.chain.len,
+    chainColor: game.state.chain.color,
+  });
+  startLoop();
+  // keep polling for remote updates
+  startMpPolling();
+}
+
+async function handleMultiplayer() {
+  if (!S.tutorialDone) {
+    startTutorial();
+    return;
+  }
+  ensureAudio();
+  showMpWaiting(true);
+  const txt = $('mpWaitingText');
+  if (txt) txt.textContent = 'Looking for players...';
+  const cntEl = $('mpWaitingCount');
+  if (cntEl) cntEl.textContent = '';
+  try {
+    const res = await net.mpJoin({ pid: S.pid, country: S.country });
+    if (!res || !res.ok) { cancelMp(); goHome(); return; }
+    mpRoomId = res.roomId;
+    startMpPolling();
+  } catch (e) {
+    cancelMp();
+    if (S.days[todayUtc()] && (S.days[todayUtc()].attempts || []).length >= CONFIG.maxAttempts) startRun(true);
+    else startRun(false);
+  }
 }
 
 function applyMove(dir, auto = false) {
@@ -543,6 +686,10 @@ function applyMove(dir, auto = false) {
   });
   // record move
   game.moves.push(dir);
+  if (game.multiplayer && mpRoomId) {
+    net.mpUpdate({ roomId: mpRoomId, pid: S.pid, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, chain: game.state.chain.len, alive: !game.state.over, row: game.state.row, col: game.state.col }).catch(() => {});
+    updateRoomStrip();
+  }
   // first crack hint
   if (!game.tutorial && !S.crackHintShown && game.state.cracks && game.state.cracks.length) {
     S.crackHintShown = true;
@@ -602,6 +749,9 @@ function applyMove(dir, auto = false) {
 }
 
 function onRunEnd() {
+  if (game && game.multiplayer && mpRoomId) {
+    net.mpUpdate({ roomId: mpRoomId, pid: S.pid, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, chain: game.state.longest || 0, alive: false, row: game.state.row, col: game.state.col }).catch(() => {});
+  }
   const tp = $('tutorialPrompt');
   if (tp) tp.style.display = 'none';
   const ts = $('tutorialSkip');
@@ -628,14 +778,23 @@ function onRunEnd() {
     const chainEl = document.querySelector('.chainBarWrap');
     if (chainEl) chainEl.style.display = 'none';
     const gld = $('goalLine');
-    if (gld) gld.style.display = 'none';
+    if (gld) { gld.style.display = 'none'; gld.textContent = ''; }
     const lrbd = $('legendRunBtn');
     if (lrbd) lrbd.style.display = 'none';
+    const toastEl = $('toast');
+    if (toastEl) { toastEl.classList.remove('show'); toastEl.textContent = ''; }
+    const scoreEl = $('score'); if (scoreEl) scoreEl.textContent = '';
+    const energyEl = $('energyNum'); if (energyEl) energyEl.textContent = '';
+    const flagEl = $('flag'); if (flagEl) flagEl.innerHTML = '';
+    const rankEl = $('rank'); if (rankEl) rankEl.textContent = '';
+    const chainTextEl = $('chainText'); if (chainTextEl) chainTextEl.textContent = '';
     renderDeadCard();
   };
   if (game.state.caveIn) {
-    // let the fall animation play before the death card
-    setTimeout(showDead, 750);
+    // let the rock fall all the way and land before the death card
+    const dist = Math.max(1, (game.state.row || 0) + 2);
+    const dur = Math.max(650, dist * 90);
+    setTimeout(showDead, dur + 350);
   } else {
     showDead();
   }
@@ -669,23 +828,236 @@ function replayRun() {
   renderer.playerVisual.t = 1;
   startLoop();
   let i = 0;
+  let caveIn = false;
   const iv = setInterval(() => {
     if (i >= moves.length || st.over) {
       clearInterval(iv);
+      const delay = caveIn ? Math.max(650, (st.row + 2) * 90) + 350 : 400;
       setTimeout(() => {
         stopLoop();
         mode = 'dead';
         ui.showScreen('dead');
+        const toastEl = $('toast');
+        if (toastEl) { toastEl.classList.remove('show'); toastEl.textContent = ''; }
+        const gld2 = $('goalLine'); if (gld2) { gld2.style.display = 'none'; gld2.textContent = ''; }
+        const scoreEl2 = $('score'); if (scoreEl2) scoreEl2.textContent = '';
+        const energyEl2 = $('energyNum'); if (energyEl2) energyEl2.textContent = '';
+        const flagEl2 = $('flag'); if (flagEl2) flagEl2.innerHTML = '';
+        const rankEl2 = $('rank'); if (rankEl2) rankEl2.textContent = '';
+        const chainTextEl2 = $('chainText'); if (chainTextEl2) chainTextEl2.textContent = '';
         renderDeadCard();
-      }, 400);
+      }, delay);
       return;
     }
     const before = { row: st.row, col: st.col };
-    step(st, moves[i]);
+    const ev = step(st, moves[i]);
     const after = { row: st.row, col: st.col };
     if (before.row !== after.row || before.col !== after.col) renderer.notifyMove(before.row, before.col, after.row, after.col);
+    if (Array.isArray(ev)) {
+      for (const e of ev) {
+        if (e.type === 'rockFall') renderer.notifyRockFall(e.fromRow, e.toRow, e.col);
+        if (e.type === 'caveIn') { caveIn = true; renderer.notifyShake(); }
+      }
+    }
+    if (st.caveIn) caveIn = true;
     i++;
   }, 180);
+}
+
+function updateRoomStrip() {
+  const el = $('roomStrip');
+  if (!el) return;
+  if (!game || !game.multiplayer) { el.style.display = 'none'; el.innerHTML = ''; return; }
+  el.style.display = 'flex';
+  el.innerHTML = '';
+  const selfEntry = { pid: S.pid, country: S.country, score: game.state.score, alive: !game.state.over };
+  const list = [selfEntry].concat(game.remotePlayers || []);
+  // group by country
+  const byCountry = new Map();
+  for (const m of list) {
+    const c = m.country || '?';
+    if (!byCountry.has(c)) byCountry.set(c, { country: c, total: 0, players: [] });
+    const g = byCountry.get(c);
+    g.total += (m.score || 0);
+    g.players.push(m);
+  }
+  const countries = [...byCountry.values()].sort((a, b) => b.total - a.total);
+  // country chips first
+  for (const g of countries) {
+    const chip = document.createElement('span');
+    chip.className = 'roomChip' + (g.country === S.country ? ' me' : '');
+    if (g.country === S.country) chip.style.outline = '2px solid var(--gold)';
+    const fi = flagImg(g.country);
+    if (fi) { fi.width = 12; fi.height = 8; chip.appendChild(fi); }
+    const t = document.createElement('span');
+    t.textContent = String(Number(g.total) || 0);
+    t.style.fontWeight = '700';
+    chip.appendChild(t);
+    el.appendChild(chip);
+  }
+  // divider
+  const div = document.createElement('span');
+  div.textContent = '|';
+  div.style.opacity = '0.5';
+  div.style.padding = '0 2px';
+  el.appendChild(div);
+  // player chips (small)
+  for (const m of list) {
+    const chip = document.createElement('span');
+    chip.className = 'roomChip';
+    chip.style.fontSize = '10px';
+    chip.style.padding = '1px 4px';
+    const fi = flagImg(m.country);
+    if (fi) { fi.width = 10; fi.height = 7; chip.appendChild(fi); }
+    const t = document.createElement('span');
+    t.textContent = String(m.score || 0);
+    chip.appendChild(t);
+    if (m.pid === S.pid) chip.style.outline = '1px solid var(--gold)';
+    el.appendChild(chip);
+  }
+}
+
+function renderRoomStandings() {
+  const dr = $('deadRank');
+  if (!dr || !game || !game.multiplayer) return;
+  dr.innerHTML = '';
+  const selfEntry = { pid: S.pid, country: S.country, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, alive: (mode === 'play') ? !game.state.over : false };
+  // ensure self reflects dead when on dead card
+  selfEntry.alive = false;
+  const members = [selfEntry].concat(game.remotePlayers || []);
+  // group by country
+  const byCountry = new Map();
+  for (const m of members) {
+    const c = m.country || '?';
+    if (!byCountry.has(c)) byCountry.set(c, { country: c, total: 0, bestDepth: 0, players: [] });
+    const g = byCountry.get(c);
+    g.total += (m.score || 0);
+    g.bestDepth = Math.max(g.bestDepth, m.depth || 0);
+    g.players.push(m);
+  }
+  const countries = [...byCountry.values()].sort((a, b) => b.total - a.total || b.bestDepth - a.bestDepth);
+  // Country result block
+  const cTitle = document.createElement('div');
+  cTitle.style.fontWeight = '700';
+  cTitle.style.width = '100%';
+  cTitle.textContent = 'Country result';
+  dr.appendChild(cTitle);
+  const singleCountry = countries.length === 1;
+  countries.forEach((g, idx) => {
+    const row = document.createElement('div');
+    row.style.display = 'flex';
+    row.style.alignItems = 'center';
+    row.style.gap = '6px';
+    row.style.width = '100%';
+    row.style.justifyContent = 'center';
+    if (idx === 0 && !singleCountry) row.style.fontWeight = '700';
+    const fi = flagImg(g.country);
+    if (fi) row.appendChild(fi);
+    const code = document.createElement('span');
+    code.textContent = (g.country || '?');
+    row.appendChild(code);
+    const sc = document.createElement('span');
+    sc.textContent = (Number(g.total) || 0) + ' pts';
+    row.appendChild(sc);
+    if (idx === 0 && countries.length > 1) {
+      // check tie
+      let tie = false;
+      if (countries.length > 1) {
+        const top = countries[0];
+        const second = countries[1];
+        if (top.total === second.total && top.bestDepth === second.bestDepth) tie = true;
+      }
+      if (!tie) {
+        const mark = document.createElement('span');
+        mark.textContent = ' 👑';
+        row.appendChild(mark);
+      } else {
+        const mark = document.createElement('span');
+        mark.textContent = ' 1st';
+        mark.style.opacity = '0.7';
+        row.appendChild(mark);
+      }
+    }
+    dr.appendChild(row);
+  });
+  // Player rows grouped under country
+  const pTitle = document.createElement('div');
+  pTitle.style.fontWeight = '700';
+  pTitle.style.width = '100%';
+  pTitle.style.marginTop = '6px';
+  pTitle.textContent = 'Players';
+  dr.appendChild(pTitle);
+  for (const g of countries) {
+    const sortedPlayers = g.players.slice().sort((a, b) => (b.score || 0) - (a.score || 0));
+    for (const m of sortedPlayers) {
+      const row = document.createElement('div');
+      row.style.display = 'flex';
+      row.style.alignItems = 'center';
+      row.style.gap = '6px';
+      row.style.width = '100%';
+      row.style.justifyContent = 'center';
+      if (m.pid === S.pid) row.style.fontWeight = '700';
+      const fi = flagImg(m.country);
+      if (fi) row.appendChild(fi);
+      const code = document.createElement('span');
+      code.textContent = (m.country || '?');
+      row.appendChild(code);
+      const sc = document.createElement('span');
+      sc.textContent = (m.score || 0) + ' pts';
+      row.appendChild(sc);
+      const dep = document.createElement('span');
+      dep.textContent = (m.depth || 0) + 'm';
+      row.appendChild(dep);
+      if (m.alive === false) {
+        const mark = document.createElement('span');
+        mark.textContent = ' (out)';
+        mark.style.opacity = '0.7';
+        row.appendChild(mark);
+      }
+      dr.appendChild(row);
+    }
+  }
+  // Final result if all out
+  const allOut = members.length > 0 && members.every((m) => m.alive === false);
+  if (allOut) {
+    const fr = document.createElement('div');
+    fr.style.width = '100%';
+    fr.style.marginTop = '8px';
+    fr.style.fontWeight = '700';
+    fr.style.textAlign = 'center';
+    if (singleCountry) {
+      const g = countries[0];
+      const fi = flagImg(g.country);
+      fr.textContent = '';
+      if (fi) fr.appendChild(fi);
+      const span = document.createElement('span');
+      span.textContent = ' Only ' + (g.country) + ' in this room';
+      fr.appendChild(span);
+    } else {
+      // determine winner/tie
+      let winner = null;
+      let tie = false;
+      if (countries.length > 1) {
+        const top = countries[0];
+        const second = countries[1];
+        if (top.total === second.total && top.bestDepth === second.bestDepth) tie = true;
+        else winner = top.country;
+      } else if (countries.length === 1) {
+        winner = countries[0].country;
+      }
+      if (tie) {
+        fr.textContent = 'Tie';
+      } else if (winner) {
+        const g = countries.find((x) => x.country === winner);
+        const fi = flagImg(winner);
+        if (fi) fr.appendChild(fi);
+        const span = document.createElement('span');
+        span.textContent = ' ' + winner + ' wins · ' + (g ? (Number(g.total) || 0) : 0) + ' pts';
+        fr.appendChild(span);
+      }
+    }
+    dr.appendChild(fr);
+  }
 }
 
 function renderDeadCard() {
@@ -702,7 +1074,9 @@ function renderDeadCard() {
   const lng = $('deadLongest');
   if (lng) lng.textContent = 'Best chain ' + (game.state.longest || 0);
   const dr = $('deadRank');
-  if (dr) {
+  if (dr && game && game.multiplayer) {
+    renderRoomStandings();
+  } else if (dr) {
     dr.innerHTML = '';
     const ctry = S.country;
     if (ctry) {
@@ -888,7 +1262,7 @@ function startTutorial() {
   const chainEl2 = document.querySelector('.chainBarWrap');
   if (chainEl2) chainEl2.style.display = '';
   const gl2 = $('goalLine');
-  if (gl2) gl2.style.display = '';
+  if (gl2) { gl2.style.display = ''; gl2.textContent = 'Score = gem chains. Rank uses score.'; }
   const lrb2 = $('legendRunBtn');
   if (lrb2) lrb2.style.display = '';
   renderer.setGame(game);
@@ -1017,6 +1391,40 @@ async function loadCountry() {
         row.appendChild(avg);
         row.appendChild(n);
         if (list) list.appendChild(row);
+      }
+    }
+    // Best countries (rooms)
+    const rList = $('roomCountryList');
+    if (rList) {
+      rList.innerHTML = '';
+      try {
+        const rData = await net.mpRanking();
+        const rc = (rData && rData.countries) || [];
+        if (rc.length === 0) {
+          const row = document.createElement('div');
+          row.className = 'countryRow';
+          row.textContent = 'No rooms yet';
+          rList.appendChild(row);
+        } else {
+          for (const c of rc.slice(0, 10)) {
+            const row = document.createElement('div');
+            row.className = 'countryRow' + (c.c === S.country ? ' me' : '');
+            const fi = flagImg(c.c);
+            if (fi) row.appendChild(fi);
+            const name = document.createElement('span');
+            name.textContent = c.c;
+            row.appendChild(name);
+            const sc = document.createElement('span');
+            sc.textContent = (c.sum || 0) + ' pts';
+            row.appendChild(sc);
+            const w = document.createElement('span');
+            w.textContent = (c.wins || 0) + ' wins';
+            row.appendChild(w);
+            rList.appendChild(row);
+          }
+        }
+      } catch {
+        // ignore
       }
     }
   } catch {
@@ -1174,6 +1582,12 @@ function boot() {
   // wire buttons
   const playBtn = $('playBtn');
   if (playBtn) { playBtn.innerHTML = ui.icon('play', 28) + ' Play'; playBtn.addEventListener('click', handlePlay); }
+  const mpBtn = $('mpBtn');
+  if (mpBtn) { mpBtn.addEventListener('click', handleMultiplayer); }
+  const mpCancelBtn = $('mpCancelBtn');
+  if (mpCancelBtn) { mpCancelBtn.addEventListener('click', () => { cancelMp(); goHome(); }); }
+  const mpAgainBtn = $('mpAgainBtn');
+  if (mpAgainBtn) { mpAgainBtn.addEventListener('click', handleMultiplayer); }
   const practiceBtn = $('practiceBtn');
   if (practiceBtn) { practiceBtn.innerHTML = ui.icon('practice', 18) + ' Practice'; practiceBtn.addEventListener('click', handlePractice); }
   const soundBtn = $('soundBtn');
@@ -1283,7 +1697,7 @@ function boot() {
         chainColor: game.state.chain.color,
       });
       const glr = $('goalLine');
-      if (glr) glr.style.display = '';
+      if (glr) { glr.style.display = ''; glr.textContent = 'Score = gem chains. Rank uses score.'; }
       const day = S.days[date];
       ui.setAttemptDots(day ? day.attempts.length : 0);
       if (game.state.over) {

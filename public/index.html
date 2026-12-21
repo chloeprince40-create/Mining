@@ -33,6 +33,9 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
 #chainGems{display:flex;gap:2px;align-items:center;min-width:20px}
 #chainText{font-size:16px;font-weight:700;color:var(--gold);text-align:center}
 #chainHint{font-size:16px;opacity:.7;margin-left:6px}
+#roomStrip{position:fixed;top:84px;left:50%;transform:translateX(-50%);max-width:480px;width:100%;padding:0 14px;z-index:5;display:none;gap:6px;overflow-x:auto;white-space:nowrap;pointer-events:auto;justify-content:flex-start}
+.roomChip{display:inline-flex;align-items:center;gap:3px;padding:2px 6px;border-radius:8px;background:rgba(20,14,10,0.78);font-size:12px;flex-shrink:0;border:1px solid #5a4a3e}
+.roomChip.me{outline:1px solid var(--gold)}
 .btn{background:var(--panel);color:var(--text);border:1px solid #5a4a3e;border-radius:14px;padding:12px 16px;font-size:16px;cursor:pointer;min-width:52px;display:inline-flex;align-items:center;justify-content:center;gap:6px;box-shadow:0 4px 12px rgba(0,0,0,0.35)}
 .btn:active{transform:scale(.96)}
 .btnBig{font-size:20px;padding:16px 32px;border-radius:20px}
@@ -88,6 +91,7 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
   <div class="chainBarWrap">
     <div id="chainText">Chain 0, x1</div>
   </div>
+  <div id="roomStrip"></div>
   <div id="goalLine" style="position:fixed;bottom:8px;left:50%;transform:translateX(-50%);z-index:5;pointer-events:none;font-size:12px;opacity:.8;text-align:center;background:rgba(20,14,10,0.6);padding:3px 8px;border-radius:8px;display:none;white-space:nowrap">Score = gem chains. Rank uses score.</div>
   <div id="tutorialPrompt"></div>
   <button id="tutorialSkip" class="btn" style="position:fixed;top:calc(env(safe-area-inset-top,0px)+8px);right:12px;z-index:7;display:none;font-size:16px;padding:8px 12px">Skip</button>
@@ -117,6 +121,9 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
       <button id="countryBtn" class="btn"></button>
       <button id="homeSoundBtn" class="btn"></button>
     </div>
+    <div class="row">
+      <button id="mpBtn" class="btn">Play with others</button>
+    </div>
   </div>
 
   <!-- How to play (full screen) -->
@@ -139,24 +146,25 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
 
   <!-- Legend -->
   <div id="legendOverlay" class="screen" style="z-index:40">
-    <div class="card" style="align-items:stretch;text-align:left;gap:6px;max-height:80vh;overflow:auto;width:100%;max-width:360px">
+    <div class="card" style="align-items:stretch;text-align:left;gap:6px;max-height:90vh;overflow:auto;width:100%;max-width:360px">
       <div class="title" style="font-size:20px">Legend</div>
-      <div class="legendRow"><canvas class="legendSym" data-kind="outline"></canvas><span>Yellow outline: a tile you can dig now.</span></div>
-      <div class="legendRow"><canvas class="legendSym" data-kind="empty"></canvas><span>Empty tunnel: already dug. Costs 1 energy.</span></div>
-      <div class="legendRow"><canvas class="legendSym" data-kind="dirt"></canvas><span>Dirt: costs 1 energy to dig.</span></div>
-      <div class="legendRow"><canvas class="legendSym" data-kind="rock"></canvas><span>Rock: costs 3 energy to dig.</span></div>
-      <div class="legendRow"><canvas class="legendSym" data-kind="hardRock"></canvas><span>Hard rock: costs 6 energy. Dig only with 10+ energy.</span></div>
-      <div class="legendRow"><canvas class="legendSym" data-kind="lava"></canvas><span>Lava: costs 5 energy and breaks your chain.</span></div>
-      <div class="legendRow"><canvas class="legendSym" data-kind="battery"></canvas><span>Battery: gives +20 energy.</span></div>
-      <div class="legendRow"><canvas class="legendSym" data-kind="gem0"></canvas><span>Red gem: +1 point. Same shape builds a chain.</span></div>
-      <div class="legendRow"><canvas class="legendSym" data-kind="gem1"></canvas><span>Blue gem: +1 point. Same shape builds a chain.</span></div>
-      <div class="legendRow"><canvas class="legendSym" data-kind="gem2"></canvas><span>Yellow gem: +1 point. Same shape builds a chain.</span></div>
-      <div class="legendRow"><canvas class="legendSym" data-kind="gem3"></canvas><span>Green gem: +1 point. Same shape builds a chain.</span></div>
-      <div class="legendRow"><canvas class="legendSym" data-kind="rubble"></canvas><span>Rubble: a fallen rock. Costs 1 energy to clear.</span></div>
-      <div class="legendRow"><canvas class="legendSym" data-kind="cracked"></canvas><span>Cracked tile: will drop rubble. Do not stand under it.</span></div>
-      <div class="legendRow"><canvas class="legendSym" data-kind="miner"></canvas><span>You: move down, left, or right. No going up.</span></div>
-      <div class="legendRow"><canvas class="legendSym" data-kind="ceiling"></canvas><span>Ceiling: cracks and drops rocks. Deeper = faster.</span></div>
-      <div class="legendRow"><span style="margin-left:46px">Chain: 5 gems pays x2, 10 pays x3.</span></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px 8px;font-size:13px;line-height:1.2">
+        <div class="legendRow"><canvas class="legendSym" data-kind="outline"></canvas><span>1 Dig now</span></div>
+        <div class="legendRow"><canvas class="legendSym" data-kind="empty"></canvas><span>Empty (1)</span></div>
+        <div class="legendRow"><canvas class="legendSym" data-kind="dirt"></canvas><span>Dirt (1)</span></div>
+        <div class="legendRow"><canvas class="legendSym" data-kind="rock"></canvas><span>Rock (3)</span></div>
+        <div class="legendRow"><canvas class="legendSym" data-kind="hardRock"></canvas><span>Hard rock (6)</span></div>
+        <div class="legendRow"><canvas class="legendSym" data-kind="lava"></canvas><span>Lava (5, breaks)</span></div>
+        <div class="legendRow"><canvas class="legendSym" data-kind="battery"></canvas><span>Battery (+20)</span></div>
+        <div class="legendRow"><canvas class="legendSym" data-kind="gem0"></canvas><span>Gem +1 (shape)</span></div>
+        <div class="legendRow"><canvas class="legendSym" data-kind="gem1"></canvas><span>Gem +1 (shape)</span></div>
+        <div class="legendRow"><canvas class="legendSym" data-kind="gem2"></canvas><span>Gem +1 (shape)</span></div>
+        <div class="legendRow"><canvas class="legendSym" data-kind="gem3"></canvas><span>Gem +1 (shape)</span></div>
+        <div class="legendRow"><canvas class="legendSym" data-kind="rubble"></canvas><span>Rubble (1)</span></div>
+        <div class="legendRow"><canvas class="legendSym" data-kind="cracked"></canvas><span>Cracked (falls)</span></div>
+        <div class="legendRow"><canvas class="legendSym" data-kind="ceiling"></canvas><span>Roof cracks</span></div>
+      </div>
+      <div style="font-size:13px;opacity:.8;margin-top:4px">Chain: x2 at 5, x3 at 10. Roof cracks then rock falls down that column. Stand clear.</div>
       <button id="legendClose" class="btn" style="margin-top:6px">Close</button>
     </div>
   </div>
@@ -182,6 +190,7 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
         <button id="shareBtn" class="btn"></button>
         <button id="countriesBtn" class="btn"></button>
         <button id="homeBtn" class="btn"></button>
+        <button id="mpAgainBtn" class="btn">Play with others</button>
       </div>
     </div>
   </div>
@@ -192,6 +201,10 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
       <button id="countryBack" class="btn" style="min-width:40px;padding:6px 10px"></button>
     </div>
     <div id="countryList" style="display:flex;flex-direction:column;gap:8px;width:100%;align-items:center;flex:1;justify-content:center"></div>
+    <div style="width:100%;max-width:400px;margin-top:8px">
+      <div style="font-weight:700;margin-bottom:6px;text-align:center">Best countries (rooms)</div>
+      <div id="roomCountryList" style="display:flex;flex-direction:column;gap:6px;align-items:center"></div>
+    </div>
   </div>
 
   <!-- Picker -->
@@ -201,6 +214,13 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
     </div>
     <div id="pickerGrid"></div>
     <button id="pickerSkip" class="btn">Skip</button>
+  </div>
+</div>
+<div id="mpWaiting" class="screen" style="z-index:50;background:var(--bg)">
+  <div class="card" style="align-items:center;text-align:center">
+    <div id="mpWaitingText">Looking for players...</div>
+    <div id="mpWaitingCount"></div>
+    <button id="mpCancelBtn" class="btn">Cancel</button>
   </div>
 </div>
 <div id="toast"></div>

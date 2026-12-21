@@ -263,3 +263,13 @@ Known run (tutorial seed `vein1|tutorial|0`, moves down,down,down,right,down):
 - Each move cracks only the column the miner just left, so a sideways step avoids the falling rock.
 - The whole surface row and roof band stay below the score bar; no tile is clipped by the HUD at 390 or 320 wide.
 - ruleVersion is 9 because the crack band width changed.
+
+## Pass 18
+- Open multiplayer: rooms up to 10, auto-matchmaking, shared seed, countdown, live standings. Polling-based, D1-backed.
+- Legend redesigned as compact visual grid using board drawing.
+- ruleVersion 10.
+
+## Pass 19
+- Rock hit waits rock fall duration + 350ms; rock lands on miner with squash; toast hidden.
+- Room standings on death card with polling; room strip on play screen; small flag badges.
+- ruleVersion 11.

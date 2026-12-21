@@ -2,6 +2,10 @@
 export const API = {
   score: '/api/score',
   daily: '/api/daily',
+  mpJoin: '/api/mp/join',
+  mpRoom: '/api/mp/room',
+  mpUpdate: '/api/mp/update',
+  mpRanking: '/api/mp/ranking',
 };
 
 let backend = true;
@@ -41,6 +45,30 @@ export async function submitScore(payload) {
 export async function fetchDaily(date) {
   if (!backend) return null;
   const res = await fetch(`${API.daily}?date=${encodeURIComponent(date)}`, { cache: 'no-store' });
+  if (!res.ok) throw new Error(`HTTP_${res.status}`);
+  return res.json();
+}
+
+export async function mpJoin(payload) {
+  if (!backend) return { ok: false, offline: true };
+  return postJson(API.mpJoin, payload);
+}
+
+export async function mpRoom(roomId, pid) {
+  if (!backend) return null;
+  const res = await fetch(`${API.mpRoom}?roomId=${encodeURIComponent(roomId)}&pid=${encodeURIComponent(pid)}`, { cache: 'no-store' });
+  if (!res.ok) throw new Error(`HTTP_${res.status}`);
+  return res.json();
+}
+
+export async function mpUpdate(payload) {
+  if (!backend) return { ok: false, offline: true };
+  return postJson(API.mpUpdate, payload);
+}
+
+export async function mpRanking() {
+  if (!backend) return null;
+  const res = await fetch(API.mpRanking, { cache: 'no-store' });
   if (!res.ok) throw new Error(`HTTP_${res.status}`);
   return res.json();
 }
