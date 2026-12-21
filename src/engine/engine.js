@@ -171,7 +171,9 @@ export function step(state, dir) {
           const c = state.col + dc;
           if (c < 0 || c >= COLS) continue;
           const r = Math.max(0, state.row - 3);
-          state.rubble.add(r * COLS + c);
+          const rk = r * COLS + c;
+          if (rk === state.row * COLS + state.col) continue;
+          if (!state.rubble.has(rk)) state.rubble.add(rk);
         }
         events.push({ type: 'rockClusterDrop' });
       }
@@ -230,8 +232,12 @@ export function step(state, dir) {
           state.pendingCaveIns.push({ col: destCol, row: destRow });
           events.push({ type: 'caveIn' });
         } else {
-          state.rubble.add(destKey);
-          events.push({ type: 'rockFall', fromRow: -1, toRow: destRow, col: destCol });
+          if (destRow < 0) { /* skip rocks above the shaft top */ }
+          else if (state.rubble.has(destKey)) { /* already occupied, do not stack */ }
+          else {
+            state.rubble.add(destKey);
+            events.push({ type: 'rockFall', fromRow: -1, toRow: destRow, col: destCol });
+          }
         }
       } else {
         remaining.push(cr);

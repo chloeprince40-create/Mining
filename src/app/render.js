@@ -33,8 +33,8 @@ export class Renderer {
   resize() {
     const w = window.innerWidth;
     const h = window.innerHeight;
-    this.T = Math.floor(Math.min(w, 480) / 7);
-    if (this.T < 20) this.T = 20;
+    this.T = Math.floor(Math.min(w, 560) / 7);
+    if (this.T < 24) this.T = 24;
     this.cssW = this.T * 7;
     this.cssH = h - 34;
     this.canvas.style.width = this.cssW + 'px';
@@ -497,6 +497,26 @@ export class Renderer {
     }
     const state = game.state;
     const camY = this.camY;
+    // cave texture in the empty space above the shaft top
+    if (camY < 0) {
+      const topH = Math.min(H, -camY);
+      ctx.fillStyle = '#1a120e';
+      ctx.fillRect(0, 0, W, topH);
+      ctx.strokeStyle = 'rgba(90,70,50,0.35)';
+      ctx.lineWidth = 1;
+      for (let y = 0; y < topH; y += Math.max(8, T / 4)) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(W, y);
+        ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(60,40,30,0.5)';
+      for (let i = 0; i < 40; i++) {
+        const x = (i * 37) % W;
+        const y = (i * 53) % topH;
+        ctx.fillRect(x, y, 2, 2);
+      }
+    }
     const firstRow = Math.ceil((camY + 130) / T);
     const lastRow = firstRow + Math.ceil(H / T) + 2;
     const lavaFrame = Math.floor(now / 400) % 2;

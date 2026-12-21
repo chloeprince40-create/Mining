@@ -77,13 +77,20 @@ export function setHud({ score, energy, maxEnergy, flag, rank, chainLen, chainCo
   const chainText = $('chainText');
   if (chainText) {
     const len = chainLen || 0;
-    let m = 'x1';
-    if (len >= 10) m = 'x3';
-    else if (len >= 5) m = 'x2';
-    let next = '';
-    if (len < 5) next = (5 - len) + ' more for x2';
-    else if (len < 10) next = (10 - len) + ' more for x3';
-    chainText.textContent = 'Chain ' + len + ', ' + m + (next ? ' · ' + next : '');
+    const colorNames = ['red', 'blue', 'yellow', 'green'];
+    const hasColor = chainColor >= 0 && chainColor < 4;
+    const name = hasColor ? colorNames[chainColor] : 'gem';
+    if (len === 0) {
+      chainText.textContent = hasColor ? ('Dig a ' + name + ' gem to start a chain') : 'Dig a gem to start a chain';
+    } else {
+      let part = len + ' ' + name + (len === 1 ? ' gem' : ' gems') + ' in a row';
+      if (len >= 10) part += ' · triple points';
+      else if (len >= 5) part += ' · double points';
+      let goal = '';
+      if (len < 5) goal = (5 - len) + ' more ' + name + ' gems = double points';
+      else if (len < 10) goal = (10 - len) + ' more ' + name + ' gems = triple points';
+      chainText.textContent = part + (goal ? ' · ' + goal : '');
+    }
   }
 }
 

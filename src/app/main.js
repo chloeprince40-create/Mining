@@ -19,6 +19,7 @@ let mpRoomId = null;
 let mpPollTimer = null;
 let mpWaitingShown = false;
 let mode = 'home';
+let moveQueue = [];
 const _D = 'Now dig as deep as you can.';
 const TUTORIAL_PROMPTS = ['Tap the lit tile below you to dig. Yellow lines show tiles you can dig.','That gem gives 1 point. Dig gems for points.','Tap a tile next to the miner. Yellow lines show tiles you can dig.','Same shape builds a chain. Dig the same gem again.','Chain grows. Multiplier rises on the score bar at 5 and 10.','A different shape breaks the chain. Dig the gem to the right.','The green battery gives +20 energy. Each dig costs energy.','Dirt costs 1. Rock costs 3. Lava costs 5 and breaks the chain.','Cracked grey tiles can fall. Do not stand under a cracked tile.','The ceiling cracks and drops rubble. Dig deep and chain gems.'];
 let rafId = 0;
@@ -134,6 +135,9 @@ function startLoop() {
     if (renderer) {
       renderer.tick(now);
       renderer.draw(now);
+    }
+    if (moveQueue.length && mode === 'play' && game && !game.state.over) {
+      applyMove(moveQueue.shift(), false);
     }
     rafId = requestAnimationFrame(loop);
   };
@@ -434,6 +438,7 @@ function startRun(practice) {
     depth: game.state.depth * CONFIG.metersPerRow,
   });
   const day = practice ? null : S.days[todayUtc()];
+  moveQueue = [];
   ui.setAttemptDots(practice ? 0 : (day ? day.attempts.length : 0));
   startLoop();
   // first-run scoring hint (visual)
@@ -1205,6 +1210,13 @@ function renderDeadCard() {
   if (dep) dep.textContent = (game.state.depth * CONFIG.metersPerRow) + ' m deep';
   const lng = $('deadLongest');
   if (lng) lng.textContent = 'Best chain ' + (game.state.longest || 0);
+  const bd = $('deadBreakdown');
+  if (bd) {
+    const chains = game.state.chains || [];
+    const nChains = chains.length;
+    const nGems = chains.reduce((a, c) => a + (c.len || 0), 0);
+    bd.textContent = 'Made from ' + nGems + ' gems in ' + nChains + ' chain' + (nChains === 1 ? '' : 's');
+  }
   const dr = $('deadRank');
   if (dr && game && game.multiplayer) {
     renderRoomStandings();
@@ -1407,6 +1419,7 @@ function startTutorial() {
     chainColor: game.state.chain.color,
     depth: game.state.depth * CONFIG.metersPerRow,
   });
+  moveQueue = [];
   startLoop();
   if (!S.scoringHintShown) {
     const sh = $('scoreHint');
@@ -1699,9 +1712,9 @@ function boot() {
   const canvas = $('canvas');
   renderer = new Renderer(canvas);
   initInput(canvas, {
-    left: () => applyMove(0),
-    right: () => applyMove(1),
-    down: () => applyMove(2),
+    left: () => { moveQueue.push(0); },
+    right: () => { moveQueue.push(1); },
+    down: () => { moveQueue.push(2); },
   });
   // first pointerdown: audio
   const unlock = () => {

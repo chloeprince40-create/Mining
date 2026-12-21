@@ -274,6 +274,29 @@ test('rock gravity: digging under rubble makes it fall', () => {
   assert.ok(!st.rubble.has(2 * 7 + 3) || st.rubble.has(3 * 7 + 3), 'rubble should fall when support removed');
 });
 
+test('burst taps keep state valid and never stack above the top', () => {
+  const st = createState('burst', (seed, row, col) => (row < 5 ? T.DIRT : (col % 2 === 0 ? T.ROCK : T.DIRT)));
+  let alive = true;
+  for (let i = 0; i < 80; i++) {
+    if (st.over) { alive = false; break; }
+    const dir = i % 3 === 0 ? 0 : (i % 3 === 1 ? 1 : 2);
+    try { step(st, dir); } catch (e) { throw new Error('step threw: ' + e.message); }
+  }
+  // no rubble above the shaft top (row < 0)
+  for (const k of st.rubble) {
+    const r = Math.floor(k / 7);
+    assert.ok(r >= 0, 'rubble above top: ' + r);
+  }
+  // miner cell is never rubble
+  assert.ok(!st.rubble.has(st.row * 7 + st.col), 'miner cell filled with rubble');
+  // state is either alive or a proper death (over true) — never broken
+  assert.ok(typeof st.over === 'boolean');
+  // if alive, a legal move must exist (no silent lock)
+  if (!st.over) {
+    assert.ok(hasLegalMove(st), 'no legal move while alive');
+  }
+});
+
 test('encodeMoves and decodeMoves round trip', () => {
   for (let len = 0; len <= 40; len++) {
     const arr = Array.from({ length: len }, (_, i) => (i * 7 + len) % 3);
