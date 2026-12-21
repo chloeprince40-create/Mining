@@ -58,6 +58,9 @@ export function createState(seedStr, tileAt = getTile) {
     gemPocket: 0,
     narrow: 0,
     lastEventDepth: -100,
+    shield: 0,
+    magnet: 0,
+    doubler: false,
   };
 }
 
@@ -68,6 +71,7 @@ function closeChain(state, events) {
   }
   state.chain.color = -1;
   state.chain.len = 0;
+  state.doubler = false;
 }
 
 // step(state, dir) mutates the state and returns the events of this move.
@@ -108,9 +112,15 @@ export function step(state, dir) {
     state.mined.add(key);
   }
   if (tile === T.ROCK) {
-    const hits = state.rockHits.get(key) || 0;
-    const required = state.zone >= 2 ? 3 : 2;
-    if (hits < required) {
+    if (state.shield > 0) {
+      state.shield--;
+      state.rubble.add(key);
+      state.rockHits.delete(key);
+      tile = T.EMPTY;
+    } else {
+      const hits = state.rockHits.get(key) || 0;
+      const required = state.zone >= 2 ? 3 : 2;
+      if (hits < required) {
       state.rockHits.set(key, hits + 1);
       events.push({ type: 'rockHit', hits: hits + 1 });
       events.push({ type: 'blocked' });
@@ -119,6 +129,7 @@ export function step(state, dir) {
     state.rubble.add(key);
     state.rockHits.delete(key);
     tile = T.EMPTY;
+  }
   }
   if (tile === T.HARDROCK && state.energy < 10) {
     events.push({ type: 'blocked' });
@@ -188,6 +199,7 @@ export function step(state, dir) {
     }
   }
   if (state.gemPocket > 0) state.gemPocket -= 1;
+  if (state.magnet > 0) state.magnet -= 1;
   if (state.narrow > 0) state.narrow -= 1;
 
   // Cave-in: a 3-tile band of ceiling above the miner cracks each move.
@@ -259,7 +271,7 @@ export function step(state, dir) {
   // 4. Effects.
   if (isGem(tile)) {
     let c = gemColor(tile);
-    if (state.gemPocket > 0 && state.chain.color >= 0) c = state.chain.color;
+    if ((state.gemPocket > 0 || state.magnet > 0) && state.chain.color >= 0) c = state.chain.color;
     if (state.chain.color === c) {
       state.chain.len++;
     } else {
@@ -268,7 +280,7 @@ export function step(state, dir) {
       state.chain.len = 1;
     }
     const len = state.chain.len;
-    const pts = len * multFor(len);
+    const pts = (state.doubler ? 2 : 1) * (len * multFor(len));
     state.score += pts;
     if (len > state.longest) state.longest = len;
     events.push({ type: 'gem', color: c, len, pts });
@@ -281,6 +293,26 @@ export function step(state, dir) {
   } else if (tile === T.BATTERY) {
     state.energy = Math.min(CONFIG.energyMax, state.energy + CONFIG.batteryGain);
     events.push({ type: 'battery' });
+  } else if (tile === T.SPEEDPICK) {
+    state.speed = Math.max(state.speed, 5);
+    events.push({ type: 'speedPick' });
+  } else if (tile === T.SHIELD) {
+    state.shield += 1;
+    events.push({ type: 'shield' });
+  } else if (tile === T.MAGNET) {
+    state.magnet = 3;
+    events.push({ type: 'magnet' });
+  } else if (tile === T.DOUBLER) {
+    state.doubler = true;
+    events.push({ type: 'doubler' });
+  } else if (tile === T.BOMB) {
+    for (let c = 0; c < COLS; c++) {
+      const k = state.row * COLS + c;
+      state.mined.add(k);
+      state.rubble.delete(k);
+      state.rockHits.delete(k);
+    }
+    events.push({ type: 'bomb' });
   } else if (tile === T.ROCK) {
     events.push({ type: 'rock' });
   }

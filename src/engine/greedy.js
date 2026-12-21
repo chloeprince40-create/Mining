@@ -42,12 +42,17 @@ export function greedyMove(state) {
     if (match) s += 100;
     if (gem && state.chain.color !== null && !match) s -= 100;
     if (tile === T.BATTERY) s += (state.energy < 25 ? 120 : 40);
+    if (tile === T.SPEEDPICK) s += 80;
+    if (tile === T.SHIELD) s += 60;
+    if (tile === T.MAGNET) s += 70;
+    if (tile === T.DOUBLER) s += 120;
+    if (tile === T.BOMB) s += 50;
     if (tile === T.LAVA) s -= 50;
     if (tile === T.HARDROCK) {
       s -= 40;
       if (state.energy < 10) s -= 1000;
     }
-    s -= CONFIG.cost[kindOf(tile)] * 2;
+    s -= (CONFIG.cost[kindOf(tile)] || 1) * 2;
     // lookahead: prefer moves that set up a matching gem next
     let newChainColor = state.chain.color;
     if (gem) newChainColor = gemColor(tile);

@@ -726,7 +726,7 @@ function applyMove(dir, auto = false) {
   let shook = false;
   for (const e of ev) {
     if (e.type === 'move' && e.tile === 1) audio.soundDirt();
-    if (e.type === 'move' && (e.tile === 2 || e.tile === 9)) audio.soundRock();
+    if (e.type === 'move' && (e.tile === 2 || e.tile === 7)) audio.soundRock();
     if (e.type === 'move' && e.tile >= 5 && e.tile <= 8) {
       audio.soundGem(e.tile - 5, game.state.chain.len);
       renderer.notifyGem(e.row, e.col, e.tile - 5, game.state.chain.len);

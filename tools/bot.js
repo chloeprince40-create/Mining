@@ -61,7 +61,7 @@ function searchValue(seed, row, col, energy, cc, cl, mined, depthLeft, rootRow, 
         else nhi |= bit;
       }
     }
-    let ne = energy - CONFIG.cost[kindOf(tile)];
+    let ne = energy - (CONFIG.cost[kindOf(tile)] || 1);
     let ncc = cc;
     let ncl = cl;
     let gain = 0;

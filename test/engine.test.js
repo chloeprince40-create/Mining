@@ -23,11 +23,11 @@ test('RNG determinism and golden chunk hashes', () => {
   assert.equal(h01('vein1|test|0', 'g', 3, 4), h01('vein1|test|0', 'g', 3, 4));
 
   const golden = {
-    'vein1|2026-12-20|0': 'aa36b121',
-    'vein1|2026-12-21|0': '12150420',
-    'vein1|2027-01-01|0': '2a3e7c76',
-    'vein1|bal|0': 'd03ea4cf',
-    'vein1|tutorial|0': 'fb47fc1b',
+    'vein1|2026-12-20|0': '800483cd',
+    'vein1|2026-12-21|0': '632d4725',
+    'vein1|2027-01-01|0': '866b55f6',
+    'vein1|bal|0': '9c2180be',
+    'vein1|tutorial|0': '5f4b3191',
   };
   for (const [seed, hash] of Object.entries(golden)) {
     clearCache();

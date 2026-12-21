@@ -3,10 +3,10 @@
 import { CONFIG } from './config.js';
 import { rng, h01 } from './rng.js';
 
-export const T = { EMPTY: 0, DIRT: 1, ROCK: 2, LAVA: 3, BATTERY: 4, GEM0: 5, HARDROCK: 9 };
+export const T = { EMPTY: 0, DIRT: 1, ROCK: 2, LAVA: 3, BATTERY: 4, GEM0: 5, GEM1: 6, HARDROCK: 7, SPEEDPICK: 8, SHIELD: 9, MAGNET: 10, DOUBLER: 11, BOMB: 12 };
 export const TUTORIAL_SEED = 'vein1|tutorial|0';
 
-export const isGem = (t) => t >= T.GEM0 && t <= T.GEM0 + 3;
+export const isGem = (t) => t === T.GEM0 || t === T.GEM1;
 export const gemColor = (t) => t - T.GEM0;
 
 export function kindOf(t) {
@@ -16,6 +16,11 @@ export function kindOf(t) {
   if (t === T.LAVA) return 'lava';
   if (t === T.BATTERY) return 'battery';
   if (t === T.HARDROCK) return 'hardRock';
+  if (t === T.SPEEDPICK) return 'speedPick';
+  if (t === T.SHIELD) return 'shield';
+  if (t === T.MAGNET) return 'magnet';
+  if (t === T.DOUBLER) return 'doubler';
+  if (t === T.BOMB) return 'bomb';
   return 'gem';
 }
 
@@ -48,7 +53,7 @@ function buildChunk(seed, k) {
     const r = rng(seed, 'v', j);
     const n = CONFIG.veinsPerChunk[0] + Math.floor(r() * (CONFIG.veinsPerChunk[1] - CONFIG.veinsPerChunk[0] + 1));
     for (let i = 0; i < n; i++) {
-      const color = Math.floor(r() * 4);
+      const color = Math.floor(r() * 2);
       const startRow = j * ROWS + Math.floor(r() * ROWS);
       let col = Math.floor(r() * COLS);
       const len = CONFIG.veinLen[0] + Math.floor(r() * (CONFIG.veinLen[1] - CONFIG.veinLen[0] + 1));
@@ -86,7 +91,7 @@ function buildChunk(seed, k) {
       if (vc >= 0) {
         if (h01(seed, 'g', row, col) < gemProb) t = T.GEM0 + vc;
       } else if (h01(seed, 's', row, col) < scatterProb) {
-        t = T.GEM0 + Math.floor(h01(seed, 'sc', row, col) * 4);
+        t = T.GEM0 + Math.floor(h01(seed, 'sc', row, col) * 2);
       }
       if (!isGem(t) && row > CONFIG.safeRows) {
         const p = Math.min(CONFIG.rock.max, CONFIG.rock.base + CONFIG.rock.perRow * row);
@@ -108,12 +113,25 @@ function buildChunk(seed, k) {
     if (row > CONFIG.safeRows && row > 0) base[(row - k * ROWS) * COLS + col] = T.BATTERY;
   }
 
+  // Boosts: speed pick, shield, magnet, doubler, bomb. Grow with depth.
+  const boostTypes = [T.SPEEDPICK, T.SHIELD, T.MAGNET, T.DOUBLER, T.BOMB];
+  const rb2 = rng(seed, 'boost', k);
+  const nBoosts = Math.min(4, 1 + Math.floor(k / 2));
+  for (let i = 0; i < nBoosts; i++) {
+    const row = k === 0 ? 5 + Math.floor(rb2() * 10) : k * ROWS + 3 + Math.floor(rb2() * 12);
+    const col = Math.floor(rb2() * COLS);
+    if (row > CONFIG.safeRows && row > 0 && row < (k + 1) * ROWS) {
+      const bt = base[(row - k * ROWS) * COLS + col];
+      if (bt === T.DIRT) base[(row - k * ROWS) * COLS + col] = boostTypes[Math.floor(rb2() * boostTypes.length)];
+    }
+  }
+
   // Tutorial overrides (section 5).
   if (seed === TUTORIAL_SEED && k === 0) {
     base[1 * COLS + 3] = T.GEM0;
     base[2 * COLS + 3] = T.GEM0;
     base[3 * COLS + 3] = T.GEM0;
-    base[3 * COLS + 4] = T.GEM0 + 1;
+    base[3 * COLS + 4] = T.GEM1;
     base[4 * COLS + 4] = T.BATTERY;
   }
 

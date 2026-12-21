@@ -210,9 +210,9 @@ export class Renderer {
       this.sprites.rubble = c;
     }
     // gems: faceted jewels with cut lines and sparkle
-    const gemColors = ['#E4572E', '#2E86DE', '#F5C518', '#2ECC71'];
-    const shapes = ['star', 'circ', 'sq', 'dia'];
-    for (let i = 0; i < 4; i++) {
+    const gemColors = ['#E4572E', '#2E86DE'];
+    const shapes = ['star', 'circ'];
+    for (let i = 0; i < 2; i++) {
       const c = off(T, T);
       const x = c.getContext('2d');
       const m = T * 0.18, s = T * 0.64;
@@ -297,6 +297,31 @@ export class Renderer {
       x.fillRect(T * 0.47, T * 0.22, T * 0.06, T * 0.1);
       x.fillRect(T * 0.44, T * 0.25, T * 0.12, T * 0.04);
       this.sprites.battery = c;
+    }
+    // boost sprites
+    const boostDefs = [
+      { key: 'speedPick', color: '#F5C518', sym: '⚡' },
+      { key: 'shield', color: '#2E86DE', sym: '🛡' },
+      { key: 'magnet', color: '#9b59b6', sym: '🧲' },
+      { key: 'doubler', color: '#E4572E', sym: '×2' },
+      { key: 'bomb', color: '#555', sym: '💣' },
+    ];
+    for (const bd of boostDefs) {
+      const c = off(T, T);
+      const x = c.getContext('2d');
+      x.fillStyle = bd.color;
+      x.beginPath();
+      x.arc(T / 2, T / 2, T * 0.38, 0, Math.PI * 2);
+      x.fill();
+      x.strokeStyle = '#111';
+      x.lineWidth = 1.5;
+      x.stroke();
+      x.fillStyle = '#fff';
+      x.font = 'bold ' + Math.floor(T * 0.4) + 'px system-ui';
+      x.textAlign = 'center';
+      x.textBaseline = 'middle';
+      x.fillText(bd.sym, T / 2, T / 2 + 1);
+      this.sprites[bd.key] = c;
     }
     // lava: dark cracked crust, bright molten cracks and bubbles (unmistakable)
     for (let f = 0; f < 2; f++) {
@@ -548,10 +573,15 @@ export class Renderer {
         if (tile === 0) sprite = this.sprites.empty;
         else if (tile === 1) sprite = this.sprites['dirt' + ((row * 7 + col) % 4)];
         else if (tile === 2) sprite = this.sprites['rock' + ((row + col) % 2)];
-        else if (tile === 9) sprite = this.sprites.hardRock;
+        else if (tile === 7) sprite = this.sprites.hardRock;
         else if (tile === 3) sprite = this.sprites['lava' + lavaFrame];
         else if (tile === 4) sprite = this.sprites.battery;
-        else if (tile >= 5 && tile <= 8) sprite = this.sprites['gem' + (tile - 5)];
+        else if (tile === 5 || tile === 6) sprite = this.sprites['gem' + (tile - 5)];
+        else if (tile === 8) sprite = this.sprites.speedPick;
+        else if (tile === 9) sprite = this.sprites.shield;
+        else if (tile === 10) sprite = this.sprites.magnet;
+        else if (tile === 11) sprite = this.sprites.doubler;
+        else if (tile === 12) sprite = this.sprites.bomb;
         // rubble from a cave-in fall stays as rock until dug
         if (state.rubble && state.rubble.has(row * 7 + col)) {
           sprite = this.sprites.rubble;
@@ -719,6 +749,45 @@ export class Renderer {
         ctx.lineWidth = 2;
         ctx.strokeRect(x + 1, y + 1, T - 2, T - 2);
       }
+    }
+
+    // chain overlay near top edge of board
+    if (game && game.state && game.state.chain && game.state.chain.len > 0) {
+      const st = game.state;
+      const ci = st.chain.color >= 0 ? st.chain.color : 0;
+      const gemColors = ['#E4572E', '#2E86DE'];
+      const color = gemColors[ci % gemColors.length];
+      const len = Math.min(st.chain.len, 8);
+      const small = Math.max(10, Math.floor(T * 0.45));
+      let x = 8;
+      const y = 8 + small / 2;
+      for (let i = 0; i < len; i++) {
+        ctx.fillStyle = color;
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(x + small / 2, y, small / 2 - 1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        x += small + 2;
+      }
+      if (st.chain.len > 8) {
+        ctx.fillStyle = '#fff';
+        ctx.font = 'bold 12px system-ui';
+        ctx.textAlign = 'left';
+        ctx.fillText('+' + (st.chain.len - 8), x, y + 4);
+        x += 18;
+      }
+      // plain phrase
+      const colorNames = ['red', 'blue'];
+      const name = colorNames[ci % colorNames.length];
+      let phrase = st.chain.len + ' ' + name + ' gems in a row';
+      if (st.chain.len >= 5) phrase += ' (double points)';
+      else phrase += ' · ' + (5 - st.chain.len) + ' more = double points';
+      ctx.fillStyle = 'rgba(255,255,255,0.95)';
+      ctx.font = 'bold 12px system-ui';
+      ctx.textAlign = 'left';
+      ctx.fillText(phrase, x + 4, y + 4);
     }
 
     // score pops

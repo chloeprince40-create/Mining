@@ -1,12 +1,12 @@
 export const CONFIG = {
-  ruleVersion: 17,
+  ruleVersion: 18,
   cols: 7,
   startCol: 3,
   chunkRows: 16,
   energyStart: 60,
   energyMax: 80,
   batteryGain: 20,
-  cost: { empty: 1, dirt: 1, gem: 1, battery: 1, rock: 3, lava: 5, hardRock: 6 },
+  cost: { empty: 1, dirt: 1, gem: 1, battery: 1, rock: 3, lava: 5, hardRock: 6, speedPick: 1, shield: 1, magnet: 1, doubler: 1, bomb: 2 },
   mult: [[1, 1], [5, 2], [10, 3]],
   veinsPerChunk: [3, 5],
   veinLen: [6, 14],
@@ -26,5 +26,5 @@ export const CONFIG = {
   caveIn: { thresholds: [[0, 18], [10, 14], [20, 10], [30, 7], [40, 4]] },
   zones: [{ name: 'Shallow', fromRow: 0 }, { name: 'Dense rock', fromRow: 20 }, { name: 'Hot zone', fromRow: 40 }, { name: 'Unstable', fromRow: 60 }],
   events: { rockCluster: 25, speedRush: 45, gemPocket: 65, narrowShaft: 85, repeatEvery: 20 },
-  gate: { greedyMin: 80, greedyMax: 160 },
+  gate: { greedyMin: 200, greedyMax: 400 },
 };
