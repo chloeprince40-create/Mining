@@ -673,6 +673,9 @@ async function handleJoinWithCode(codeArg) {
   }
 }
 
+function showZoneBanner(name) {
+  ui.toast('New zone: ' + name);
+}
 function applyMove(dir, auto = false) {
   if (!game || mode !== 'play') return;
   // hide first-run scoring hint on first move
@@ -752,6 +755,16 @@ function applyMove(dir, auto = false) {
     if (e.type === 'blocked') {
       // tiny shake
       renderer.notifyShake();
+    }
+    if (e.type === 'zoneChange') {
+      showZoneBanner(CONFIG.zones[e.zone].name);
+      ui.toast('Zone: ' + CONFIG.zones[e.zone].name);
+    }
+    if (e.type === 'eventWarning') {
+      ui.toast('Warning: ' + e.event);
+    }
+    if (e.type === 'eventStart') {
+      ui.toast(e.event + ' starts!');
     }
     if (e.type === 'battery') audio.soundBattery();
   }

@@ -4,6 +4,15 @@ import { T, isGem, gemColor, kindOf, getTile } from './gen.js';
 
 const COLS = CONFIG.cols;
 
+export function zoneFor(row) {
+  const zones = CONFIG.zones;
+  let z = 0;
+  for (let i = zones.length - 1; i >= 0; i--) {
+    if (row >= zones[i].fromRow) { z = i; break; }
+  }
+  return z;
+}
+
 function caveInK(row) {
   const ts = (CONFIG.caveIn && CONFIG.caveIn.thresholds) || [[0, 6]];
   let k = ts[0][1];
@@ -43,6 +52,12 @@ export function createState(seedStr, tileAt = getTile) {
     speed: 0,
     caveIn: false,
     pendingCaveIns: [],
+    zone: 0,
+    pendingEvent: null,
+    activeEvent: null,
+    gemPocket: 0,
+    narrow: 0,
+    lastEventDepth: -100,
   };
 }
 
@@ -73,6 +88,10 @@ export function step(state, dir) {
     events.push({ type: 'blocked' });
     return events;
   }
+  if (state.narrow > 0 && (nc === 0 || nc === COLS - 1)) {
+    events.push({ type: 'blocked' });
+    return events;
+  }
 
   // 2. Tile and position.
   const key = nr * COLS + nc;
@@ -90,7 +109,8 @@ export function step(state, dir) {
   }
   if (tile === T.ROCK) {
     const hits = state.rockHits.get(key) || 0;
-    if (hits < 2) {
+    const required = state.zone >= 2 ? 3 : 2;
+    if (hits < required) {
       state.rockHits.set(key, hits + 1);
       events.push({ type: 'rockHit', hits: hits + 1 });
       events.push({ type: 'blocked' });
@@ -109,12 +129,71 @@ export function step(state, dir) {
   if (nr > state.depth) state.depth = nr;
   state.moves.push(dir);
 
+  // Zone change detection.
+  const newZone = zoneFor(state.depth);
+  if (newZone !== state.zone) {
+    state.zone = newZone;
+    events.push({ type: 'zoneChange', zone: newZone, name: CONFIG.zones[newZone].name });
+  }
+
+  // Event triggers (one at a time, with warning).
+  if (!state.pendingEvent && !state.activeEvent) {
+    const ev = CONFIG.events;
+    const depth = state.depth;
+    const sinceLast = depth - state.lastEventDepth;
+    let trigger = null;
+    if (depth >= ev.rockCluster && sinceLast >= ev.repeatEvery) {
+      const types = ['rockCluster', 'speedRush', 'gemPocket', 'narrowShaft'];
+      trigger = types[Math.floor(depth / ev.repeatEvery) % types.length];
+    }
+    if (trigger) {
+      // repeat events every repeatEvery rows after first
+      state.pendingEvent = { type: trigger, countdown: 2 };
+      state.lastEventDepth = depth;
+      events.push({ type: 'eventWarning', event: trigger });
+    }
+  }
+  // Pending event countdown.
+  if (state.pendingEvent) {
+    state.pendingEvent.countdown -= 1;
+    if (state.pendingEvent.countdown <= 0) {
+      const t = state.pendingEvent.type;
+      state.pendingEvent = null;
+      state.activeEvent = { type: t, remaining: 5 };
+      events.push({ type: 'eventStart', event: t });
+      if (t === 'speedRush') state.speed = Math.max(state.speed, 5);
+      if (t === 'gemPocket') state.gemPocket = 5;
+      if (t === 'narrowShaft') state.narrow = 8;
+      if (t === 'rockCluster') {
+        // drop rocks in 3 adjacent columns around player
+        if (!state.rubble) state.rubble = new Set();
+        for (let dc = -1; dc <= 1; dc++) {
+          const c = state.col + dc;
+          if (c < 0 || c >= COLS) continue;
+          const r = Math.max(0, state.row - 3);
+          state.rubble.add(r * COLS + c);
+        }
+        events.push({ type: 'rockClusterDrop' });
+      }
+    }
+  }
+  // Active event tick.
+  if (state.activeEvent) {
+    state.activeEvent.remaining -= 1;
+    if (state.activeEvent.remaining <= 0) {
+      events.push({ type: 'eventEnd', event: state.activeEvent.type });
+      state.activeEvent = null;
+    }
+  }
+  if (state.gemPocket > 0) state.gemPocket -= 1;
+  if (state.narrow > 0) state.narrow -= 1;
+
   // Cave-in: a 3-tile band of ceiling above the miner cracks each move.
   const crackRow = nr - 1;
   if (crackRow >= 0) {
     if (!state.cracks) state.cracks = [];
     if (!state.rubble) state.rubble = new Set();
-    const half = 0;
+    const half = state.zone >= 3 ? 2 : state.zone >= 1 ? 1 : 0;
     for (let dcol = -half; dcol <= half; dcol++) {
       const col = nc + dcol;
       if (col < 0 || col >= COLS) continue;
@@ -173,7 +252,8 @@ export function step(state, dir) {
 
   // 4. Effects.
   if (isGem(tile)) {
-    const c = gemColor(tile);
+    let c = gemColor(tile);
+    if (state.gemPocket > 0 && state.chain.color >= 0) c = state.chain.color;
     if (state.chain.color === c) {
       state.chain.len++;
     } else {
