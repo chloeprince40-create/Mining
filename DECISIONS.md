@@ -199,6 +199,15 @@ Known run (tutorial seed `vein1|tutorial|0`, moves down,down,down,right,down):
 - Fall animation 500 ms with dust trail, dust puffs, shake, rumble; rubble stays bright grey.
 - No rule, timer, energy, legend or home changes.
 
+## Pass 16: rocks actually fall in straight-down play (ruleVersion 8)
+
+- Cave-in cracks are now created above the miner even when that tile was already dug. The open shaft has a roof.
+- When the fuse runs out, the rock falls from the top roof down that column. It kills the miner if he is in that column. Otherwise it lands as rubble on the first free tile.
+- The falling rock is drawn on top of the tunnel, with a duration of at least 650 ms, tilt, light rim, shadow, and dust.
+- The red gem is now a star with a shine, not a triangle. Other gems keep distinct shapes.
+- The cave roof is a band of rock with a ragged lower edge and cracks.
+- ruleVersion changed from 7 to 8 because rocks now fall in normal play.
+
 ## Pass 15: top bar, cave ceiling, difficulty, obstacles, graphics (ruleVersion 7)
 
 - Top bar now shows score in the middle and chain text such as "Chain 3, x1 · 2 more for x2". The old arrow chain line is gone.
@@ -244,3 +253,13 @@ Known run (tutorial seed `vein1|tutorial|0`, moves down,down,down,right,down):
 - Fall: 1.3-tile boulder drops 1.5 tiles over 700 ms with dust trickle, burst, shake, rumble; bright grey rubble pile after.
 - Sag 10% and shake for one move before the drop.
 - No rule, timer, energy, legend, home or miner changes.
+
+## Pass 17: visible rock fall, balance, and top-of-screen fix (ruleVersion 9)
+
+- Rocks now fall as a full tile-sized chunk that travels visibly down the shaft from the roof to the miner's row for at least 650 ms, drawn on top of everything.
+- The roof band shows three crack stages so the player sees the rock coming.
+- Cave-in fuse starts around 18 moves at shallow depth and shortens with depth, never under 4.
+- The top 10 rows hold more gems for chains.
+- Each move cracks only the column the miner just left, so a sideways step avoids the falling rock.
+- The whole surface row and roof band stay below the score bar; no tile is clipped by the HUD at 390 or 320 wide.
+- ruleVersion is 9 because the crack band width changed.

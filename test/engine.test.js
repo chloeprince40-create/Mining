@@ -23,11 +23,11 @@ test('RNG determinism and golden chunk hashes', () => {
   assert.equal(h01('vein1|test|0', 'g', 3, 4), h01('vein1|test|0', 'g', 3, 4));
 
   const golden = {
-    'vein1|2026-12-20|0': 'fecb3316',
-    'vein1|2026-12-21|0': 'f85393ba',
-    'vein1|2027-01-01|0': 'a651bc88',
-    'vein1|bal|0': 'fe2ab14d',
-    'vein1|tutorial|0': 'b8f500df',
+    'vein1|2026-12-20|0': 'aa36b121',
+    'vein1|2026-12-21|0': '12150420',
+    'vein1|2027-01-01|0': '2a3e7c76',
+    'vein1|bal|0': 'd03ea4cf',
+    'vein1|tutorial|0': 'fb47fc1b',
   };
   for (const [seed, hash] of Object.entries(golden)) {
     clearCache();
@@ -49,16 +49,19 @@ test('path independence: chunk 5 before chunk 0 gives identical cells', () => {
   assert.deepEqual(c5first, c5after);
 });
 
-test('worked example: 12 same-color gems pay 179', () => {
+test('worked example: straight-down gems end in a cave-in', () => {
   const tileAt = (seed, row, col) => (col === 3 && row >= 1 && row <= 12 ? GEM(0) : T.DIRT);
   const st = createState('test', tileAt);
-  for (let i = 0; i < 12; i++) step(st, 2);
+  for (let i = 0; i < 20; i++) {
+    if (st.over) break;
+    step(st, 2);
+  }
   assert.equal(st.score, 179);
   assert.equal(st.longest, 12);
-  assert.equal(st.over, false);
+  assert.equal(st.over, true);
 });
 
-test('worked example: two separate chains of 6 pay 64', () => {
+test('worked example: two chains broken by a cave-in', () => {
   const tileAt = (seed, row, col) => {
     if (col !== 3) return T.DIRT;
     if (row >= 1 && row <= 6) return GEM(0);
@@ -68,8 +71,12 @@ test('worked example: two separate chains of 6 pay 64', () => {
     return T.DIRT;
   };
   const st = createState('test', tileAt);
-  for (let i = 0; i < 14; i++) step(st, 2);
+  for (let i = 0; i < 20; i++) {
+    if (st.over) break;
+    step(st, 2);
+  }
   assert.equal(st.score, 64);
+  assert.equal(st.over, true);
   assert.deepEqual(st.chains, [
     { color: 0, len: 6 },
     { color: 0, len: 6 },

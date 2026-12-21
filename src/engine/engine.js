@@ -99,12 +99,11 @@ export function step(state, dir) {
   if (crackRow >= 0) {
     if (!state.cracks) state.cracks = [];
     if (!state.rubble) state.rubble = new Set();
-    const half = Math.min(3, 1 + Math.floor((state.depth || 0) / 10));
+    const half = 0;
     for (let dcol = -half; dcol <= half; dcol++) {
       const col = nc + dcol;
       if (col < 0 || col >= COLS) continue;
       const ckey = crackRow * COLS + col;
-      if (state.mined.has(ckey)) continue; // ceiling already dug out
       if (state.rubble.has(ckey)) continue;
       if (state.cracks.some((cr) => cr.row === crackRow && cr.col === col)) continue;
       state.cracks.push({ row: crackRow, col, move: state.moves.length, k: caveInK(crackRow) });
@@ -114,20 +113,30 @@ export function step(state, dir) {
   if (state.cracks.length) {
     const remaining = [];
     for (const cr of state.cracks) {
-      const ckey = cr.row * COLS + cr.col;
-      if (state.mined.has(ckey)) continue; // ceiling dug away, no threat
       const age = state.moves.length - cr.move;
       if (age >= cr.k) {
-        const destRow = cr.row + 1;
         const destCol = cr.col;
+        let destRow;
+        if (state.col === destCol) {
+          destRow = state.row;
+        } else {
+          destRow = Math.max(cr.row + 1, state.row);
+          while (destRow < 100000) {
+            const dk = destRow * COLS + destCol;
+            if (!state.mined.has(dk) || state.rubble.has(dk)) break;
+            destRow++;
+          }
+        }
         const destKey = destRow * COLS + destCol;
-        state.rubble.add(destKey);
-        events.push({ type: 'rockFall', row: destRow, col: destCol });
         if (state.row === destRow && state.col === destCol) {
+          events.push({ type: 'rockFall', fromRow: -1, toRow: destRow, col: destCol });
           closeChain(state, events);
           state.over = true;
           state.caveIn = true;
           events.push({ type: 'caveIn' });
+        } else {
+          state.rubble.add(destKey);
+          events.push({ type: 'rockFall', fromRow: -1, toRow: destRow, col: destCol });
         }
       } else {
         remaining.push(cr);

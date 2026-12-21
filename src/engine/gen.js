@@ -81,9 +81,11 @@ function buildChunk(seed, k) {
       }
       let t = T.DIRT;
       const vc = vein[idx];
+      const gemProb = row <= 10 ? 1.0 : CONFIG.veinGem;
+      const scatterProb = row <= 10 ? 0.5 : CONFIG.scatterGem;
       if (vc >= 0) {
-        if (h01(seed, 'g', row, col) < CONFIG.veinGem) t = T.GEM0 + vc;
-      } else if (h01(seed, 's', row, col) < CONFIG.scatterGem) {
+        if (h01(seed, 'g', row, col) < gemProb) t = T.GEM0 + vc;
+      } else if (h01(seed, 's', row, col) < scatterProb) {
         t = T.GEM0 + Math.floor(h01(seed, 'sc', row, col) * 4);
       }
       if (!isGem(t) && row > CONFIG.safeRows) {

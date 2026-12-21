@@ -515,7 +515,7 @@ function applyMove(dir, auto = false) {
     }
     if (e.type === 'rockFall') {
       audio.soundRumble();
-      renderer.notifyRockFall(e.row - 1, e.row, e.col);
+      renderer.notifyRockFall(e.fromRow, e.toRow, e.col);
       if (!shook) { renderer.notifyShake(); shook = true; }
     }
     if (e.type === 'chainBreak') {

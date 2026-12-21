@@ -209,7 +209,7 @@ export class Renderer {
     }
     // gems: faceted jewels with cut lines and sparkle
     const gemColors = ['#E4572E', '#2E86DE', '#F5C518', '#2ECC71'];
-    const shapes = ['tri', 'circ', 'sq', 'dia'];
+    const shapes = ['star', 'circ', 'sq', 'dia'];
     for (let i = 0; i < 4; i++) {
       const c = off(T, T);
       const x = c.getContext('2d');
@@ -218,14 +218,25 @@ export class Renderer {
       x.fillStyle = gemColors[i];
       x.strokeStyle = 'rgba(255,255,255,0.9)';
       x.lineWidth = 1.5;
-      if (shapes[i] === 'tri') {
+      if (shapes[i] === 'star') {
+        // 5-point star with shine
+        const cx = T / 2, cy = T / 2, outer = s / 2, inner = s / 4;
         x.beginPath();
-        x.moveTo(T / 2, m);
-        x.lineTo(T - m, T - m);
-        x.lineTo(m, T - m);
+        for (let k = 0; k < 10; k++) {
+          const r = k % 2 === 0 ? outer : inner;
+          const a = (Math.PI / 5) * k - Math.PI / 2;
+          const px = cx + r * Math.cos(a);
+          const py = cy + r * Math.sin(a);
+          if (k === 0) x.moveTo(px, py); else x.lineTo(px, py);
+        }
         x.closePath();
         x.fill();
         x.stroke();
+        // shine
+        x.fillStyle = 'rgba(255,255,255,0.7)';
+        x.beginPath();
+        x.arc(cx - outer * 0.25, cy - outer * 0.25, 2, 0, Math.PI * 2);
+        x.fill();
       } else if (shapes[i] === 'circ') {
         x.beginPath();
         x.arc(T / 2, T / 2, s / 2, 0, Math.PI * 2);
@@ -481,7 +492,7 @@ export class Renderer {
     }
     const state = game.state;
     const camY = this.camY;
-    const firstRow = Math.floor(camY / T) - 1;
+    const firstRow = Math.ceil((camY + 130) / T);
     const lastRow = firstRow + Math.ceil(H / T) + 2;
     const lavaFrame = Math.floor(now / 400) % 2;
 
@@ -688,98 +699,6 @@ export class Renderer {
       ctx.textAlign = 'center';
       ctx.fillText('+' + sp.pts, x, y);
       ctx.globalAlpha = 1;
-    }
-
-    // falling rocks (cave-in): heavy angular dark-grey chunk
-    for (let i = this.rockFalls.length - 1; i >= 0; i--) {
-      const rf = this.rockFalls[i];
-      const el = now - rf.start;
-      const dur = 700;
-      const p = Math.min(1, Math.max(0, el / dur));
-      if (p >= 1) {
-        this.rockFalls.splice(i, 1);
-        continue;
-      }
-      // ease-in: slow start, faster at the end
-      const e = p * p;
-      const fromY = rf.fromRow * T + T / 2;
-      const toY = fromY + T * 1.5;
-      const y = fromY + (toY - fromY) * e;
-      const x = rf.col * T + T / 2;
-      const size = T * 0.9;
-      const impact = p > 0.85;
-      // stronger shadow under the fall
-      ctx.globalAlpha = 0.35 + 0.55 * p;
-      ctx.fillStyle = '#000';
-      ctx.beginPath();
-      ctx.ellipse(x, toY + T * 0.35, T * 0.45 * (0.5 + 0.5 * p), T * 0.16 * (0.5 + 0.5 * p), 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.globalAlpha = 1;
-      // dust trail behind (above)
-      ctx.fillStyle = 'rgba(210,205,195,0.35)';
-      for (let d = 1; d <= 3; d++) {
-        ctx.beginPath();
-        ctx.arc(x, y - T * 0.25 * d, T * 0.1, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      const angle = p * (25 * Math.PI / 180);
-      let sxScale = 1, syScale = 1;
-      if (impact) {
-        const q = (p - 0.85) / 0.15;
-        sxScale = 1 + 0.12 * Math.sin(q * Math.PI);
-        syScale = 1 - 0.18 * Math.sin(q * Math.PI);
-      }
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(angle);
-      ctx.scale(sxScale, syScale);
-      ctx.fillStyle = '#5a5a5a';
-      ctx.strokeStyle = '#1a1a1a';
-      ctx.lineWidth = 2;
-      ctx.shadowColor = 'rgba(255,255,255,0.18)';
-      ctx.shadowBlur = 0;
-      ctx.beginPath();
-      ctx.moveTo(-size * 0.45, -size * 0.15);
-      ctx.lineTo(-size * 0.15, -size * 0.45);
-      ctx.lineTo(size * 0.35, -size * 0.35);
-      ctx.lineTo(size * 0.45, size * 0.1);
-      ctx.lineTo(size * 0.1, size * 0.45);
-      ctx.lineTo(-size * 0.4, size * 0.3);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      // light rim for contrast on dark dirt
-      ctx.strokeStyle = 'rgba(255,255,255,0.35)';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-      ctx.strokeStyle = 'rgba(0,0,0,0.45)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(-size * 0.2, -size * 0.1);
-      ctx.lineTo(size * 0.15, size * 0.2);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(size * 0.1, -size * 0.25);
-      ctx.lineTo(size * 0.3, size * 0.05);
-      ctx.stroke();
-      ctx.fillStyle = 'rgba(255,255,255,0.12)';
-      ctx.beginPath();
-      ctx.moveTo(-size * 0.3, -size * 0.2);
-      ctx.lineTo(size * 0.05, -size * 0.35);
-      ctx.lineTo(-size * 0.05, -size * 0.05);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-      if (impact) {
-        const q = (p - 0.85) / 0.15;
-        const a = 1 - q;
-        ctx.globalAlpha = a * 0.7;
-        ctx.fillStyle = 'rgba(210,205,195,0.85)';
-        ctx.beginPath();
-        ctx.arc(x, toY, T * 0.6 * (1 + q * 0.5), 0, Math.PI * 2);
-        ctx.fill();
-        ctx.globalAlpha = 1;
-      }
     }
 
     // tutorial highlight for the tile to tap
@@ -995,6 +914,100 @@ export class Renderer {
     light.addColorStop(1, 'rgba(255,247,214,0)');
     ctx.fillStyle = light;
     ctx.fillRect(0, topY2 + bandH2, W, T * 4);
+
+    // falling rocks (cave-in): heavy angular dark-grey chunk
+    for (let i = this.rockFalls.length - 1; i >= 0; i--) {
+      const rf = this.rockFalls[i];
+      const el = now - rf.start;
+      const dist = Math.max(1, rf.toRow - rf.fromRow + 1);
+      const dur = Math.max(650, dist * 90);
+      const p = Math.min(1, Math.max(0, el / dur));
+      if (p >= 1) {
+        this.rockFalls.splice(i, 1);
+        continue;
+      }
+      // ease-in: slow start, faster at the end
+      const e = p * p;
+      const fromY = rf.fromRow < 0 ? bottomY2 : (rf.fromRow * T + T / 2 - camY);
+      const toY = rf.toRow * T + T / 2 - camY;
+      const y = fromY + (toY - fromY) * e;
+      const x = rf.col * T + T / 2;
+      const size = T * 0.9;
+      const impact = p > 0.85;
+      // stronger shadow under the fall
+      ctx.globalAlpha = 0.35 + 0.55 * p;
+      ctx.fillStyle = '#000';
+      ctx.beginPath();
+      ctx.ellipse(x, toY + T * 0.35, T * 0.45 * (0.5 + 0.5 * p), T * 0.16 * (0.5 + 0.5 * p), 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      // dust trail behind (above)
+      ctx.fillStyle = 'rgba(210,205,195,0.35)';
+      for (let d = 1; d <= 3; d++) {
+        ctx.beginPath();
+        ctx.arc(x, y - T * 0.25 * d, T * 0.1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      const angle = p * (25 * Math.PI / 180);
+      let sxScale = 1, syScale = 1;
+      if (impact) {
+        const q = (p - 0.85) / 0.15;
+        sxScale = 1 + 0.12 * Math.sin(q * Math.PI);
+        syScale = 1 - 0.18 * Math.sin(q * Math.PI);
+      }
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.scale(sxScale, syScale);
+      ctx.fillStyle = '#5a5a5a';
+      ctx.strokeStyle = '#1a1a1a';
+      ctx.lineWidth = 2;
+      ctx.shadowColor = 'rgba(255,255,255,0.18)';
+      ctx.shadowBlur = 0;
+      ctx.beginPath();
+      ctx.moveTo(-size * 0.45, -size * 0.15);
+      ctx.lineTo(-size * 0.15, -size * 0.45);
+      ctx.lineTo(size * 0.35, -size * 0.35);
+      ctx.lineTo(size * 0.45, size * 0.1);
+      ctx.lineTo(size * 0.1, size * 0.45);
+      ctx.lineTo(-size * 0.4, size * 0.3);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // light rim for contrast on dark dirt
+      ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(-size * 0.2, -size * 0.1);
+      ctx.lineTo(size * 0.15, size * 0.2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(size * 0.1, -size * 0.25);
+      ctx.lineTo(size * 0.3, size * 0.05);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.12)';
+      ctx.beginPath();
+      ctx.moveTo(-size * 0.3, -size * 0.2);
+      ctx.lineTo(size * 0.05, -size * 0.35);
+      ctx.lineTo(-size * 0.05, -size * 0.05);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      if (impact) {
+        const q = (p - 0.85) / 0.15;
+        const a = 1 - q;
+        ctx.globalAlpha = a * 0.7;
+        ctx.fillStyle = 'rgba(210,205,195,0.85)';
+        ctx.beginPath();
+        ctx.arc(x, toY, T * 0.6 * (1 + q * 0.5), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+    }
+
 
     ctx.restore();
   }
