@@ -74,23 +74,28 @@ export function setHud({ score, energy, maxEnergy, flag, rank, chainLen, chainCo
   if (rk) rk.textContent = rank != null ? '#' + rank : '';
   const dp = $('depthNum');
   if (dp) dp.textContent = depth != null ? depth + 'm' : '';
+  const len = chainLen || 0;
+  const colorNames = ['red', 'blue'];
+  const hasColor = chainColor >= 0 && chainColor < 2;
+  const name = hasColor ? colorNames[chainColor] : 'gem';
+  let phrase = '';
+  if (len === 0) {
+    phrase = hasColor ? ('Dig a ' + name + ' gem to start a chain') : 'Dig a gem to start a chain';
+  } else {
+    let part = len + ' ' + name + (len === 1 ? ' gem' : ' gems') + ' in a row';
+    if (len >= 10) part += ' · triple points';
+    else if (len >= 5) part += ' · double points';
+    let goal = '';
+    if (len < 5) goal = (5 - len) + ' more ' + name + ' gems = double points';
+    else if (len < 10) goal = (10 - len) + ' more ' + name + ' gems = triple points';
+    phrase = part + (goal ? ' · ' + goal : '');
+  }
   const chainText = $('chainText');
-  if (chainText) {
-    const len = chainLen || 0;
-    const colorNames = ['red', 'blue', 'yellow', 'green'];
-    const hasColor = chainColor >= 0 && chainColor < 4;
-    const name = hasColor ? colorNames[chainColor] : 'gem';
-    if (len === 0) {
-      chainText.textContent = hasColor ? ('Dig a ' + name + ' gem to start a chain') : 'Dig a gem to start a chain';
-    } else {
-      let part = len + ' ' + name + (len === 1 ? ' gem' : ' gems') + ' in a row';
-      if (len >= 10) part += ' · triple points';
-      else if (len >= 5) part += ' · double points';
-      let goal = '';
-      if (len < 5) goal = (5 - len) + ' more ' + name + ' gems = double points';
-      else if (len < 10) goal = (10 - len) + ' more ' + name + ' gems = triple points';
-      chainText.textContent = part + (goal ? ' · ' + goal : '');
-    }
+  if (chainText) chainText.textContent = phrase;
+  const strip = $('chainStrip');
+  if (strip) {
+    strip.textContent = phrase;
+    strip.style.display = phrase ? 'block' : 'none';
   }
 }
 

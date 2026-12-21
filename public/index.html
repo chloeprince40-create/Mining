@@ -71,10 +71,12 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
 #tutorialPrompt{position:fixed;bottom:140px;left:50%;transform:translateX(-50%);max-width:360px;width:calc(100% - 32px);z-index:6;background:rgba(20,14,10,0.85);border:1px solid #5a4a3e;border-radius:12px;padding:8px 12px;text-align:center;font-size:16px;display:none}
 .title{font-size:32px;font-weight:800;letter-spacing:2px}
 .subtitle{font-size:16px;opacity:.8}
+.chainStrip { position: fixed; top: 4px; left: 50%; transform: translateX(-50%); z-index: 5; padding: 6px 12px; background: rgba(10,10,14,0.92); border: 1px solid rgba(255,255,255,0.22); border-radius: 8px; font-size: 13px; font-weight: 700; color: #fff; pointer-events: none; display: none; max-width: 96vw; text-align: center; line-height: 1.25; white-space: normal; word-wrap: break-word; }
 </style>
 </head>
 <body>
 <div id="app">
+  <div id="chainStrip" class="chainStrip" aria-live="polite"></div>
   <canvas id="canvas"></canvas>
   <div class="hud">
     <div class="left">
@@ -89,11 +91,7 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
       <button id="soundBtn" class="btn" style="min-width:40px;padding:6px 10px;font-size:16px">🔊</button>
     </div>
   </div>
-  <div class="chainBarWrap">
-    <div id="chainText">Dig a gem to start a chain</div>
-  </div>
   <div id="roomStrip"></div>
-  <div id="goalLine" style="position:fixed;bottom:110px;left:50%;transform:translateX(-50%);z-index:5;pointer-events:none;font-size:12px;opacity:.8;text-align:center;background:rgba(20,14,10,0.6);padding:3px 8px;border-radius:8px;display:none;white-space:nowrap">Score = gem chains. Rank uses score.</div>
   <div id="tutorialPrompt"></div>
   <button id="tutorialSkip" class="btn" style="position:fixed;bottom:140px;right:12px;z-index:7;display:none;font-size:16px;padding:8px 12px">Skip</button>
 
@@ -239,8 +237,8 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
   </div>
 </div>
 <div id="toast"></div>
-<div id="scoreHint" style="position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:25;pointer-events:none">
-  <div style="background:rgba(20,14,10,0.92);border:1px solid #5a4a3e;border-radius:16px;padding:16px 20px;max-width:340px;text-align:center">
+<div id="scoreHint" style="position:fixed;inset:0;display:none;align-items:flex-end;justify-content:center;padding-bottom:74px;z-index:25;pointer-events:none">
+  <div style="background:#140e0a;border:1px solid #5a4a3e;border-radius:16px;padding:16px 20px;max-width:340px;text-align:center">
     <div style="display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:8px">
       <svg width="28" height="28" viewBox="0 0 12 12"><polygon points="6,1 11,11 1,11" fill="#E4572E" stroke="#fff" stroke-width="1"/></svg>
       <svg width="28" height="28" viewBox="0 0 12 12"><polygon points="6,1 11,11 1,11" fill="#E4572E" stroke="#fff" stroke-width="1"/></svg>
@@ -251,7 +249,6 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
     <div style="display:flex;align-items:center;justify-content:center;gap:6px;opacity:0.5;text-decoration:line-through">
       <svg width="28" height="28" viewBox="0 0 12 12"><polygon points="6,1 11,11 1,11" fill="#E4572E" stroke="#fff" stroke-width="1"/></svg>
       <svg width="28" height="28" viewBox="0 0 12 12"><circle cx="6" cy="6" r="5" fill="#2E86DE" stroke="#fff" stroke-width="1"/></svg>
-      <svg width="28" height="28" viewBox="0 0 12 12"><rect x="1" y="1" width="10" height="10" fill="#F5C518" stroke="#fff" stroke-width="1"/></svg>
     </div>
   </div>
 </div>
