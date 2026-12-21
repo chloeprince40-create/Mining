@@ -85,6 +85,10 @@ export function step(state, dir) {
     tile = state.tileAt(state.seed, nr, nc);
     state.mined.add(key);
   }
+  if (tile === T.HARDROCK && state.energy < 10) {
+    events.push({ type: 'blocked' });
+    return events;
+  }
   state.row = nr;
   state.col = nc;
   if (nr > state.depth) state.depth = nr;
@@ -95,7 +99,8 @@ export function step(state, dir) {
   if (crackRow >= 0) {
     if (!state.cracks) state.cracks = [];
     if (!state.rubble) state.rubble = new Set();
-    for (let dcol = -1; dcol <= 1; dcol++) {
+    const half = Math.min(3, 1 + Math.floor((state.depth || 0) / 10));
+    for (let dcol = -half; dcol <= half; dcol++) {
       const col = nc + dcol;
       if (col < 0 || col >= COLS) continue;
       const ckey = crackRow * COLS + col;

@@ -31,7 +31,7 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
 .energyNum{font-size:18px;font-weight:600;margin-left:4px}
 .chainBarWrap{position:fixed;top:58px;left:50%;transform:translateX(-50%);width:100%;max-width:480px;padding:0 14px;z-index:5;pointer-events:none;display:flex;align-items:center;gap:10px;justify-content:center}
 #chainGems{display:flex;gap:2px;align-items:center;min-width:20px}
-#chainMult{font-size:16px;font-weight:700;color:var(--gold)}
+#chainText{font-size:16px;font-weight:700;color:var(--gold);text-align:center}
 #chainHint{font-size:16px;opacity:.7;margin-left:6px}
 .btn{background:var(--panel);color:var(--text);border:1px solid #5a4a3e;border-radius:14px;padding:12px 16px;font-size:16px;cursor:pointer;min-width:52px;display:inline-flex;align-items:center;justify-content:center;gap:6px;box-shadow:0 4px 12px rgba(0,0,0,0.35)}
 .btn:active{transform:scale(.96)}
@@ -64,6 +64,7 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
 .card .line svg{flex-shrink:0}
 .legend{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;max-width:360px;padding:8px 12px;border-radius:12px;background:rgba(26,20,16,0.55);font-size:17px}
 .legend span{display:inline-flex;align-items:center;gap:4px}
+.legendRow{display:flex;align-items:center;gap:10px;padding:4px 0;font-size:14px;line-height:1.3}
 #tutorialPrompt{position:fixed;top:calc(env(safe-area-inset-top,0px)+100px);left:50%;transform:translateX(-50%);max-width:360px;width:calc(100% - 32px);z-index:6;background:rgba(20,14,10,0.85);border:1px solid #5a4a3e;border-radius:12px;padding:8px 12px;text-align:center;font-size:16px;display:none}
 .title{font-size:32px;font-weight:800;letter-spacing:2px}
 .subtitle{font-size:16px;opacity:.8}
@@ -85,9 +86,7 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
     </div>
   </div>
   <div class="chainBarWrap">
-    <div id="chainGems"></div>
-    <div id="chainMult">x1</div>
-    <div id="chainHint">5 → x2 / 10 → x3</div>
+    <div id="chainText">Chain 0, x1</div>
   </div>
   <div id="goalLine" style="position:fixed;bottom:8px;left:50%;transform:translateX(-50%);z-index:5;pointer-events:none;font-size:12px;opacity:.8;text-align:center;background:rgba(20,14,10,0.6);padding:3px 8px;border-radius:8px;display:none;white-space:nowrap">Score = gem chains. Rank uses score.</div>
   <div id="tutorialPrompt"></div>
@@ -131,6 +130,8 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
       <div class="line">A different gem or lava breaks the chain.</div>
       <div class="line">Battery gives +20 energy. At 0 energy the run ends.</div>
       <div class="line">The roof cracks and drops rocks. Deeper = faster.</div>
+      <div class="line">Hard rock costs 6 energy. Dig it only with 10+ energy.</div>
+      <div class="line">Cracked tiles fall. Do not stand under them.</div>
       <div class="line">Your country rank uses your score.</div>
     </div>
     <button id="howtoBack" class="btn"></button>
@@ -138,15 +139,24 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
 
   <!-- Legend -->
   <div id="legendOverlay" class="screen" style="z-index:40">
-    <div class="card" style="align-items:flex-start;text-align:left;gap:6px">
+    <div class="card" style="align-items:stretch;text-align:left;gap:6px;max-height:80vh;overflow:auto;width:100%;max-width:360px">
       <div class="title" style="font-size:20px">Legend</div>
-      <div class="line">Dirt: costs 1 energy to dig.</div>
-      <div class="line">Rock: costs 3 energy.</div>
-      <div class="line">Lava: costs 5 energy.</div>
-      <div class="line">Battery: gives 20 energy back.</div>
-      <div class="line">Blue, Red, Green, Gold gems: +1 point each.</div>
-      <div class="line">Chain: 5 gems in a row pays x2, 10 pays x3.</div>
-      <div class="line">Cave-in: roof tiles crack and drop into your tunnel. Deeper = faster.</div>
+      <div class="legendRow"><canvas class="legendSym" data-kind="outline"></canvas><span>Yellow outline: a tile you can dig now.</span></div>
+      <div class="legendRow"><canvas class="legendSym" data-kind="empty"></canvas><span>Empty tunnel: already dug. Costs 1 energy.</span></div>
+      <div class="legendRow"><canvas class="legendSym" data-kind="dirt"></canvas><span>Dirt: costs 1 energy to dig.</span></div>
+      <div class="legendRow"><canvas class="legendSym" data-kind="rock"></canvas><span>Rock: costs 3 energy to dig.</span></div>
+      <div class="legendRow"><canvas class="legendSym" data-kind="hardRock"></canvas><span>Hard rock: costs 6 energy. Dig only with 10+ energy.</span></div>
+      <div class="legendRow"><canvas class="legendSym" data-kind="lava"></canvas><span>Lava: costs 5 energy and breaks your chain.</span></div>
+      <div class="legendRow"><canvas class="legendSym" data-kind="battery"></canvas><span>Battery: gives +20 energy.</span></div>
+      <div class="legendRow"><canvas class="legendSym" data-kind="gem0"></canvas><span>Red gem: +1 point. Same shape builds a chain.</span></div>
+      <div class="legendRow"><canvas class="legendSym" data-kind="gem1"></canvas><span>Blue gem: +1 point. Same shape builds a chain.</span></div>
+      <div class="legendRow"><canvas class="legendSym" data-kind="gem2"></canvas><span>Yellow gem: +1 point. Same shape builds a chain.</span></div>
+      <div class="legendRow"><canvas class="legendSym" data-kind="gem3"></canvas><span>Green gem: +1 point. Same shape builds a chain.</span></div>
+      <div class="legendRow"><canvas class="legendSym" data-kind="rubble"></canvas><span>Rubble: a fallen rock. Costs 1 energy to clear.</span></div>
+      <div class="legendRow"><canvas class="legendSym" data-kind="cracked"></canvas><span>Cracked tile: will drop rubble. Do not stand under it.</span></div>
+      <div class="legendRow"><canvas class="legendSym" data-kind="miner"></canvas><span>You: move down, left, or right. No going up.</span></div>
+      <div class="legendRow"><canvas class="legendSym" data-kind="ceiling"></canvas><span>Ceiling: cracks and drops rocks. Deeper = faster.</span></div>
+      <div class="legendRow"><span style="margin-left:46px">Chain: 5 gems pays x2, 10 pays x3.</span></div>
       <button id="legendClose" class="btn" style="margin-top:6px">Close</button>
     </div>
   </div>

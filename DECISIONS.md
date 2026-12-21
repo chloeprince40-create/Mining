@@ -199,6 +199,27 @@ Known run (tutorial seed `vein1|tutorial|0`, moves down,down,down,right,down):
 - Fall animation 500 ms with dust trail, dust puffs, shake, rumble; rubble stays bright grey.
 - No rule, timer, energy, legend or home changes.
 
+## Pass 15: top bar, cave ceiling, difficulty, obstacles, graphics (ruleVersion 7)
+
+- Top bar now shows score in the middle and chain text such as "Chain 3, x1 · 2 more for x2". The old arrow chain line is gone.
+- The flat grey roof panel is replaced by a dark rock cave ceiling with a jagged edge and cracks, pinned under the top bar.
+- Cave-in fuse shortens with depth (8, 6, 5, 4, 3 moves), cracked tile band widens every 10 rows, and rock and lava chances rise with depth.
+- New hard rock tile costs 6 energy and can only be dug with 10+ energy. Rock and lava tiles are clearer. Dirt, gems and miner drawing improved. A light gradient comes from the roof.
+- Falling rocks keep pass 14 tilt and easing, with a light rim, stronger shadow and dust on impact.
+- Legend and How to play list every board symbol with one plain sentence, including hard rock.
+- ruleVersion changed from 6 to 7 because the depth ramp changes gameplay.
+- Balance check on 20 seeds: greedy bot average score 170.8 at average depth 52.8; always-down bot average score 19.6 at average depth 38.6.
+- Proof frames: pass15-topbar, pass15-tut-0, pass15-rock-mid, pass15-depth30, pass15-legend.
+
+## Pass 14: first-run tutorial and clearer falling rocks (ruleVersion 6, no rule change)
+
+- First-run tutorial runs on the real board with 10 short steps. Each step highlights the tile to tap and waits for that tap.
+- Prompts explain: tapping a lit tile; gems and points; chain multiplier on the score bar; battery energy; dirt/rock/lava costs; cracked tiles and cave-ins.
+- Legend now draws every symbol exactly as on the board, with one plain sentence each. Opened by the "?" button during play.
+- Falling rocks now fall in one column with ease-in, rotate 25 degrees, cast a growing shadow, squash on impact, and create a dust puff. One shake per move. Staggered rocks do not slide sideways.
+- ruleVersion stays 6; no rule, energy, timer, legend text, camera, miner, or home changes beyond tutorial/legend.
+- Proof frames: pass14-tut-0..9 and pass14-rock-mid.
+
 ## Pass 13: roof pin, angular falling rock, staggered falls (ruleVersion 6, no rule change)
 
 - Falling rock is drawn as one angular dark-grey chunk about 0.9 tile, with a darker outline and flat facets, same family as rubble. Dust trail behind it. Never wider than one tile.

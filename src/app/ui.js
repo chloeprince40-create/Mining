@@ -72,28 +72,16 @@ export function setHud({ score, energy, maxEnergy, flag, rank, chainLen, chainCo
   }
   const rk = $('rank');
   if (rk) rk.textContent = rank != null ? '#' + rank : '';
-  const gems = $('chainGems');
-  if (gems) {
-    const colors = ['#E4572E', '#2E86DE', '#F5C518', '#2ECC71'];
-    const color = colors[chainColor >= 0 ? chainColor : 0] || '#888';
-    const ci = chainColor >= 0 ? chainColor : 0;
-    const n = Math.min(chainLen || 0, 12);
-    let html = '';
-    for (let i = 0; i < n; i++) {
-      if (ci === 0) html += `<svg width="12" height="12" viewBox="0 0 12 12"><polygon points="6,1 11,11 1,11" fill="${color}" stroke="#fff" stroke-width="1"/></svg>`;
-      else if (ci === 1) html += `<svg width="12" height="12" viewBox="0 0 12 12"><circle cx="6" cy="6" r="5" fill="${color}" stroke="#fff" stroke-width="1"/></svg>`;
-      else if (ci === 2) html += `<svg width="12" height="12" viewBox="0 0 12 12"><rect x="1" y="1" width="10" height="10" fill="${color}" stroke="#fff" stroke-width="1"/></svg>`;
-      else html += `<svg width="12" height="12" viewBox="0 0 12 12"><polygon points="6,1 11,6 6,11 1,6" fill="${color}" stroke="#fff" stroke-width="1"/></svg>`;
-    }
-    gems.innerHTML = html;
-  }
-  const mult = $('chainMult');
-  if (mult) {
+  const chainText = $('chainText');
+  if (chainText) {
     const len = chainLen || 0;
     let m = 'x1';
     if (len >= 10) m = 'x3';
     else if (len >= 5) m = 'x2';
-    mult.textContent = m;
+    let next = '';
+    if (len < 5) next = (5 - len) + ' more for x2';
+    else if (len < 10) next = (10 - len) + ' more for x3';
+    chainText.textContent = 'Chain ' + len + ', ' + m + (next ? ' · ' + next : '');
   }
 }
 

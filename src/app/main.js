@@ -17,7 +17,7 @@ let renderer = null;
 let game = null; // { state, practice, date, salt, moves, prevTunnel, tutorial, endedAt }
 let mode = 'home';
 const _D = 'Now dig as deep as you can.';
-const TUTORIAL_PROMPTS = ['Tap left, middle or right. Pick one of 3 tiles.','A gem! +1 point.','Take the next gem of the same shape.','A chain of 5 pays x2.','A battery gives +20 energy.','Rock costs 3 energy.','Lava costs 5 and breaks your chain.','Tiles above you crack and fall.','Dig deep. Chain gems for points.','Your country rank uses score.'];
+const TUTORIAL_PROMPTS = ['Tap the lit tile below you to dig. Yellow lines show tiles you can dig.','That gem gives 1 point. Dig gems for points.','Tap a tile next to the miner. Yellow lines show tiles you can dig.','Same shape builds a chain. Dig the same gem again.','Chain grows. Multiplier rises on the score bar at 5 and 10.','A different shape breaks the chain. Dig the gem to the right.','The green battery gives +20 energy. Each dig costs energy.','Dirt costs 1. Rock costs 3. Lava costs 5 and breaks the chain.','Cracked grey tiles can fall. Do not stand under a cracked tile.','The ceiling cracks and drops rubble. Dig deep and chain gems.'];
 let rafId = 0;
 let lastTick = 0;
 let toastTimer = null;
@@ -149,9 +149,70 @@ function persist() {
 }
 
 function showLegend() {
+  ui.showScreen('legendOverlay');
   const el = $('legendOverlay');
   if (el) el.classList.add('active');
-  ui.showScreen('legendOverlay');
+  paintLegend();
+}
+
+function paintLegend() {
+  if (!renderer) return;
+  const T = renderer.T;
+  const sprites = renderer.sprites || {};
+  document.querySelectorAll('.legendSym').forEach((cv) => {
+    const kind = cv.dataset.kind;
+    cv.width = T;
+    cv.height = T;
+    cv.style.width = T + 'px';
+    cv.style.height = T + 'px';
+    const ctx = cv.getContext('2d');
+    ctx.clearRect(0, 0, T, T);
+    let spr = null;
+    if (kind === 'empty') spr = sprites.empty;
+    else if (kind === 'dirt') spr = sprites.dirt0;
+    else if (kind === 'rock') spr = sprites.rock0;
+    else if (kind === 'hardRock') spr = sprites.hardRock;
+    else if (kind === 'lava') spr = sprites.lava0;
+    else if (kind === 'battery') spr = sprites.battery;
+    else if (kind === 'gem0') spr = sprites.gem0;
+    else if (kind === 'gem1') spr = sprites.gem1;
+    else if (kind === 'gem2') spr = sprites.gem2;
+    else if (kind === 'gem3') spr = sprites.gem3;
+    else if (kind === 'rubble') spr = sprites.rubble;
+    else if (kind === 'cracked') spr = sprites.rock0;
+    else if (kind === 'outline') {
+      ctx.strokeStyle = 'rgba(245,197,24,0.9)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(2, 2, T - 4, T - 4);
+      return;
+    } else if (kind === 'miner') {
+      ctx.fillStyle = '#F5C518';
+      ctx.beginPath();
+      ctx.arc(T / 2, T / 2, T * 0.35, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#1a120e';
+      ctx.beginPath();
+      ctx.arc(T / 2, T / 2 - T * 0.05, T * 0.08, 0, Math.PI * 2);
+      ctx.fill();
+      return;
+    } else if (kind === 'ceiling') {
+      ctx.fillStyle = '#6b6b6b';
+      ctx.fillRect(0, 0, T, T);
+      ctx.fillStyle = 'rgba(0,0,0,0.18)';
+      for (let i = 0; i < 8; i++) ctx.fillRect((i * 7) % T, (i * 11) % T, 2, 2);
+      return;
+    }
+    if (spr) ctx.drawImage(spr, 0, 0, T, T);
+    if (kind === 'cracked') {
+      ctx.strokeStyle = 'rgba(20,20,20,0.9)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(T * 0.3, 2);
+      ctx.lineTo(T * 0.5, T * 0.5);
+      ctx.lineTo(T * 0.35, T - 2);
+      ctx.stroke();
+    }
+  });
 }
 
 function hideLegend() {
@@ -390,6 +451,7 @@ function hasLegalMove(state) {
     const key = nr * COLS + nc;
     const tile = state.mined.has(key) ? T.EMPTY : state.tileAt(state.seed, nr, nc);
     const cost = CONFIG.cost[kindOf(tile)];
+    if (tile === T.HARDROCK && state.energy < 10) continue;
     let ne = state.energy - cost;
     if (tile === T.BATTERY) ne = Math.min(CONFIG.energyMax, ne + CONFIG.batteryGain);
     if (ne >= 0) return true;
@@ -429,7 +491,7 @@ function applyMove(dir, auto = false) {
   let shook = false;
   for (const e of ev) {
     if (e.type === 'move' && e.tile === 1) audio.soundDirt();
-    if (e.type === 'move' && e.tile === 2) audio.soundRock();
+    if (e.type === 'move' && (e.tile === 2 || e.tile === 9)) audio.soundRock();
     if (e.type === 'move' && e.tile >= 5 && e.tile <= 8) {
       audio.soundGem(e.tile - 5, game.state.chain.len);
       renderer.notifyGem(e.row, e.col, e.tile - 5, game.state.chain.len);
@@ -785,20 +847,17 @@ function updateTutorialPrompt() {
 
 function updateTutorialHand() {
   const hand = $('hand');
-  if (!hand || !game) return;
+  if (!hand || !game || !renderer) return;
   const dir = game.tutorialExpected;
+  const st = game.state;
+  let tr = st.row, tc = st.col;
+  if (dir === 0) tc--;
+  else if (dir === 1) tc++;
+  else if (dir === 2) tr++;
   const rect = renderer.canvas.getBoundingClientRect();
-  let x, y;
-  if (dir === 0) {
-    x = rect.left + rect.width / 3;
-    y = rect.top + rect.height * 0.5;
-  } else if (dir === 1) {
-    x = rect.left + (rect.width * 2) / 3;
-    y = rect.top + rect.height * 0.5;
-  } else {
-    x = rect.left + rect.width / 2;
-    y = rect.top + rect.height * 0.62;
-  }
+  const T = renderer.T;
+  const x = rect.left + tc * T + T / 2;
+  const y = rect.top + (tr * T + T / 2) - renderer.camY;
   hand.style.left = x + 'px';
   hand.style.top = y + 'px';
   hand.classList.add('show');

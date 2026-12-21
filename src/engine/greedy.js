@@ -34,6 +34,10 @@ export function greedyMove(state) {
     if (match) s += 5;
     if (tile === T.BATTERY && state.energy < 15) s += 30;
     if (tile === T.LAVA) s -= 50;
+    if (tile === T.HARDROCK) {
+      s -= 40;
+      if (state.energy < 10) s -= 1000;
+    }
     s -= CONFIG.cost[kindOf(tile)] * 2;
     if (immediateDanger) s -= 1000;
     if (dir === 2) s += 1;

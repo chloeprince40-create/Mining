@@ -3,7 +3,7 @@
 import { CONFIG } from './config.js';
 import { rng, h01 } from './rng.js';
 
-export const T = { EMPTY: 0, DIRT: 1, ROCK: 2, LAVA: 3, BATTERY: 4, GEM0: 5 };
+export const T = { EMPTY: 0, DIRT: 1, ROCK: 2, LAVA: 3, BATTERY: 4, GEM0: 5, HARDROCK: 9 };
 export const TUTORIAL_SEED = 'vein1|tutorial|0';
 
 export const isGem = (t) => t >= T.GEM0 && t <= T.GEM0 + 3;
@@ -15,6 +15,7 @@ export function kindOf(t) {
   if (t === T.ROCK) return 'rock';
   if (t === T.LAVA) return 'lava';
   if (t === T.BATTERY) return 'battery';
+  if (t === T.HARDROCK) return 'hardRock';
   return 'gem';
 }
 
@@ -88,6 +89,10 @@ function buildChunk(seed, k) {
       if (!isGem(t) && row > CONFIG.safeRows) {
         const p = Math.min(CONFIG.rock.max, CONFIG.rock.base + CONFIG.rock.perRow * row);
         if (h01(seed, 'r', row, col) < p) t = T.ROCK;
+      }
+      if (t === T.DIRT && row > CONFIG.safeRows + 2) {
+        const hp = Math.min(CONFIG.hardRock.max, CONFIG.hardRock.base + CONFIG.hardRock.perRow * row);
+        if (h01(seed, 'h', row, col) < hp) t = T.HARDROCK;
       }
       base[idx] = t;
     }
