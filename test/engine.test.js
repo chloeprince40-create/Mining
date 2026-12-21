@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { CONFIG } from '../src/engine/config.js';
 import { rng, h01 } from '../src/engine/rng.js';
 import { T, getTile, chunkCells, clearCache, TUTORIAL_SEED, isGem } from '../src/engine/gen.js';
-import { createState, step, simulate, encodeMoves, decodeMoves, multFor } from '../src/engine/engine.js';
+import { createState, step, simulate, encodeMoves, decodeMoves, multFor, resolveCaveIn } from '../src/engine/engine.js';
 import { dailySalt, dailySeed } from '../src/engine/daily.js';
 import { greedyRun } from '../src/engine/greedy.js';
 
@@ -56,6 +56,7 @@ test('worked example: straight-down gems end in a cave-in', () => {
     if (st.over) break;
     step(st, 2);
   }
+  resolveCaveIn(st);
   assert.equal(st.score, 179);
   assert.equal(st.longest, 12);
   assert.equal(st.over, true);
@@ -75,6 +76,7 @@ test('worked example: two chains broken by a cave-in', () => {
     if (st.over) break;
     step(st, 2);
   }
+  resolveCaveIn(st);
   assert.equal(st.score, 64);
   assert.equal(st.over, true);
   assert.deepEqual(st.chains, [
@@ -160,11 +162,49 @@ test('lava is never adjacent and safe start rows hold only dirt and gems', () =>
 });
 
 test('no move after the run ended', () => {
-  const seed = 'vein1|bal|0';
-  const g = greedyRun(seed);
-  const moves = [...g.moves, 2];
-  const res = simulate(seed, encodeMoves(moves));
-  assert.equal(res.valid, false);
+  const tileAt = (seed, row, col) => T.DIRT;
+  const st = createState('test', tileAt);
+  st.energy = 1;
+  step(st, 2);
+  assert.equal(st.over, true);
+  const movesBefore = st.moves.length;
+  const ev = step(st, 2);
+  assert.deepEqual(ev, []);
+  assert.equal(st.moves.length, movesBefore);
+});
+
+test('rock fall: input stays open, dodge survives, staying is crushed', () => {
+  const tileAt = (seed, row, col) => (col === 3 && row >= 1 && row <= 12 ? GEM(0) : T.DIRT);
+  // dodge sideways during the fall
+  const dodger = createState('test', tileAt);
+  let dodged = false;
+  for (let i = 0; i < 20; i++) {
+    if (dodger.over) break;
+    const ev = step(dodger, 2);
+    if (ev.some((e) => e.type === 'caveIn')) {
+      const dev = step(dodger, 0);
+      assert.ok(dev.length > 0, 'move accepted during a fall');
+      dodged = true;
+      break;
+    }
+  }
+  resolveCaveIn(dodger);
+  assert.equal(dodged, true);
+  assert.equal(dodger.over, false);
+  // stay in the column
+  const stayer = createState('test', tileAt);
+  let fell = false;
+  for (let i = 0; i < 20; i++) {
+    if (stayer.over) break;
+    const ev = step(stayer, 2);
+    if (ev.some((e) => e.type === 'caveIn')) {
+      fell = true;
+      break;
+    }
+  }
+  resolveCaveIn(stayer);
+  assert.equal(fell, true);
+  assert.equal(stayer.over, true);
 });
 
 test('encodeMoves and decodeMoves round trip', () => {

@@ -43,6 +43,7 @@ function ensureSchema(db) {
   return run(`CREATE TABLE IF NOT EXISTS mp_rooms (
     id TEXT PRIMARY KEY,
     seed TEXT NOT NULL,
+    code TEXT,
     status TEXT NOT NULL,
     created_at INTEGER NOT NULL,
     started_at INTEGER,
@@ -94,7 +95,8 @@ function ensureSchema(db) {
       score_sum INTEGER NOT NULL DEFAULT 0,
       wins INTEGER NOT NULL DEFAULT 0
     )`))
-    .then(() => db.prepare('ALTER TABLE mp_rooms ADD COLUMN result_recorded INTEGER NOT NULL DEFAULT 0').run().catch(() => {}));
+    .then(() => db.prepare('ALTER TABLE mp_rooms ADD COLUMN result_recorded INTEGER NOT NULL DEFAULT 0').run().catch(() => {}))
+    .then(() => db.prepare('ALTER TABLE mp_rooms ADD COLUMN code TEXT').run().catch(() => {}));
 }
 
 async function rateLimit(db, pid) {
@@ -367,13 +369,13 @@ async function recordRoomResult(db, roomId, force = false, membersOverride = nul
 async function pruneMembers(db, roomId, now) {
   const pre = await db.prepare('SELECT pid, country, score, depth, alive, last_seen FROM mp_members WHERE room_id = ?').bind(roomId).all();
   const preMembers = pre.results || [];
-  const remaining = preMembers.filter((m) => (m.last_seen || 0) >= now - 30000);
+  const remaining = preMembers.filter((m) => (m.last_seen || 0) >= now - 60000);
   if (remaining.length === 0 && preMembers.length > 0) {
     await recordRoomResult(db, roomId, true, preMembers);
   } else {
     await recordRoomResult(db, roomId);
   }
-  await db.prepare('DELETE FROM mp_members WHERE room_id = ? AND last_seen < ?').bind(roomId, now - 30000).run();
+  await db.prepare('DELETE FROM mp_members WHERE room_id = ? AND last_seen < ?').bind(roomId, now - 60000).run();
   const cnt = await db.prepare('SELECT COUNT(*) AS c FROM mp_members WHERE room_id = ?').bind(roomId).first();
   await db.prepare('UPDATE mp_rooms SET player_count = ? WHERE id = ?').bind((cnt && cnt.c) || 0, roomId).run();
   const room = await db.prepare('SELECT player_count FROM mp_rooms WHERE id = ?').bind(roomId).first();
@@ -389,8 +391,8 @@ async function maybeStartRoom(db, roomId, now) {
   const count = (cntRow && cntRow.c) || 0;
   const age = now - room.created_at;
   let start = false;
-  if (count >= 10) start = true;
-  else if (count >= 2 && age >= 10000) start = true;
+  if (count >= 2) start = true;
+  else if (count >= 1 && age >= 30000) start = true;
   if (start) {
     const startedAt = now + 3500;
     await db.prepare("UPDATE mp_rooms SET status = 'playing', started_at = ?, player_count = ? WHERE id = ?").bind(startedAt, count, roomId).run();
@@ -407,7 +409,7 @@ async function handleMpJoin(request, env) {
   } catch {
     return err('BAD_JSON', 400);
   }
-  const { pid, country: clientCountry } = body || {};
+  const { pid, country: clientCountry, code: joinCode } = body || {};
   if (typeof pid !== 'string' || !/^[0-9a-f-]{36}$/i.test(pid)) return err('BAD_PID', 400);
   const cfCountry = (request.cf && request.cf.country) || null;
   const country = cfCountry || (typeof clientCountry === 'string' ? clientCountry.toUpperCase() : null);
@@ -417,32 +419,43 @@ async function handleMpJoin(request, env) {
   await ensureSchema(db);
   const now = Date.now();
 
-  // remove stale waiting rooms older than 60s
-  const stale = await db.prepare("SELECT id FROM mp_rooms WHERE status = 'waiting' AND created_at < ?").bind(now - 60000).all();
+  // remove stale waiting rooms older than 120s
+  const stale = await db.prepare("SELECT id FROM mp_rooms WHERE status = 'waiting' AND created_at < ?").bind(now - 120000).all();
   for (const r of stale.results || []) {
     await db.prepare('DELETE FROM mp_members WHERE room_id = ?').bind(r.id).run();
     await db.prepare('DELETE FROM mp_rooms WHERE id = ?').bind(r.id).run();
   }
 
-  // find waiting room
-  const room = await db.prepare("SELECT * FROM mp_rooms WHERE status = 'waiting' AND player_count < 10 ORDER BY created_at ASC LIMIT 1").first();
+  const codeClean = typeof joinCode === 'string' ? joinCode.trim().toUpperCase().replace(/\s+/g, '') : '';
   let roomId;
-  if (room) {
+  if (codeClean) {
+    const room = await db.prepare("SELECT * FROM mp_rooms WHERE status = 'waiting' AND code = ? AND player_count < 2").bind(codeClean).first();
+    if (!room) return err('NO_ROOM', 404);
     roomId = room.id;
     await db.prepare('INSERT OR IGNORE INTO mp_members (room_id, pid, country, joined_at, last_seen) VALUES (?, ?, ?, ?, ?)').bind(roomId, pid, countryClean, now, now).run();
     await db.prepare('UPDATE mp_members SET country = ?, last_seen = ? WHERE room_id = ? AND pid = ?').bind(countryClean, now, roomId, pid).run();
     await pruneMembers(db, roomId, now);
     await maybeStartRoom(db, roomId, now);
   } else {
-    roomId = crypto.randomUUID();
-    const bytes = new Uint8Array(8);
-    crypto.getRandomValues(bytes);
-    const seed = 'vein1|mp|' + [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
-    await db.prepare("INSERT INTO mp_rooms (id, seed, status, created_at, player_count) VALUES (?, ?, 'waiting', ?, 1)").bind(roomId, seed, now).run();
-    await db.prepare('INSERT INTO mp_members (room_id, pid, country, joined_at, last_seen) VALUES (?, ?, ?, ?, ?)').bind(roomId, pid, countryClean, now, now).run();
+    const room = await db.prepare("SELECT * FROM mp_rooms WHERE status = 'waiting' AND player_count < 2 ORDER BY created_at ASC LIMIT 1").first();
+    if (room) {
+      roomId = room.id;
+      await db.prepare('INSERT OR IGNORE INTO mp_members (room_id, pid, country, joined_at, last_seen) VALUES (?, ?, ?, ?, ?)').bind(roomId, pid, countryClean, now, now).run();
+      await db.prepare('UPDATE mp_members SET country = ?, last_seen = ? WHERE room_id = ? AND pid = ?').bind(countryClean, now, roomId, pid).run();
+      await pruneMembers(db, roomId, now);
+      await maybeStartRoom(db, roomId, now);
+    } else {
+      roomId = crypto.randomUUID();
+      const bytes = new Uint8Array(8);
+      crypto.getRandomValues(bytes);
+      const seed = 'vein1|mp|' + [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+      const code = [...crypto.getRandomValues(new Uint8Array(4))].map((b) => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[b % 24]).join('');
+      await db.prepare("INSERT INTO mp_rooms (id, seed, code, status, created_at, player_count) VALUES (?, ?, ?, 'waiting', ?, 1)").bind(roomId, seed, code, now).run();
+      await db.prepare('INSERT INTO mp_members (room_id, pid, country, joined_at, last_seen) VALUES (?, ?, ?, ?, ?)').bind(roomId, pid, countryClean, now, now).run();
+    }
   }
   const r = await db.prepare('SELECT * FROM mp_rooms WHERE id = ?').bind(roomId).first();
-  return json({ ok: true, roomId, seed: r.seed, status: r.status, startedAt: r.started_at, playerCount: r.player_count });
+  return json({ ok: true, roomId, seed: r.seed, code: r.code, status: r.status, startedAt: r.started_at, playerCount: r.player_count });
 }
 
 async function handleMpRoom(request, env) {
@@ -453,6 +466,7 @@ async function handleMpRoom(request, env) {
   const db = env.DB;
   await ensureSchema(db);
   const now = Date.now();
+  await db.prepare('UPDATE mp_members SET last_seen = ? WHERE room_id = ? AND pid = ?').bind(now, roomId, pid).run();
   await pruneMembers(db, roomId, now);
   await maybeStartRoom(db, roomId, now);
   await recordRoomResult(db, roomId);

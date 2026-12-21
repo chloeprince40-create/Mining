@@ -1,6 +1,6 @@
 import { CONFIG } from '../engine/config.js';
 import { dailySalt, dailySeed } from '../engine/daily.js';
-import { createState, step, simulate, encodeMoves, decodeMoves } from '../engine/engine.js';
+import { createState, step, simulate, encodeMoves, decodeMoves, resolveCaveIn } from '../engine/engine.js';
 import { getTile, T, kindOf } from '../engine/gen.js';
 import { COUNTRY_BY_CODE } from '../engine/countries.js';
 import * as store from './store.js';
@@ -228,6 +228,10 @@ function hideLegend() {
 }
 
 function goHome() {
+  if (game && game._rockTimers) {
+    game._rockTimers.forEach((t) => clearTimeout(t));
+    game._rockTimers = [];
+  }
   const tp = $('tutorialPrompt');
   if (tp) tp.style.display = 'none';
   const ts = $('tutorialSkip');
@@ -254,6 +258,9 @@ function goHome() {
     } catch {}
   }
   ui.showScreen('home');
+  const rec = S.record || { bestScore: 0, bestDepth: 0, bestChain: 0, vsWins: 0, vsLosses: 0 };
+  const recEl = $('record');
+  if (recEl) recEl.textContent = 'Your record: best ' + (rec.bestScore || 0) + ' · depth ' + (rec.bestDepth || 0) + 'm · chain ' + (rec.bestChain || 0) + ' · W' + (rec.vsWins || 0) + ' L' + (rec.vsLosses || 0);
   const hudEl = document.querySelector('.hud');
   if (hudEl) hudEl.style.display = 'none';
   const chainEl = document.querySelector('.chainBarWrap');
@@ -474,6 +481,10 @@ function showMpWaiting(show) {
 }
 
 function cancelMp() {
+  if (game && game._rockTimers) {
+    game._rockTimers.forEach((t) => clearTimeout(t));
+    game._rockTimers = [];
+  }
   if (mpPollTimer) { clearInterval(mpPollTimer); mpPollTimer = null; }
   mpRoomId = null;
   showMpWaiting(false);
@@ -594,11 +605,84 @@ async function handleMultiplayer() {
     const res = await net.mpJoin({ pid: S.pid, country: S.country });
     if (!res || !res.ok) { cancelMp(); goHome(); return; }
     mpRoomId = res.roomId;
+    if (res.code) {
+      const txt = $('mpWaitingText');
+      if (txt) {
+        txt.innerHTML = '';
+        const lab = document.createElement('div');
+        lab.textContent = 'Share code';
+        lab.style.fontSize = '14px';
+        lab.style.opacity = '0.7';
+        txt.appendChild(lab);
+        const codeEl = document.createElement('div');
+        codeEl.textContent = res.code;
+        codeEl.style.fontSize = '40px';
+        codeEl.style.letterSpacing = '8px';
+        codeEl.style.fontWeight = '800';
+        codeEl.style.margin = '8px 0';
+        txt.appendChild(codeEl);
+        const copyBtn = document.createElement('button');
+        copyBtn.className = 'btn';
+        copyBtn.textContent = 'Copy';
+        copyBtn.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(res.code);
+            ui.toast('Copied');
+          } catch {
+            ui.toast(res.code);
+          }
+        });
+        txt.appendChild(copyBtn);
+      }
+    }
     startMpPolling();
   } catch (e) {
     cancelMp();
     if (S.days[todayUtc()] && (S.days[todayUtc()].attempts || []).length >= CONFIG.maxAttempts) startRun(true);
     else startRun(false);
+  }
+}
+
+async function handleJoinWithCode(codeArg) {
+  const code = String(codeArg || '').trim();
+  if (!code) {
+    const m = $('joinCodeMsg');
+    if (m) m.textContent = 'Enter a code.';
+    return;
+  }
+  ensureAudio();
+  showMpWaiting(true);
+  const txt = $('mpWaitingText');
+  if (txt) txt.textContent = 'Joining...';
+  const cntEl = $('mpWaitingCount');
+  if (cntEl) cntEl.textContent = '';
+  try {
+    const res = await net.mpJoin({ pid: S.pid, country: S.country, code });
+    if (!res || !res.ok) throw new Error((res && res.error) || 'JOIN_FAILED');
+    mpRoomId = res.roomId;
+    const overlay = $('joinCodeOverlay');
+    if (overlay) overlay.classList.remove('active');
+    startMpPolling();
+    if (res.status === 'playing' && res.startedAt) {
+      const ms = res.startedAt - Date.now();
+      if (txt) txt.textContent = ms > 0 ? 'Starting in ' + Math.ceil(ms / 1000) + '...' : 'Go!';
+    }
+  } catch (e) {
+    cancelMp();
+    const msg = (e && e.message) || 'JOIN_FAILED';
+    let friendly = 'Join failed.';
+    if (/NO_ROOM/i.test(msg)) friendly = 'Code not found or room gone.';
+    else if (/BAD_PID/i.test(msg)) friendly = 'Player id invalid.';
+    else friendly = 'Join failed: ' + msg;
+    const overlay = $('joinCodeOverlay');
+    if (overlay) {
+      overlay.classList.add('active');
+      const m = $('joinCodeMsg');
+      if (m) m.textContent = friendly;
+    } else {
+      ui.toast(friendly);
+      goHome();
+    }
   }
 }
 
@@ -673,6 +757,19 @@ function applyMove(dir, auto = false) {
   }
   if (ev.some((e) => e.type === 'blocked')) {
     // shake small
+  }
+  // schedule a delayed death check when a rock falls in the miner's column
+  const hadCaveIn = ev.some((e) => e.type === 'caveIn');
+  if (hadCaveIn && game.state.pendingCaveIns && game.state.pendingCaveIns.length) {
+    const rockEv = ev.find((e) => e.type === 'rockFall');
+    const toRow = rockEv ? rockEv.toRow : game.state.row;
+    const dur = Math.max(650, (toRow + 2) * 90) + 100;
+    game._rockTimers = game._rockTimers || [];
+    const t = setTimeout(() => {
+      if (!game || mode !== 'play') return;
+      if (resolveCaveIn(game.state)) onRunEnd();
+    }, dur);
+    game._rockTimers.push(t);
   }
   // update hud
   ui.setHud({
@@ -749,6 +846,10 @@ function applyMove(dir, auto = false) {
 }
 
 function onRunEnd() {
+  if (game && game._rockTimers) {
+    game._rockTimers.forEach((t) => clearTimeout(t));
+    game._rockTimers = [];
+  }
   if (game && game.multiplayer && mpRoomId) {
     net.mpUpdate({ roomId: mpRoomId, pid: S.pid, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, chain: game.state.longest || 0, alive: false, row: game.state.row, col: game.state.col }).catch(() => {});
   }
@@ -768,6 +869,12 @@ function onRunEnd() {
   if (!game.practice && !game.tutorial) {
     submitBestIfNeeded();
   }
+  // update player record
+  if (!S.record) S.record = { bestScore: 0, bestDepth: 0, bestChain: 0, vsWins: 0, vsLosses: 0 };
+  S.record.bestScore = Math.max(S.record.bestScore || 0, game.state.score || 0);
+  S.record.bestDepth = Math.max(S.record.bestDepth || 0, (game.state.depth || 0) * CONFIG.metersPerRow);
+  S.record.bestChain = Math.max(S.record.bestChain || 0, game.state.longest || 0);
+  persist();
   const showDead = () => {
     stopLoop();
     ui.showScreen('dead');
@@ -1054,6 +1161,14 @@ function renderRoomStandings() {
         const span = document.createElement('span');
         span.textContent = ' ' + winner + ' wins · ' + (g ? (Number(g.total) || 0) : 0) + ' pts';
         fr.appendChild(span);
+        // update versus record once
+        if (!game._vsRecorded) {
+          game._vsRecorded = true;
+          if (!S.record) S.record = { bestScore: 0, bestDepth: 0, bestChain: 0, vsWins: 0, vsLosses: 0 };
+          if (winner === S.country) S.record.vsWins = (S.record.vsWins || 0) + 1;
+          else S.record.vsLosses = (S.record.vsLosses || 0) + 1;
+          persist();
+        }
       }
     }
     dr.appendChild(fr);
@@ -1582,8 +1697,46 @@ function boot() {
   // wire buttons
   const playBtn = $('playBtn');
   if (playBtn) { playBtn.innerHTML = ui.icon('play', 28) + ' Play'; playBtn.addEventListener('click', handlePlay); }
-  const mpBtn = $('mpBtn');
+     const mpBtn = $('mpBtn');
   if (mpBtn) { mpBtn.addEventListener('click', handleMultiplayer); }
+   const mpJoinCodeBtn = $('mpJoinCodeBtn');
+  if (mpJoinCodeBtn) {
+    mpJoinCodeBtn.addEventListener('click', () => {
+      const overlay = $('joinCodeOverlay');
+      if (overlay) {
+        overlay.classList.add('active');
+        const input = $('joinCodeInput');
+        if (input) { input.value = ''; setTimeout(() => input.focus(), 50); }
+        const m = $('joinCodeMsg');
+        if (m) m.textContent = '';
+      }
+    });
+  }
+  const joinCodeSubmit = $('joinCodeSubmit');
+  if (joinCodeSubmit) {
+    joinCodeSubmit.addEventListener('click', () => {
+      const input = $('joinCodeInput');
+      handleJoinWithCode(input ? input.value : '');
+    });
+  }
+  const joinCodeInput = $('joinCodeInput');
+  if (joinCodeInput) {
+    joinCodeInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const input = $('joinCodeInput');
+        handleJoinWithCode(input ? input.value : '');
+      }
+    });
+  }
+  const joinCodeCancel = $('joinCodeCancel');
+  if (joinCodeCancel) {
+    joinCodeCancel.addEventListener('click', () => {
+      const overlay = $('joinCodeOverlay');
+      if (overlay) overlay.classList.remove('active');
+      goHome();
+    });
+  }
   const mpCancelBtn = $('mpCancelBtn');
   if (mpCancelBtn) { mpCancelBtn.addEventListener('click', () => { cancelMp(); goHome(); }); }
   const mpAgainBtn = $('mpAgainBtn');

@@ -273,3 +273,10 @@ Known run (tutorial seed `vein1|tutorial|0`, moves down,down,down,right,down):
 - Rock hit waits rock fall duration + 350ms; rock lands on miner with squash; toast hidden.
 - Room standings on death card with polling; room strip on play screen; small flag badges.
 - ruleVersion 11.
+
+## Pass 22
+- Multiplayer is now two players head-to-head. Rooms start when the second player joins (3.5s countdown). A 4-letter pairing code is generated per room; "Join with code" joins that exact room. "Play with others" remains quick match.
+- Item effects: red gem (color 0) scores the chain; blue gem (color 1) adds a 5-move speed burst (free digs) plus score/chain; green gem (color 2) restores 8 energy plus score/chain; gold gem (color 3) adds +5 score plus score/chain; battery restores 20 energy. Grey rock blocks movement; it breaks after 3 hits and then acts as empty. Hard rock keeps its role (cost 6, needs 10+ energy).
+- Tap anywhere on the play field digs down; taps on the left/right edge strips move sideways; swipes and arrow keys still work.
+- Player records (best score, deepest depth, best chain, versus wins/losses) are saved locally per pid and shown on the home screen.
+- ruleVersion 13.

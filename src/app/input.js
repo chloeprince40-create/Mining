@@ -48,12 +48,12 @@ export function initInput(canvas, handlers) {
       }
       return;
     }
-    // tap: zones by x
+    // tap: left/right edge strips move sideways; anywhere else digs down
     const w = canvas.clientWidth || canvas.width;
-    const third = w / 3;
+    const edge = Math.max(40, Math.floor(w * 0.15));
     const x = tx;
-    if (x < third) handlers.left();
-    else if (x > third * 2) handlers.right();
+    if (x < edge) handlers.left();
+    else if (x > w - edge) handlers.right();
     else handlers.down();
   }
 

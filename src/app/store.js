@@ -29,6 +29,7 @@ function defaults() {
     days: {},
     run: null,
     pending: [],
+    record: { bestScore: 0, bestDepth: 0, bestChain: 0, vsWins: 0, vsLosses: 0 },
   };
 }
 
@@ -78,6 +79,15 @@ function sanitize(raw) {
   }
   if (Array.isArray(raw.pending)) {
     out.pending = raw.pending.filter((p) => p && typeof p === 'object').slice(0, 20);
+  }
+  if (raw.record && typeof raw.record === 'object') {
+    out.record = {
+      bestScore: Number(raw.record.bestScore) || 0,
+      bestDepth: Number(raw.record.bestDepth) || 0,
+      bestChain: Number(raw.record.bestChain) || 0,
+      vsWins: Number(raw.record.vsWins) || 0,
+      vsLosses: Number(raw.record.vsLosses) || 0,
+    };
   }
   return out;
 }

@@ -107,6 +107,7 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
       <span id="streak" class="streak"></span>
       <span id="best" class="best"></span>
     </div>
+    <div id="record" class="subtitle">Your record: best 0 · depth 0m · chain 0 · W0 L0</div>
     <div class="homeMid">
       <button id="playBtn" class="btn btnBig"></button>
       <div id="attempts" class="dots"></div>
@@ -123,6 +124,7 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
     </div>
     <div class="row">
       <button id="mpBtn" class="btn">Play with others</button>
+      <button id="mpJoinCodeBtn" class="btn">Join with code</button>
     </div>
   </div>
 
@@ -152,14 +154,14 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
         <div class="legendRow"><canvas class="legendSym" data-kind="outline"></canvas><span>1 Dig now</span></div>
         <div class="legendRow"><canvas class="legendSym" data-kind="empty"></canvas><span>Empty (1)</span></div>
         <div class="legendRow"><canvas class="legendSym" data-kind="dirt"></canvas><span>Dirt (1)</span></div>
-        <div class="legendRow"><canvas class="legendSym" data-kind="rock"></canvas><span>Rock (3)</span></div>
+        <div class="legendRow"><canvas class="legendSym" data-kind="rock"></canvas><span>Rock (blocks, 3 hits)</span></div>
         <div class="legendRow"><canvas class="legendSym" data-kind="hardRock"></canvas><span>Hard rock (6)</span></div>
         <div class="legendRow"><canvas class="legendSym" data-kind="lava"></canvas><span>Lava (5, breaks)</span></div>
         <div class="legendRow"><canvas class="legendSym" data-kind="battery"></canvas><span>Battery (+20)</span></div>
-        <div class="legendRow"><canvas class="legendSym" data-kind="gem0"></canvas><span>Gem +1 (shape)</span></div>
-        <div class="legendRow"><canvas class="legendSym" data-kind="gem1"></canvas><span>Gem +1 (shape)</span></div>
-        <div class="legendRow"><canvas class="legendSym" data-kind="gem2"></canvas><span>Gem +1 (shape)</span></div>
-        <div class="legendRow"><canvas class="legendSym" data-kind="gem3"></canvas><span>Gem +1 (shape)</span></div>
+        <div class="legendRow"><canvas class="legendSym" data-kind="gem0"></canvas><span>Red gem: score chain</span></div>
+        <div class="legendRow"><canvas class="legendSym" data-kind="gem1"></canvas><span>Blue gem: speed 5 digs</span></div>
+        <div class="legendRow"><canvas class="legendSym" data-kind="gem2"></canvas><span>Green gem: +8 energy</span></div>
+        <div class="legendRow"><canvas class="legendSym" data-kind="gem3"></canvas><span>Gold gem: +5 score</span></div>
         <div class="legendRow"><canvas class="legendSym" data-kind="rubble"></canvas><span>Rubble (1)</span></div>
         <div class="legendRow"><canvas class="legendSym" data-kind="cracked"></canvas><span>Cracked (falls)</span></div>
         <div class="legendRow"><canvas class="legendSym" data-kind="ceiling"></canvas><span>Roof cracks</span></div>
@@ -221,6 +223,17 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
     <div id="mpWaitingText">Looking for players...</div>
     <div id="mpWaitingCount"></div>
     <button id="mpCancelBtn" class="btn">Cancel</button>
+  </div>
+</div>
+<div id="joinCodeOverlay" class="screen" style="z-index:55;background:var(--bg)">
+  <div class="card" style="align-items:center;text-align:center;gap:12px;max-width:320px">
+    <div style="font-size:18px;font-weight:700">Join with code</div>
+    <input id="joinCodeInput" type="text" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" style="font-size:32px;letter-spacing:6px;text-align:center;text-transform:uppercase;width:160px;padding:8px;border-radius:10px;border:1px solid #5a4a3e;background:var(--panel);color:var(--text)">
+    <div id="joinCodeMsg" style="font-size:14px;opacity:.8;min-height:16px"></div>
+    <div class="row">
+      <button id="joinCodeSubmit" class="btn">Join</button>
+      <button id="joinCodeCancel" class="btn">Cancel</button>
+    </div>
   </div>
 </div>
 <div id="toast"></div>

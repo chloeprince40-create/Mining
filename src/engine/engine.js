@@ -39,7 +39,10 @@ export function createState(seedStr, tileAt = getTile) {
     chains: [],
     cracks: [],
     rubble: new Set(),
+    rockHits: new Map(),
+    speed: 0,
     caveIn: false,
+    pendingCaveIns: [],
   };
 }
 
@@ -84,6 +87,18 @@ export function step(state, dir) {
   } else {
     tile = state.tileAt(state.seed, nr, nc);
     state.mined.add(key);
+  }
+  if (tile === T.ROCK) {
+    const hits = state.rockHits.get(key) || 0;
+    if (hits < 2) {
+      state.rockHits.set(key, hits + 1);
+      events.push({ type: 'rockHit', hits: hits + 1 });
+      events.push({ type: 'blocked' });
+      return events;
+    }
+    state.rubble.add(key);
+    state.rockHits.delete(key);
+    tile = T.EMPTY;
   }
   if (tile === T.HARDROCK && state.energy < 10) {
     events.push({ type: 'blocked' });
@@ -131,8 +146,9 @@ export function step(state, dir) {
         if (state.row === destRow && state.col === destCol) {
           events.push({ type: 'rockFall', fromRow: -1, toRow: destRow, col: destCol });
           closeChain(state, events);
-          state.over = true;
           state.caveIn = true;
+          if (!state.pendingCaveIns) state.pendingCaveIns = [];
+          state.pendingCaveIns.push({ col: destCol, row: destRow });
           events.push({ type: 'caveIn' });
         } else {
           state.rubble.add(destKey);
@@ -145,8 +161,10 @@ export function step(state, dir) {
     state.cracks = remaining;
   }
 
-  // 3. Energy cost.
-  state.energy -= CONFIG.cost[kindOf(tile)];
+  // 3. Energy cost (speed burst makes the next few digs free).
+  let cost = CONFIG.cost[kindOf(tile)];
+  if (state.speed > 0) { cost = 0; state.speed--; }
+  state.energy -= cost;
   events.push({ type: 'move', dir, row: nr, col: nc, tile });
 
   // 4. Effects.
@@ -164,6 +182,9 @@ export function step(state, dir) {
     state.score += pts;
     if (len > state.longest) state.longest = len;
     events.push({ type: 'gem', color: c, len, pts });
+    if (c === 1) { state.speed = Math.max(state.speed, 5); events.push({ type: 'speed', moves: 5 }); }
+    if (c === 2) { state.energy = Math.min(CONFIG.energyMax, state.energy + 8); events.push({ type: 'energyGem' }); }
+    if (c === 3) { state.score += 5; events.push({ type: 'wild', pts: 5 }); }
   } else if (tile === T.LAVA) {
     closeChain(state, events);
     events.push({ type: 'lava' });
@@ -223,6 +244,18 @@ export function decodeMoves(str) {
   return out;
 }
 
+export function resolveCaveIn(state) {
+  if (!state || !Array.isArray(state.pendingCaveIns) || state.pendingCaveIns.length === 0) return false;
+  const hit = state.pendingCaveIns.some((p) => p && p.col === state.col && p.row === state.row);
+  state.pendingCaveIns = [];
+  if (hit) {
+    state.over = true;
+    state.caveIn = true;
+    return true;
+  }
+  return false;
+}
+
 const INVALID = { valid: false, score: 0, depth: 0, longest: 0, moves: 0, chains: [] };
 
 // simulate(seedStr, moveStr) re-plays a move string. depth is in meters.
@@ -234,6 +267,7 @@ export function simulate(seedStr, moveStr) {
     if (state.over) return { ...INVALID, chains: [] };
     step(state, dir);
   }
+  resolveCaveIn(state);
   return {
     valid: true,
     score: state.score,
