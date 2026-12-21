@@ -11,6 +11,8 @@ class Ctx {
   fillRect() {}
   save() {}
   restore() {}
+  rotate() {}
+  translate() {}
   translate() {}
   beginPath() {}
   arc() {}

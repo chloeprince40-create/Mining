@@ -1,6 +1,6 @@
 import { CONFIG } from '../engine/config.js';
 import { dailySalt, dailySeed } from '../engine/daily.js';
-import { createState, step, simulate, encodeMoves, decodeMoves, resolveCaveIn } from '../engine/engine.js';
+import { createState, step, simulate, encodeMoves, decodeMoves, resolveCaveIn, hasLegalMove } from '../engine/engine.js';
 import { getTile, T, kindOf } from '../engine/gen.js';
 import { COUNTRY_BY_CODE } from '../engine/countries.js';
 import * as store from './store.js';
@@ -431,10 +431,16 @@ function startRun(practice) {
     rank: null,
     chainLen: game.state.chain.len,
     chainColor: game.state.chain.color,
+    depth: game.state.depth * CONFIG.metersPerRow,
   });
   const day = practice ? null : S.days[todayUtc()];
   ui.setAttemptDots(practice ? 0 : (day ? day.attempts.length : 0));
   startLoop();
+  // first-run scoring hint (visual)
+  if (!S.scoringHintShown) {
+    const sh = $('scoreHint');
+    if (sh) { sh.style.display = 'flex'; }
+  }
 }
 
 function consumeAttemptIfNeeded() {
@@ -450,26 +456,6 @@ function consumeAttemptIfNeeded() {
   day.best = Math.max(day.best || 0, game.state.score);
   persist();
   ui.setAttemptDots(day.attempts.length);
-}
-
-function hasLegalMove(state) {
-  if (!state || state.over) return false;
-  const COLS = CONFIG.cols;
-  for (const d of [0, 1, 2]) {
-    let nr = state.row, nc = state.col;
-    if (d === 0) nc--;
-    else if (d === 1) nc++;
-    else nr++;
-    if (nc < 0 || nc >= COLS) continue;
-    const key = nr * COLS + nc;
-    const tile = state.mined.has(key) ? T.EMPTY : state.tileAt(state.seed, nr, nc);
-    const cost = CONFIG.cost[kindOf(tile)];
-    if (tile === T.HARDROCK && state.energy < 10) continue;
-    let ne = state.energy - cost;
-    if (tile === T.BATTERY) ne = Math.min(CONFIG.energyMax, ne + CONFIG.batteryGain);
-    if (ne >= 0) return true;
-  }
-  return false;
 }
 
 function showMpWaiting(show) {
@@ -584,6 +570,7 @@ function startMpGame(seed, roomId) {
     rank: null,
     chainLen: game.state.chain.len,
     chainColor: game.state.chain.color,
+    depth: game.state.depth * CONFIG.metersPerRow,
   });
   startLoop();
   // keep polling for remote updates
@@ -688,12 +675,24 @@ async function handleJoinWithCode(codeArg) {
 
 function applyMove(dir, auto = false) {
   if (!game || mode !== 'play') return;
+  // hide first-run scoring hint on first move
+  const sh0 = $('scoreHint');
+  if (sh0 && sh0.style.display === 'flex') {
+    sh0.style.display = 'none';
+    S.scoringHintShown = true;
+    persist();
+  }
+  // clear any stale cave-in flag when no rock is pending
+  if (!game.state.pendingCaveIns || game.state.pendingCaveIns.length === 0) {
+    game.state.caveIn = false;
+  }
   // tutorial: only the expected move is allowed
   if (game.tutorial) {
     if (dir !== game.tutorialExpected) return;
   }
   // end at once if no legal move remains
   if (!hasLegalMove(game.state)) {
+    game.state.caveIn = false;
     if (!game.state.over) {
       if (game.state.chain.len > 0) {
         game.state.chains.push({ color: game.state.chain.color, len: game.state.chain.len });
@@ -701,6 +700,7 @@ function applyMove(dir, auto = false) {
         game.state.chain.len = 0;
       }
       game.state.over = true;
+      game.state.caveIn = false;
     }
     onRunEnd();
     return;
@@ -780,6 +780,7 @@ function applyMove(dir, auto = false) {
     rank: null,
     chainLen: game.state.chain.len,
     chainColor: game.state.chain.color,
+    depth: game.state.depth * CONFIG.metersPerRow,
   });
   // record move
   game.moves.push(dir);
@@ -839,6 +840,9 @@ function applyMove(dir, auto = false) {
       game.state.chain.len = 0;
     }
     game.state.over = true;
+  }
+  if (game.state.over && !ev.some((e) => e.type === 'caveIn')) {
+    game.state.caveIn = false;
   }
   if (game.state.over) {
     onRunEnd();
@@ -1325,11 +1329,7 @@ function updateTutorialPrompt() {
   const idx = Math.min(TUTORIAL_PROMPTS.length - 1, game.tutorialStep || 0);
   el.textContent = TUTORIAL_PROMPTS[idx];
   // place the prompt below the HUD and the chain row
-  const hud = document.querySelector('.hud');
-  const chain = document.querySelector('.chainBarWrap');
-  const hudBottom = hud ? hud.getBoundingClientRect().bottom : 0;
-  const chainBottom = chain ? chain.getBoundingClientRect().bottom : 0;
-  const top = Math.round(Math.max(hudBottom, chainBottom) + 8);
+  const top = 90;
   el.style.top = top + 'px';
   el.style.display = 'block';
 }
@@ -1392,8 +1392,13 @@ function startTutorial() {
     rank: null,
     chainLen: game.state.chain.len,
     chainColor: game.state.chain.color,
+    depth: game.state.depth * CONFIG.metersPerRow,
   });
   startLoop();
+  if (!S.scoringHintShown) {
+    const sh = $('scoreHint');
+    if (sh) sh.style.display = 'flex';
+  }
   game.tutorialStep = 0;
   game.tutorialSeq = [2, 1, 0, 2, 2, 1, 2, 2, 2, 2];
   game.tutorialExpected = game.tutorialSeq[0];

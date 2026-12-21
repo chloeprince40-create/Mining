@@ -1,3 +1,4 @@
+import { T } from '../engine/gen.js';
 // Canvas 2D renderer. Pure view: reads a game object and draws.
 export class Renderer {
   constructor(canvas) {
@@ -359,6 +360,7 @@ export class Renderer {
   }
 
   notifyMove(fromRow, fromCol, toRow, toCol) {
+    this.playerAnim = { start: performance.now() };
     if (this.reduced) {
       this.playerVisual.row = toRow;
       this.playerVisual.col = toCol;
@@ -596,6 +598,19 @@ export class Renderer {
             }
           }
         }
+        // highlight gems that match the current chain
+        if (game && game.state && game.state.chain && game.state.chain.color >= 0 && !state.mined.has(row * 7 + col)) {
+          const targetTile = T.GEM0 + game.state.chain.color;
+          if (tile === targetTile) {
+            const pulse = 0.5 + 0.5 * Math.sin(now / 180);
+            ctx.strokeStyle = 'rgba(255,255,255,' + (0.55 + 0.35 * pulse) + ')';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(x + 1.5, y + 1.5, T - 3, T - 3);
+            ctx.strokeStyle = 'rgba(245,197,24,' + (0.6 + 0.4 * pulse) + ')';
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(x + 4, y + 4, T - 8, T - 8);
+          }
+        }
         // depth shading
         const shade = Math.min(0.32, Math.max(0, row) * 0.004);
         if (shade > 0) {
@@ -634,7 +649,7 @@ export class Renderer {
       const sx = g.col * T + T / 2;
       const sy = g.row * T + T / 2 - camY;
       const tx = W / 2;
-      const ty = 36; // chain bar area approx
+      const ty = this.cssH - 48; // bottom HUD area
       const x = sx + (tx - sx) * e;
       const y = sy + (ty - sy) * e;
       const spr = this.sprites['gem' + g.color];
@@ -769,119 +784,158 @@ export class Renderer {
       }
     }
 
-    // player (miner): compact, fits inside one tile with 8% margin
+    // player (miner): clean premium miner, idle bob, dig swing, fall pose
     const pr = this.playerVisual.row;
     const pc = this.playerVisual.col;
     const px = pc * T + T / 2;
     const py = pr * T + T / 2 - camY;
-    const m = T * 0.42; // half-extent (8% margin)
+    const m = T * 0.42;
+    // state
+    const falling = !!(this.game && this.game.state && (this.game.state.caveIn || (this.game.state.pendingCaveIns && this.game.state.pendingCaveIns.length)));
+    const digging = this.playerAnim && now - this.playerAnim.start < 140;
+    const digT = digging ? (now - this.playerAnim.start) / 140 : 0;
+    const bob = falling ? 0 : Math.sin(now / 220) * (T * 0.04);
+    const bodyY = py + bob;
     // soft glow
-    ctx.shadowColor = 'rgba(245,197,24,0.8)';
-    ctx.shadowBlur = T * 0.8;
-    ctx.fillStyle = 'rgba(245,197,24,0.18)';
+    ctx.shadowColor = 'rgba(245,197,24,0.7)';
+    ctx.shadowBlur = T * 0.7;
+    ctx.fillStyle = 'rgba(245,197,24,0.16)';
     ctx.beginPath();
-    ctx.arc(px, py, T * 0.5, 0, Math.PI * 2);
+    ctx.arc(px, bodyY, T * 0.46, 0, Math.PI * 2);
     ctx.fill();
     ctx.shadowBlur = 0;
     // boots
-    ctx.fillStyle = '#1a120e';
-    ctx.fillRect(px - m * 0.55, py + m * 0.55, m * 0.45, m * 0.25);
-    ctx.fillRect(px + m * 0.1, py + m * 0.55, m * 0.45, m * 0.25);
-    // body (denim blue)
-    ctx.fillStyle = '#2f4f7f';
-    if (ctx.roundRect) ctx.roundRect(px - m * 0.5, py - m * 0.1, m * 1.0, m * 0.7, 4);
-    else ctx.rect(px - m * 0.5, py - m * 0.1, m * 1.0, m * 0.7);
+    ctx.fillStyle = '#0e0a06';
+    ctx.fillRect(px - m * 0.5, bodyY + m * 0.55, m * 0.4, m * 0.22);
+    ctx.fillRect(px + m * 0.1, bodyY + m * 0.55, m * 0.4, m * 0.22);
+    // body (rounded, denim)
+    const bodyGrad = ctx.createLinearGradient(px - m * 0.5, bodyY - m * 0.1, px + m * 0.5, bodyY + m * 0.6);
+    bodyGrad.addColorStop(0, '#3a5f95');
+    bodyGrad.addColorStop(1, '#1f3a66');
+    ctx.fillStyle = bodyGrad;
+    if (ctx.roundRect) ctx.roundRect(px - m * 0.5, bodyY - m * 0.1, m * 1.0, m * 0.7, 6);
+    else ctx.rect(px - m * 0.5, bodyY - m * 0.1, m * 1.0, m * 0.7);
     ctx.fill();
-    ctx.strokeStyle = '#1a2a44';
+    ctx.strokeStyle = '#12243f';
     ctx.lineWidth = 1.5;
     ctx.stroke();
+    // belt
+    ctx.fillStyle = '#6b4a2a';
+    ctx.fillRect(px - m * 0.5, bodyY + m * 0.45, m * 1.0, m * 0.12);
+    ctx.fillStyle = '#F5C518';
+    ctx.fillRect(px - m * 0.08, bodyY + m * 0.47, m * 0.16, m * 0.08);
     // arms
-    ctx.fillStyle = '#2f4f7f';
-    ctx.fillRect(px - m * 0.75, py, m * 0.22, m * 0.45);
-    ctx.fillRect(px + m * 0.53, py, m * 0.22, m * 0.45);
+    const armSwing = digging ? Math.sin(digT * Math.PI) * (m * 0.35) : 0;
+    const leftArmX = px - m * 0.72;
+    const rightArmX = px + m * 0.5;
+    ctx.fillStyle = '#3a5f95';
+    ctx.fillRect(leftArmX, bodyY, m * 0.22, m * 0.42);
+    ctx.fillRect(rightArmX, bodyY - armSwing, m * 0.22, m * 0.42 + armSwing);
     // hands
     ctx.fillStyle = '#f2d6b3';
     ctx.beginPath();
-    ctx.arc(px - m * 0.64, py + m * 0.48, m * 0.12, 0, Math.PI * 2);
+    ctx.arc(leftArmX + m * 0.11, bodyY + m * 0.44, m * 0.11, 0, Math.PI * 2);
     ctx.fill();
     ctx.beginPath();
-    ctx.arc(px + m * 0.64, py + m * 0.48, m * 0.12, 0, Math.PI * 2);
+    ctx.arc(rightArmX + m * 0.11, bodyY + m * 0.44 - armSwing, m * 0.11, 0, Math.PI * 2);
     ctx.fill();
-    // head
+    // head (round, slightly larger)
     ctx.fillStyle = '#f2d6b3';
     ctx.beginPath();
-    ctx.arc(px, py - m * 0.45, m * 0.38, 0, Math.PI * 2);
+    ctx.arc(px, bodyY - m * 0.42, m * 0.4, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = '#1a120e';
-    ctx.lineWidth = 1;
+    ctx.lineWidth = 1.2;
     ctx.stroke();
     // eyes
     ctx.fillStyle = '#1a120e';
     ctx.beginPath();
-    ctx.arc(px - m * 0.14, py - m * 0.5, m * 0.07, 0, Math.PI * 2);
+    ctx.arc(px - m * 0.15, bodyY - m * 0.46, m * 0.07, 0, Math.PI * 2);
     ctx.fill();
     ctx.beginPath();
-    ctx.arc(px + m * 0.14, py - m * 0.5, m * 0.07, 0, Math.PI * 2);
+    ctx.arc(px + m * 0.15, bodyY - m * 0.46, m * 0.07, 0, Math.PI * 2);
     ctx.fill();
-    // small mouth
+    // mouth (smile)
     ctx.strokeStyle = '#1a120e';
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.arc(px, py - m * 0.38, m * 0.12, 0.1 * Math.PI, 0.9 * Math.PI);
+    ctx.arc(px, bodyY - m * 0.34, m * 0.16, 0.15 * Math.PI, 0.85 * Math.PI);
     ctx.stroke();
-    // hard hat
+    // cheeks (subtle blush)
+    ctx.fillStyle = 'rgba(230,120,120,0.25)';
+    ctx.beginPath();
+    ctx.arc(px - m * 0.28, bodyY - m * 0.38, m * 0.09, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(px + m * 0.28, bodyY - m * 0.38, m * 0.09, 0, Math.PI * 2);
+    ctx.fill();
+    // hard hat (dome + brim)
     ctx.fillStyle = '#F5C518';
     ctx.beginPath();
-    ctx.arc(px, py - m * 0.78, m * 0.42, Math.PI, 0);
+    ctx.arc(px, bodyY - m * 0.78, m * 0.44, Math.PI, 0);
     ctx.fill();
-    ctx.fillRect(px - m * 0.42, py - m * 0.78, m * 0.84, m * 0.1);
+    ctx.fillRect(px - m * 0.46, bodyY - m * 0.78, m * 0.92, m * 0.12);
     ctx.strokeStyle = '#1a120e';
     ctx.lineWidth = 1.5;
     ctx.stroke();
     // headlamp
-    ctx.shadowColor = 'rgba(255,247,214,0.9)';
-    ctx.shadowBlur = T * 0.5;
+    ctx.shadowColor = 'rgba(255,247,214,0.95)';
+    ctx.shadowBlur = T * 0.6;
     ctx.fillStyle = '#fff7d6';
     ctx.beginPath();
-    ctx.arc(px, py - m * 0.88, m * 0.1, 0, Math.PI * 2);
+    ctx.arc(px, bodyY - m * 0.9, m * 0.1, 0, Math.PI * 2);
     ctx.fill();
     ctx.shadowBlur = 0;
     ctx.fillStyle = '#F5C518';
     ctx.beginPath();
-    ctx.arc(px, py - m * 0.88, m * 0.06, 0, Math.PI * 2);
+    ctx.arc(px, bodyY - m * 0.9, m * 0.06, 0, Math.PI * 2);
     ctx.fill();
-    // small pickaxe tucked at right side
+    // pickaxe (swings when digging)
+    const pickAngle = digging ? -0.9 + digT * 1.6 : -0.5;
+    ctx.save();
+    ctx.translate(px + m * 0.55, bodyY + m * 0.05);
+    ctx.rotate(pickAngle);
     ctx.strokeStyle = '#8a6a3a';
-    ctx.lineWidth = 1.5;
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(px + m * 0.55, py + m * 0.15);
-    ctx.lineTo(px + m * 0.75, py - m * 0.15);
+    ctx.moveTo(0, 0);
+    ctx.lineTo(m * 0.5, -m * 0.5);
     ctx.stroke();
-    ctx.fillStyle = '#b8b8b8';
+    ctx.fillStyle = '#c8c8c8';
     ctx.beginPath();
-    ctx.moveTo(px + m * 0.75, py - m * 0.2);
-    ctx.lineTo(px + m * 0.88, py - m * 0.1);
-    ctx.lineTo(px + m * 0.7, py - m * 0.05);
+    ctx.moveTo(m * 0.45, -m * 0.55);
+    ctx.lineTo(m * 0.7, -m * 0.4);
+    ctx.lineTo(m * 0.5, -m * 0.3);
     ctx.closePath();
     ctx.fill();
     ctx.strokeStyle = '#1a120e';
     ctx.lineWidth = 1;
     ctx.stroke();
+    ctx.restore();
+    // fall pose: arms up
+    if (falling) {
+      ctx.strokeStyle = '#3a5f95';
+      ctx.lineWidth = m * 0.22;
+      ctx.beginPath();
+      ctx.moveTo(px - m * 0.3, bodyY);
+      ctx.lineTo(px - m * 0.6, bodyY - m * 0.5);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(px + m * 0.3, bodyY);
+      ctx.lineTo(px + m * 0.6, bodyY - m * 0.5);
+      ctx.stroke();
+    }
 
 
     // low-energy pulse indicator handled by DOM; nothing here.
 
     // cave roof: dark rock ceiling pinned under the top bar, visible at every depth
     const bandH2 = T * 1.1;
-    let roofTop2 = 70;
+    let roofTop2 = 8;
     try {
-      const hudEl = document.querySelector('.hud');
-      const chainEl = document.querySelector('.chainBarWrap');
       const cRect = this.canvas.getBoundingClientRect();
-      let bottom = 0;
-      if (hudEl) bottom = Math.max(bottom, hudEl.getBoundingClientRect().bottom);
-      if (chainEl) bottom = Math.max(bottom, chainEl.getBoundingClientRect().bottom);
-      if (bottom > 0) roofTop2 = bottom - cRect.top + 4;
+      const safeTop = (window.safeAreaInsets && window.safeAreaInsets.top) || 0;
+      roofTop2 = Math.max(8, safeTop + 4);
     } catch {}
     const topY2 = roofTop2;
     const bottomY2 = roofTop2 + bandH2;

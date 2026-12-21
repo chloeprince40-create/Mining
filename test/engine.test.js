@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { CONFIG } from '../src/engine/config.js';
 import { rng, h01 } from '../src/engine/rng.js';
 import { T, getTile, chunkCells, clearCache, TUTORIAL_SEED, isGem } from '../src/engine/gen.js';
-import { createState, step, simulate, encodeMoves, decodeMoves, multFor, resolveCaveIn } from '../src/engine/engine.js';
+import { createState, step, simulate, encodeMoves, decodeMoves, multFor, resolveCaveIn, hasLegalMove, applyGravity } from '../src/engine/engine.js';
 import { dailySalt, dailySeed } from '../src/engine/daily.js';
 import { greedyRun } from '../src/engine/greedy.js';
 
@@ -205,6 +205,73 @@ test('rock fall: input stays open, dodge survives, staying is crushed', () => {
   resolveCaveIn(stayer);
   assert.equal(fell, true);
   assert.equal(stayer.over, true);
+});
+
+test('hasLegalMove never falsely locks during a long run at depth', () => {
+  const tileAt = (seed, row, col) => {
+    if (col === 3) return T.BATTERY;
+    return T.DIRT;
+  };
+  const st = createState('longrun', tileAt);
+  let moves = 0;
+  let maxDepth = 0;
+  while (!st.over && moves < 400) {
+    assert.equal(hasLegalMove(st), true, 'false lock at depth ' + st.depth + ' after ' + moves + ' moves');
+    let progressed = false;
+    for (const d of [2, 0, 1]) {
+      const ev = step(st, d);
+      if (Array.isArray(ev) && ev.some((e) => e.type === 'move')) { progressed = true; break; }
+    }
+    assert.equal(progressed, true, 'no move recorded despite hasLegalMove at depth ' + st.depth);
+    moves++;
+    if (st.depth > maxDepth) maxDepth = st.depth;
+  }
+  assert.ok(moves >= 200, 'run too short: ' + moves + ' moves');
+  assert.ok(maxDepth >= 100, 'did not reach depth: ' + maxDepth);
+});
+
+test('rock gravity: rubble falls, lands, stacks, never floats', () => {
+  const st = createState('g', (seed, row, col) => T.DIRT);
+  // place rubble at row 1, empty mined space below to row 4
+  st.mined.add(1 * 7 + 3);
+  st.mined.add(2 * 7 + 3);
+  st.mined.add(3 * 7 + 3);
+  st.mined.add(4 * 7 + 3);
+  st.rubble.add(1 * 7 + 3);
+  // remove the rubble from mined? rubble occupies; ensure cell not counted empty? mined has it but rubble overrides. applyGravity treats mined+not rubble as empty. But rubble cell itself is in mined set; that's fine.
+  applyGravity(st);
+  // rubble should land on first solid (row 5 is unmined dirt = solid) -> row 4
+  assert.ok(st.rubble.has(4 * 7 + 3), 'rubble should land at row 4');
+  assert.ok(!st.rubble.has(1 * 7 + 3), 'rubble should not float at row 1');
+  // second rubble stacks above
+  st.rubble.add(1 * 7 + 3);
+  applyGravity(st);
+  assert.ok(st.rubble.has(3 * 7 + 3), 'second rubble should stack at row 3');
+  assert.ok(st.rubble.has(4 * 7 + 3), 'first rubble stays at row 4');
+  // no two rubble in same cell
+  const cells = [...st.rubble].filter((k) => k % 7 === 3);
+  assert.equal(new Set(cells).size, cells.length, 'no overlapping rubble');
+  // no floating: every rubble has support below (rubble or solid or miner)
+  for (const k of st.rubble) {
+    const r = Math.floor(k / 7), c = k % 7;
+    const below = (r + 1) * 7 + c;
+    const supported = st.rubble.has(below) || !st.mined.has(below) || (st.row === r + 1 && st.col === c);
+    assert.ok(supported, 'rubble at ' + r + ',' + c + ' is floating');
+  }
+});
+
+test('rock gravity: digging under rubble makes it fall', () => {
+  const tileAt = (seed, row, col) => T.DIRT;
+  const st = createState('g2', tileAt);
+  // rubble resting on row 2
+  st.mined.add(1 * 7 + 3);
+  st.mined.add(2 * 7 + 3);
+  st.rubble.add(2 * 7 + 3);
+  // dig the tile under it (row 3) by stepping down elsewhere? Instead simulate: mine row 3 cell
+  st.mined.add(3 * 7 + 3);
+  const ev = step(st, 2); // move down col 3? st at row0 col3; step down mines row1
+  // applyGravity already ran in step. Check rubble fell at least one row.
+  assert.ok(!st.rubble.has(2 * 7 + 3) || st.rubble.has(3 * 7 + 3), 'rubble should fall when support removed');
 });
 
 test('encodeMoves and decodeMoves round trip', () => {

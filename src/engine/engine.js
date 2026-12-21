@@ -161,6 +161,10 @@ export function step(state, dir) {
     state.cracks = remaining;
   }
 
+  // Rock gravity: any rubble without support falls straight down until it lands.
+  const gravEvents = applyGravity(state);
+  for (const ge of gravEvents) events.push(ge);
+
   // 3. Energy cost (speed burst makes the next few digs free).
   let cost = CONFIG.cost[kindOf(tile)];
   if (state.speed > 0) { cost = 0; state.speed--; }
@@ -244,8 +248,83 @@ export function decodeMoves(str) {
   return out;
 }
 
+export function hasLegalMove(state) {
+  if (!state || state.over) return false;
+  const COLS = CONFIG.cols;
+  for (const d of [0, 1, 2]) {
+    let nr = state.row, nc = state.col;
+    if (d === 0) nc--;
+    else if (d === 1) nc++;
+    else nr++;
+    if (nc < 0 || nc >= COLS) continue;
+    const key = nr * COLS + nc;
+    let tile;
+    if (state.rubble && state.rubble.has(key)) {
+      tile = T.EMPTY;
+    } else if (state.mined && state.mined.has(key)) {
+      tile = T.EMPTY;
+    } else {
+      tile = state.tileAt(state.seed, nr, nc);
+    }
+    if (tile === T.ROCK) {
+      const hits = (state.rockHits && state.rockHits.get(key)) || 0;
+      if (hits < 2) continue;
+      tile = T.EMPTY;
+    }
+    if (tile === T.HARDROCK && state.energy < 10) continue;
+    let cost = CONFIG.cost[kindOf(tile)];
+    if (state.speed > 0) cost = 0;
+    let ne = state.energy - cost;
+    if (tile === T.BATTERY) ne = Math.min(CONFIG.energyMax, ne + CONFIG.batteryGain);
+    if (ne >= 0) return true;
+  }
+  return false;
+}
+
+export function applyGravity(state) {
+  if (!state || !state.rubble) return [];
+  const COLS = CONFIG.cols;
+  const falls = [];
+  let changed = true;
+  // Guard against runaway loops.
+  let guard = 0;
+  while (changed && guard < 100000) {
+    guard++;
+    changed = false;
+    // Process from the bottom up so rocks stack instead of overlapping.
+    const keys = [...state.rubble].sort((a, b) => b - a);
+    for (const key of keys) {
+      const row = Math.floor(key / COLS);
+      const col = key % COLS;
+      if (row + 1 >= 100000) continue;
+      const below = (row + 1) * COLS + col;
+      // Miner counts as solid support.
+      if (state.row === row + 1 && state.col === col) continue;
+      const belowRubble = state.rubble.has(below);
+      let belowSolid = false;
+      if (!belowRubble) {
+        const belowMined = state.mined && state.mined.has(below);
+        if (!belowMined) {
+          // Unmined tile (or out of generated range) is solid support.
+          belowSolid = true;
+        }
+      }
+      if (belowRubble || belowSolid) continue;
+      // below is empty mined space: fall.
+      state.rubble.delete(key);
+      state.rubble.add(below);
+      falls.push({ type: 'rockFall', fromRow: row, toRow: row + 1, col });
+      changed = true;
+    }
+  }
+  return falls;
+}
+
 export function resolveCaveIn(state) {
-  if (!state || !Array.isArray(state.pendingCaveIns) || state.pendingCaveIns.length === 0) return false;
+  if (!state || !Array.isArray(state.pendingCaveIns) || state.pendingCaveIns.length === 0) {
+    if (state) state.caveIn = false;
+    return false;
+  }
   const hit = state.pendingCaveIns.some((p) => p && p.col === state.col && p.row === state.row);
   state.pendingCaveIns = [];
   if (hit) {
@@ -253,6 +332,7 @@ export function resolveCaveIn(state) {
     state.caveIn = true;
     return true;
   }
+  state.caveIn = false;
   return false;
 }
 

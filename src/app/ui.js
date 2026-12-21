@@ -45,7 +45,7 @@ export function toast(text, ms = 1200) {
   toast._t = setTimeout(() => el.classList.remove('show'), ms);
 }
 
-export function setHud({ score, energy, maxEnergy, flag, rank, chainLen, chainColor }) {
+export function setHud({ score, energy, maxEnergy, flag, rank, chainLen, chainColor, depth }) {
   const scoreEl = $('score');
   if (scoreEl) scoreEl.textContent = String(score);
   const bar = $('energyBar');
@@ -72,6 +72,8 @@ export function setHud({ score, energy, maxEnergy, flag, rank, chainLen, chainCo
   }
   const rk = $('rank');
   if (rk) rk.textContent = rank != null ? '#' + rank : '';
+  const dp = $('depthNum');
+  if (dp) dp.textContent = depth != null ? depth + 'm' : '';
   const chainText = $('chainText');
   if (chainText) {
     const len = chainLen || 0;
