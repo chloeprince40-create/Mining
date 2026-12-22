@@ -1,4 +1,4 @@
-import { T } from '../engine/gen.js';
+import { T as TILE } from '../engine/gen.js';
 import { CONFIG } from '../engine/config.js';
 // Canvas 2D renderer. Pure view: reads a game object and draws.
 export class Renderer {
@@ -619,7 +619,7 @@ export class Renderer {
         }
         // Falling rock: a jagged boulder hanging from the mine roof, dust below it,
         // and the shadow of where it will land. No glow, no fire colours.
-        if (tile === T.ROCKFALL && !(state.mined && state.mined.has(row * 7 + col)) && !(state.rubble && state.rubble.has(row * 7 + col))) {
+        if (tile === TILE.ROCKFALL && !(state.mined && state.mined.has(row * 7 + col)) && !(state.rubble && state.rubble.has(row * 7 + col))) {
           ctx.save();
           const minerRow = (game && game.state) ? game.state.row : -99;
           const minerCol = (game && game.state) ? game.state.col : -99;
@@ -730,8 +730,8 @@ export class Renderer {
           ctx.restore();
         }
         // Rock damage cracks (2-4 hits total). More hits = more cracks/chips.
-        const rh = (tile === T.ROCK && state.rockHits && state.rockHits.get(row * 7 + col)) || 0;
-        if (tile === T.ROCK && rh > 0) {
+        const rh = (tile === TILE.ROCK && state.rockHits && state.rockHits.get(row * 7 + col)) || 0;
+        if (tile === TILE.ROCK && rh > 0) {
           const hp = rockHpAt(state.seed, row, col);
           ctx.save();
           ctx.strokeStyle = 'rgba(20,15,10,0.92)';
@@ -833,7 +833,7 @@ export class Renderer {
         }
         // highlight gems that match the current chain
         if (game && game.state && game.state.chain && game.state.chain.color >= 0 && !state.mined.has(row * 7 + col)) {
-          const targetTile = T.GEM0 + game.state.chain.color;
+          const targetTile = TILE.GEM0 + game.state.chain.color;
           if (tile === targetTile) {
             const pulse = 0.5 + 0.5 * Math.sin(now / 180);
             ctx.strokeStyle = 'rgba(255,255,255,' + (0.55 + 0.35 * pulse) + ')';
