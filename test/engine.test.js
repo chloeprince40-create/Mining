@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { CONFIG } from '../src/engine/config.js';
 import { rng, h01 } from '../src/engine/rng.js';
 import { T, getTile, chunkCells, clearCache, TUTORIAL_SEED, isGem } from '../src/engine/gen.js';
-import { createState, step, simulate, encodeMoves, decodeMoves, multFor, resolveCaveIn, hasLegalMove, applyGravity } from '../src/engine/engine.js';
+import { createState, step, simulate, encodeMoves, decodeMoves, multFor, resolveCaveIn, hasLegalMove } from '../src/engine/engine.js';
 import { dailySalt, dailySeed } from '../src/engine/daily.js';
 import { greedyRun } from '../src/engine/greedy.js';
 
@@ -23,11 +23,11 @@ test('RNG determinism and golden chunk hashes', () => {
   assert.equal(h01('vein1|test|0', 'g', 3, 4), h01('vein1|test|0', 'g', 3, 4));
 
   const golden = {
-    'vein1|2026-12-20|0': '800483cd',
-    'vein1|2026-12-21|0': '632d4725',
-    'vein1|2027-01-01|0': '866b55f6',
-    'vein1|bal|0': '9c2180be',
-    'vein1|tutorial|0': '5f4b3191',
+    'vein1|2026-12-20|0': 'a1c2d31c',
+    'vein1|2026-12-21|0': '9ce043cc',
+    'vein1|2027-01-01|0': '451e945f',
+    'vein1|bal|0': '4adbbd3c',
+    'vein1|tutorial|0': 'c8cc2582',
   };
   for (const [seed, hash] of Object.entries(golden)) {
     clearCache();
@@ -49,7 +49,7 @@ test('path independence: chunk 5 before chunk 0 gives identical cells', () => {
   assert.deepEqual(c5first, c5after);
 });
 
-test('worked example: straight-down gems end in a cave-in', () => {
+test('worked example: straight-down gems build one chain and the run keeps going', () => {
   const tileAt = (seed, row, col) => (col === 3 && row >= 1 && row <= 12 ? GEM(0) : T.DIRT);
   const st = createState('test', tileAt);
   for (let i = 0; i < 20; i++) {
@@ -59,10 +59,12 @@ test('worked example: straight-down gems end in a cave-in', () => {
   resolveCaveIn(st);
   assert.equal(st.score, 179);
   assert.equal(st.longest, 12);
-  assert.equal(st.over, true);
+  assert.equal(st.depth, 20);
+  assert.equal(st.over, false, 'no cave-in: only energy or being stuck ends a run');
+  assert.equal(st.energy, CONFIG.energyStart - 20);
 });
 
-test('worked example: two chains broken by a cave-in', () => {
+test('worked example: two chains broken by lava', () => {
   const tileAt = (seed, row, col) => {
     if (col !== 3) return T.DIRT;
     if (row >= 1 && row <= 6) return GEM(0);
@@ -78,7 +80,8 @@ test('worked example: two chains broken by a cave-in', () => {
   }
   resolveCaveIn(st);
   assert.equal(st.score, 64);
-  assert.equal(st.over, true);
+  assert.equal(st.over, false);
+  assert.equal(st.energy, CONFIG.energyStart - 20 - 2 * (CONFIG.cost.lava - 1));
   assert.deepEqual(st.chains, [
     { color: 0, len: 6 },
     { color: 0, len: 6 },
@@ -173,38 +176,51 @@ test('no move after the run ended', () => {
   assert.equal(st.moves.length, movesBefore);
 });
 
-test('rock fall: input stays open, dodge survives, staying is crushed', () => {
-  const tileAt = (seed, row, col) => (col === 3 && row >= 1 && row <= 12 ? GEM(0) : T.DIRT);
-  // dodge sideways during the fall
-  const dodger = createState('test', tileAt);
-  let dodged = false;
-  for (let i = 0; i < 20; i++) {
-    if (dodger.over) break;
-    const ev = step(dodger, 2);
-    if (ev.some((e) => e.type === 'caveIn')) {
-      const dev = step(dodger, 0);
-      assert.ok(dev.length > 0, 'move accepted during a fall');
-      dodged = true;
-      break;
+test('rocks take two hits, cost energy per hit, and keep the miner in place until broken', () => {
+  const tileAt = (seed, row, col) => (row === 1 && col === 3 ? T.ROCK : T.DIRT);
+  const st = createState('rock', tileAt);
+  const e0 = st.energy;
+  const ev1 = step(st, 2);
+  assert.ok(ev1.some((e) => e.type === 'rockHit' && e.hits === 1));
+  assert.ok(ev1.some((e) => e.type === 'blocked'));
+  assert.equal(st.row, 0, 'first hit does not move the miner');
+  assert.equal(st.energy, e0 - CONFIG.cost.rock);
+  assert.equal(st.moves.length, 0);
+  const ev2 = step(st, 2);
+  assert.ok(ev2.some((e) => e.type === 'move'));
+  assert.equal(st.row, 1);
+  assert.equal(st.energy, e0 - CONFIG.cost.rock * 2 - CONFIG.cost.empty);
+  assert.equal(st.moves.length, 1);
+});
+
+test('daily mines never emit cave-ins, events or removed tiles', () => {
+  const allowed = new Set([T.EMPTY, T.DIRT, T.ROCK, T.LAVA, T.BATTERY, T.GEM0, T.GEM1]);
+  for (const seed of ['vein1|2026-12-20|5', 'vein1|2026-12-21|13', 'vein1|2027-01-01|9']) {
+    clearCache();
+    const st = createState(seed);
+    let guard = 0;
+    while (!st.over && guard < 2000) {
+      const before = st.energy;
+      let progressed = false;
+      for (const d of [2, 0, 1]) {
+        const ev = step(st, d);
+        assert.ok(!ev.some((e) => e.type === 'eventWarning' || e.type === 'eventStart' || e.type === 'caveIn' || e.type === 'rockFall'));
+        if (ev.some((e) => e.type === 'move')) { progressed = true; break; }
+      }
+      if (!progressed) break;
+      if (st.energy > before) assert.ok(st.energy <= CONFIG.energyMax);
+      guard++;
+    }
+    assert.ok(st.over, 'run must end by energy or blockage');
+    assert.equal(st.pendingCaveIns.length, 0);
+    assert.equal(st.cracks.length, 0);
+  }
+  for (let row = 0; row < 120; row++) {
+    for (let col = 0; col < CONFIG.cols; col++) {
+      const t = getTile('vein1|2026-12-20|5', row, col);
+      assert.ok(allowed.has(t), `unexpected tile ${t} at ${row},${col}`);
     }
   }
-  resolveCaveIn(dodger);
-  assert.equal(dodged, true);
-  assert.equal(dodger.over, false);
-  // stay in the column
-  const stayer = createState('test', tileAt);
-  let fell = false;
-  for (let i = 0; i < 20; i++) {
-    if (stayer.over) break;
-    const ev = step(stayer, 2);
-    if (ev.some((e) => e.type === 'caveIn')) {
-      fell = true;
-      break;
-    }
-  }
-  resolveCaveIn(stayer);
-  assert.equal(fell, true);
-  assert.equal(stayer.over, true);
 });
 
 test('hasLegalMove never falsely locks during a long run at depth', () => {
@@ -230,71 +246,38 @@ test('hasLegalMove never falsely locks during a long run at depth', () => {
   assert.ok(maxDepth >= 100, 'did not reach depth: ' + maxDepth);
 });
 
-test('rock gravity: rubble falls, lands, stacks, never floats', () => {
-  const st = createState('g', (seed, row, col) => T.DIRT);
-  // place rubble at row 1, empty mined space below to row 4
-  st.mined.add(1 * 7 + 3);
-  st.mined.add(2 * 7 + 3);
-  st.mined.add(3 * 7 + 3);
-  st.mined.add(4 * 7 + 3);
-  st.rubble.add(1 * 7 + 3);
-  // remove the rubble from mined? rubble occupies; ensure cell not counted empty? mined has it but rubble overrides. applyGravity treats mined+not rubble as empty. But rubble cell itself is in mined set; that's fine.
-  applyGravity(st);
-  // rubble should land on first solid (row 5 is unmined dirt = solid) -> row 4
-  assert.ok(st.rubble.has(4 * 7 + 3), 'rubble should land at row 4');
-  assert.ok(!st.rubble.has(1 * 7 + 3), 'rubble should not float at row 1');
-  // second rubble stacks above
-  st.rubble.add(1 * 7 + 3);
-  applyGravity(st);
-  assert.ok(st.rubble.has(3 * 7 + 3), 'second rubble should stack at row 3');
-  assert.ok(st.rubble.has(4 * 7 + 3), 'first rubble stays at row 4');
-  // no two rubble in same cell
-  const cells = [...st.rubble].filter((k) => k % 7 === 3);
-  assert.equal(new Set(cells).size, cells.length, 'no overlapping rubble');
-  // no floating: every rubble has support below (rubble or solid or miner)
-  for (const k of st.rubble) {
-    const r = Math.floor(k / 7), c = k % 7;
-    const below = (r + 1) * 7 + c;
-    const supported = st.rubble.has(below) || !st.mined.has(below) || (st.row === r + 1 && st.col === c);
-    assert.ok(supported, 'rubble at ' + r + ',' + c + ' is floating');
-  }
+test('hasLegalMove is false when rocks surround the miner and energy cannot pay for a hit', () => {
+  const tileAt = (seed, row, col) => {
+    if (row === 0 && (col === 2 || col === 4)) return T.ROCK;
+    if (row === 1 && col === 3) return T.ROCK;
+    return T.DIRT;
+  };
+  const st = createState('blocked', tileAt);
+  st.energy = CONFIG.cost.rock;
+  assert.equal(hasLegalMove(st), false);
+  st.energy = CONFIG.cost.rock + 1;
+  assert.equal(hasLegalMove(st), true);
 });
 
-test('rock gravity: digging under rubble makes it fall', () => {
-  const tileAt = (seed, row, col) => T.DIRT;
-  const st = createState('g2', tileAt);
-  // rubble resting on row 2
-  st.mined.add(1 * 7 + 3);
-  st.mined.add(2 * 7 + 3);
-  st.rubble.add(2 * 7 + 3);
-  // dig the tile under it (row 3) by stepping down elsewhere? Instead simulate: mine row 3 cell
-  st.mined.add(3 * 7 + 3);
-  const ev = step(st, 2); // move down col 3? st at row0 col3; step down mines row1
-  // applyGravity already ran in step. Check rubble fell at least one row.
-  assert.ok(!st.rubble.has(2 * 7 + 3) || st.rubble.has(3 * 7 + 3), 'rubble should fall when support removed');
+test('hitting a rock with too little energy ends the run', () => {
+  const tileAt = (seed, row, col) => (row === 1 && col === 3 ? T.ROCK : (row === 0 ? T.EMPTY : T.DIRT));
+  const st = createState('drain', tileAt);
+  st.energy = 1;
+  const ev = step(st, 2);
+  assert.ok(ev.some((e) => e.type === 'end'));
+  assert.equal(st.over, true);
+  assert.equal(st.row, 0, 'the miner never moves onto the rock');
 });
 
-test('burst taps keep state valid and never stack above the top', () => {
+test('burst taps keep state valid and never lock silently', () => {
   const st = createState('burst', (seed, row, col) => (row < 5 ? T.DIRT : (col % 2 === 0 ? T.ROCK : T.DIRT)));
-  let alive = true;
   for (let i = 0; i < 80; i++) {
-    if (st.over) { alive = false; break; }
+    if (st.over) break;
     const dir = i % 3 === 0 ? 0 : (i % 3 === 1 ? 1 : 2);
     try { step(st, dir); } catch (e) { throw new Error('step threw: ' + e.message); }
+    if (!st.over) assert.ok(hasLegalMove(st), 'no legal move while alive at move ' + i);
   }
-  // no rubble above the shaft top (row < 0)
-  for (const k of st.rubble) {
-    const r = Math.floor(k / 7);
-    assert.ok(r >= 0, 'rubble above top: ' + r);
-  }
-  // miner cell is never rubble
-  assert.ok(!st.rubble.has(st.row * 7 + st.col), 'miner cell filled with rubble');
-  // state is either alive or a proper death (over true) — never broken
-  assert.ok(typeof st.over === 'boolean');
-  // if alive, a legal move must exist (no silent lock)
-  if (!st.over) {
-    assert.ok(hasLegalMove(st), 'no legal move while alive');
-  }
+  assert.equal(typeof st.over, 'boolean');
 });
 
 test('encodeMoves and decodeMoves round trip', () => {
@@ -339,31 +322,21 @@ test('daily salt is deterministic and in range', () => {
   const a = dailySalt('2026-12-20');
   const b = dailySalt('2026-12-20');
   assert.equal(a, b);
-  assert.ok(a >= 0 && a <= 8);
+  assert.ok(a >= 0 && a <= 31);
   assert.equal(dailySeed('2026-12-20', a), `vein1|2026-12-20|${a}`);
   const st = greedyRun(dailySeed('2026-12-20', a));
   assert.ok(st.score >= CONFIG.gate.greedyMin && st.score <= CONFIG.gate.greedyMax);
 });
 
-test('freeze: rocks around the miner are still tappable (hasLegalMove true)', () => {
-  const tileAt = (seed, row, col) => {
-    if (row === 0 && (col === 2 || col === 4)) return T.ROCK;
-    if (row === 1 && col === 3) return T.ROCK;
-    return T.DIRT;
-  };
-  const st = createState('freeze', tileAt);
-  assert.equal(st.row, 0);
-  assert.equal(st.col, 3);
-  assert.equal(hasLegalMove(st), true, 'miner surrounded by rocks must still have a legal move');
-});
-
-test('disappearance: shield breaking a rock leaves no rubble on the miner cell', () => {
+test('rock cost: energy is charged per hit and the rock opens on the second hit', () => {
   const tileAt = (seed, row, col) => (row === 1 && col === 3 ? T.ROCK : (row === 0 ? T.EMPTY : T.DIRT));
   const st = createState('vanish', tileAt);
-  st.shield = 1;
-  const ev = step(st, 2);
-  assert.ok(ev.some((e) => e.type === 'move'), 'step should move onto the broken rock');
+  const e0 = st.energy;
+  step(st, 2);
+  assert.equal(st.row, 0);
+  assert.equal(st.energy, e0 - CONFIG.cost.rock);
+  step(st, 2);
   assert.equal(st.row, 1);
   assert.equal(st.col, 3);
-  assert.ok(!st.rubble.has(st.row * CONFIG.cols + st.col), 'miner cell must not contain rubble');
+  assert.ok(st.energy < e0 - CONFIG.cost.rock);
 });

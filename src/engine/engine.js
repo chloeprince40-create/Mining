@@ -1,11 +1,14 @@
 // VEIN rules engine. Pure: no DOM, no Date, no Math.random.
+// Daily rules (ruleVersion 20+): dig left/right/down, pay energy per dig, chain
+// matching gems. Rocks take two hits, lava breaks chains, batteries restore energy.
 import { CONFIG } from './config.js';
 import { T, isGem, gemColor, kindOf, getTile } from './gen.js';
 
 const COLS = CONFIG.cols;
+const ROCK_HITS = 2;
 
 export function zoneFor(row) {
-  const zones = CONFIG.zones;
+  const zones = CONFIG.zones || [];
   let z = 0;
   for (let i = zones.length - 1; i >= 0; i--) {
     if (row >= zones[i].fromRow) { z = i; break; }
@@ -13,14 +16,6 @@ export function zoneFor(row) {
   return z;
 }
 
-function caveInK(row) {
-  const ts = (CONFIG.caveIn && CONFIG.caveIn.thresholds) || [[0, 6]];
-  let k = ts[0][1];
-  for (const [min, val] of ts) {
-    if (row >= min) k = val;
-  }
-  return k;
-}
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 
 export function multFor(len) {
@@ -46,6 +41,8 @@ export function createState(seedStr, tileAt = getTile) {
     over: false,
     mined: new Set(),
     chains: [],
+    // Legacy fields kept for renderer / older clients; the daily rules no longer
+    // generate cracks, rubble, events or boosts.
     cracks: [],
     rubble: new Set(),
     rockHits: new Map(),
@@ -53,14 +50,6 @@ export function createState(seedStr, tileAt = getTile) {
     caveIn: false,
     pendingCaveIns: [],
     zone: 0,
-    pendingEvent: null,
-    activeEvent: null,
-    gemPocket: 0,
-    narrow: 0,
-    lastEventDepth: -100,
-    shield: 0,
-    magnet: 0,
-    doubler: false,
   };
 }
 
@@ -71,7 +60,16 @@ function closeChain(state, events) {
   }
   state.chain.color = -1;
   state.chain.len = 0;
-  state.doubler = false;
+}
+
+function endIfDrained(state, events) {
+  if (!state.over && state.energy <= 0) {
+    closeChain(state, events);
+    state.over = true;
+    events.push({ type: 'end' });
+    return true;
+  }
+  return false;
 }
 
 // step(state, dir) mutates the state and returns the events of this move.
@@ -92,188 +90,51 @@ export function step(state, dir) {
     events.push({ type: 'blocked' });
     return events;
   }
-  if (state.narrow > 0 && (nc === 0 || nc === COLS - 1)) {
-    events.push({ type: 'blocked' });
-    return events;
-  }
 
   // 2. Tile and position.
   const key = nr * COLS + nc;
+  if (!state.rockHits) state.rockHits = new Map();
   let tile;
-  if (!state.rubble) state.rubble = new Set();
-  if (state.rubble.has(key)) {
+  if (!state.mined) state.mined = new Set();
+  if (state.rubble && state.rubble.has(key)) {
     tile = T.EMPTY;
-    state.rubble.delete(key);
-    if (!state.mined.has(key)) state.mined.add(key);
+    state.mined.add(key);
   } else if (state.mined.has(key)) {
     tile = T.EMPTY;
   } else {
     tile = state.tileAt(state.seed, nr, nc);
-    state.mined.add(key);
   }
+
+  // Rocks take two hits. Each hit costs energy; the miner stays put until it breaks.
   if (tile === T.ROCK) {
-    if (state.shield > 0) {
-      state.shield--;
-      state.rubble.add(key);
-      state.rockHits.delete(key);
-      tile = T.EMPTY;
-    } else {
-      const hits = state.rockHits.get(key) || 0;
-      const required = state.zone >= 2 ? 3 : 2;
-      if (hits < required) {
-      state.rockHits.set(key, hits + 1);
-      events.push({ type: 'rockHit', hits: hits + 1 });
+    let hits = state.rockHits.get(key) || 0;
+    state.energy -= CONFIG.cost.rock;
+    hits++;
+    events.push({ type: 'rockHit', hits });
+    if (hits < ROCK_HITS) {
+      state.rockHits.set(key, hits);
       events.push({ type: 'blocked' });
+      endIfDrained(state, events);
       return events;
     }
-    state.rubble.add(key);
     state.rockHits.delete(key);
     tile = T.EMPTY;
   }
-  }
-  if (tile === T.HARDROCK && state.energy < 10) {
-    events.push({ type: 'blocked' });
-    return events;
-  }
+  state.mined.add(key);
+
   state.row = nr;
   state.col = nc;
   if (nr > state.depth) state.depth = nr;
   state.moves.push(dir);
 
-  // Zone change detection.
-  const newZone = zoneFor(state.depth);
-  if (newZone !== state.zone) {
-    state.zone = newZone;
-    events.push({ type: 'zoneChange', zone: newZone, name: CONFIG.zones[newZone].name });
-  }
-
-  // Event triggers (one at a time, with warning).
-  if (!state.pendingEvent && !state.activeEvent) {
-    const ev = CONFIG.events;
-    const depth = state.depth;
-    const sinceLast = depth - state.lastEventDepth;
-    let trigger = null;
-    if (depth >= ev.rockCluster && sinceLast >= ev.repeatEvery) {
-      const types = ['rockCluster', 'speedRush', 'gemPocket', 'narrowShaft'];
-      trigger = types[Math.floor(depth / ev.repeatEvery) % types.length];
-    }
-    if (trigger) {
-      // repeat events every repeatEvery rows after first
-      state.pendingEvent = { type: trigger, countdown: 2 };
-      state.lastEventDepth = depth;
-      events.push({ type: 'eventWarning', event: trigger });
-    }
-  }
-  // Pending event countdown.
-  if (state.pendingEvent) {
-    state.pendingEvent.countdown -= 1;
-    if (state.pendingEvent.countdown <= 0) {
-      const t = state.pendingEvent.type;
-      state.pendingEvent = null;
-      state.activeEvent = { type: t, remaining: 5 };
-      events.push({ type: 'eventStart', event: t });
-      if (t === 'speedRush') state.speed = Math.max(state.speed, 5);
-      if (t === 'gemPocket') state.gemPocket = 5;
-      if (t === 'narrowShaft') state.narrow = 8;
-      if (t === 'rockCluster') {
-        // drop rocks in 3 adjacent columns around player
-        if (!state.rubble) state.rubble = new Set();
-        for (let dc = -1; dc <= 1; dc++) {
-          const c = state.col + dc;
-          if (c < 0 || c >= COLS) continue;
-          const r = Math.max(0, state.row - 3);
-          const rk = r * COLS + c;
-          if (rk === state.row * COLS + state.col) continue;
-          if (!state.rubble.has(rk)) state.rubble.add(rk);
-        }
-        events.push({ type: 'rockClusterDrop' });
-      }
-    }
-  }
-  // Active event tick.
-  if (state.activeEvent) {
-    state.activeEvent.remaining -= 1;
-    if (state.activeEvent.remaining <= 0) {
-      events.push({ type: 'eventEnd', event: state.activeEvent.type });
-      state.activeEvent = null;
-    }
-  }
-  if (state.gemPocket > 0) state.gemPocket -= 1;
-  if (state.magnet > 0) state.magnet -= 1;
-  if (state.narrow > 0) state.narrow -= 1;
-
-  // Cave-in: a 3-tile band of ceiling above the miner cracks each move.
-  const crackRow = nr - 1;
-  if (crackRow >= 0) {
-    if (!state.cracks) state.cracks = [];
-    if (!state.rubble) state.rubble = new Set();
-    const half = state.zone >= 3 ? 2 : state.zone >= 1 ? 1 : 0;
-    for (let dcol = -half; dcol <= half; dcol++) {
-      const col = nc + dcol;
-      if (col < 0 || col >= COLS) continue;
-      const ckey = crackRow * COLS + col;
-      if (state.rubble.has(ckey)) continue;
-      if (state.cracks.some((cr) => cr.row === crackRow && cr.col === col)) continue;
-      state.cracks.push({ row: crackRow, col, move: state.moves.length, k: caveInK(crackRow) });
-    }
-  }
-  // Process falls: oldest cracked tiles break loose on schedule.
-  if (state.cracks.length) {
-    const remaining = [];
-    for (const cr of state.cracks) {
-      const age = state.moves.length - cr.move;
-      if (age >= cr.k) {
-        const destCol = cr.col;
-        let destRow;
-        if (state.col === destCol) {
-          destRow = state.row;
-        } else {
-          destRow = Math.max(cr.row + 1, state.row);
-          while (destRow < 100000) {
-            const dk = destRow * COLS + destCol;
-            if (!state.mined.has(dk) || state.rubble.has(dk)) break;
-            destRow++;
-          }
-        }
-        const destKey = destRow * COLS + destCol;
-        if (state.row === destRow && state.col === destCol) {
-          events.push({ type: 'rockFall', fromRow: -1, toRow: destRow, col: destCol });
-          closeChain(state, events);
-          state.caveIn = true;
-          if (!state.pendingCaveIns) state.pendingCaveIns = [];
-          state.pendingCaveIns.push({ col: destCol, row: destRow });
-          events.push({ type: 'caveIn' });
-        } else {
-          if (destRow < 0) { /* skip rocks above the shaft top */ }
-          else if (state.rubble.has(destKey)) { /* already occupied, do not stack */ }
-          else {
-            state.rubble.add(destKey);
-            events.push({ type: 'rockFall', fromRow: -1, toRow: destRow, col: destCol });
-          }
-        }
-      } else {
-        remaining.push(cr);
-      }
-    }
-    state.cracks = remaining;
-  }
-
-  // Rock gravity: any rubble without support falls straight down until it lands.
-  const gravEvents = applyGravity(state);
-  for (const ge of gravEvents) events.push(ge);
-  // The miner never stands on rubble: clear debris from her cell.
-  if (state.rubble) state.rubble.delete(state.row * COLS + state.col);
-
-  // 3. Energy cost (speed burst makes the next few digs free).
-  let cost = CONFIG.cost[kindOf(tile)];
-  if (state.speed > 0) { cost = 0; state.speed--; }
+  // 3. Energy cost.
+  const cost = CONFIG.cost[kindOf(tile)] || 1;
   state.energy -= cost;
   events.push({ type: 'move', dir, row: nr, col: nc, tile });
 
   // 4. Effects.
   if (isGem(tile)) {
-    let c = gemColor(tile);
-    if ((state.gemPocket > 0 || state.magnet > 0) && state.chain.color >= 0) c = state.chain.color;
+    const c = gemColor(tile);
     if (state.chain.color === c) {
       state.chain.len++;
     } else {
@@ -282,49 +143,20 @@ export function step(state, dir) {
       state.chain.len = 1;
     }
     const len = state.chain.len;
-    const pts = (state.doubler ? 2 : 1) * (len * multFor(len));
+    const pts = len * multFor(len);
     state.score += pts;
     if (len > state.longest) state.longest = len;
     events.push({ type: 'gem', color: c, len, pts });
-    if (c === 1) { state.speed = Math.max(state.speed, 5); events.push({ type: 'speed', moves: 5 }); }
-    if (c === 2) { state.energy = Math.min(CONFIG.energyMax, state.energy + 8); events.push({ type: 'energyGem' }); }
-    if (c === 3) { state.score += 5; events.push({ type: 'wild', pts: 5 }); }
   } else if (tile === T.LAVA) {
     closeChain(state, events);
     events.push({ type: 'lava' });
   } else if (tile === T.BATTERY) {
     state.energy = Math.min(CONFIG.energyMax, state.energy + CONFIG.batteryGain);
     events.push({ type: 'battery' });
-  } else if (tile === T.SPEEDPICK) {
-    state.speed = Math.max(state.speed, 5);
-    events.push({ type: 'speedPick' });
-  } else if (tile === T.SHIELD) {
-    state.shield += 1;
-    events.push({ type: 'shield' });
-  } else if (tile === T.MAGNET) {
-    state.magnet = 3;
-    events.push({ type: 'magnet' });
-  } else if (tile === T.DOUBLER) {
-    state.doubler = true;
-    events.push({ type: 'doubler' });
-  } else if (tile === T.BOMB) {
-    for (let c = 0; c < COLS; c++) {
-      const k = state.row * COLS + c;
-      state.mined.add(k);
-      state.rubble.delete(k);
-      state.rockHits.delete(k);
-    }
-    events.push({ type: 'bomb' });
-  } else if (tile === T.ROCK) {
-    events.push({ type: 'rock' });
   }
 
   // 5. End check. The battery effect runs before this check.
-  if (!state.over && state.energy <= 0) {
-    closeChain(state, events);
-    state.over = true;
-    events.push({ type: 'end' });
-  }
+  endIfDrained(state, events);
   return events;
 }
 
@@ -370,14 +202,12 @@ export function decodeMoves(str) {
 
 export function hasLegalMove(state) {
   if (!state || state.over) return false;
-  const COLS = CONFIG.cols;
   for (const d of [0, 1, 2]) {
     let nr = state.row, nc = state.col;
     if (d === 0) nc--;
     else if (d === 1) nc++;
     else nr++;
     if (nc < 0 || nc >= COLS) continue;
-  if (state.narrow > 0 && (nc === 0 || nc === COLS - 1)) continue;
     const key = nr * COLS + nc;
     let tile;
     if (state.rubble && state.rubble.has(key)) {
@@ -387,11 +217,15 @@ export function hasLegalMove(state) {
     } else {
       tile = state.tileAt(state.seed, nr, nc);
     }
-    // A rock can always be tapped to deal damage, so it counts as a legal move.
-    if (tile === T.ROCK) return true;
-    if (tile === T.HARDROCK && state.energy < 10) continue;
-    let cost = CONFIG.cost[kindOf(tile)];
-    if (state.speed > 0) cost = 0;
+    let cost = CONFIG.cost[kindOf(tile)] || 1;
+    if (tile === T.ROCK) {
+      // A rock hit costs energy and leaves the miner in place until the rock breaks.
+      const hits = (state.rockHits && state.rockHits.get(key)) || 0;
+      const last = hits + 1 >= ROCK_HITS;
+      const total = last ? cost + CONFIG.cost.empty : cost;
+      if (last ? state.energy - total >= 0 : state.energy - total > 0) return true;
+      continue;
+    }
     let ne = state.energy - cost;
     if (tile === T.BATTERY) ne = Math.min(CONFIG.energyMax, ne + CONFIG.batteryGain);
     if (ne >= 0) return true;
@@ -399,49 +233,8 @@ export function hasLegalMove(state) {
   return false;
 }
 
-export function applyGravity(state) {
-  if (!state || !state.rubble) return [];
-  const COLS = CONFIG.cols;
-  const falls = [];
-  let changed = true;
-  // Guard against runaway loops.
-  let guard = 0;
-  while (changed && guard < 100000) {
-    guard++;
-    changed = false;
-    // Process from the bottom up so rocks stack instead of overlapping.
-    const keys = [...state.rubble].sort((a, b) => b - a);
-    for (const key of keys) {
-      const row = Math.floor(key / COLS);
-      const col = key % COLS;
-      if (row + 1 >= 100000) continue;
-      const below = (row + 1) * COLS + col;
-      // Miner counts as solid support.
-      if (state.row === row + 1 && state.col === col) continue;
-      const belowRubble = state.rubble.has(below);
-      let belowSolid = false;
-      if (!belowRubble) {
-        const belowMined = state.mined && state.mined.has(below);
-        if (!belowMined) {
-          // Unmined tile (or out of generated range) is solid support.
-          belowSolid = true;
-        }
-      }
-      if (belowRubble || belowSolid) continue;
-      // below is empty mined space: fall.
-      state.rubble.delete(key);
-      state.rubble.add(below);
-      falls.push({ type: 'rockFall', fromRow: row, toRow: row + 1, col });
-      changed = true;
-    }
-  }
-  // Never leave rubble on the miner's cell.
-  if (state.rubble && Number.isInteger(state.row) && Number.isInteger(state.col)) {
-    state.rubble.delete(state.row * COLS + state.col);
-  }
-  return falls;
-}
-
+// Legacy safety helper: daily mines no longer schedule cave-ins, so this clears
+// any stale flags and reports whether the miner was hit.
 export function resolveCaveIn(state) {
   if (!state || !Array.isArray(state.pendingCaveIns) || state.pendingCaveIns.length === 0) {
     if (state) state.caveIn = false;

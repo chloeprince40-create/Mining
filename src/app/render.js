@@ -627,6 +627,21 @@ export class Renderer {
         }
         if (!sprite) sprite = this.sprites.empty;
         if (sprite) ctx.drawImage(sprite, x, y, T, T);
+        // Half-broken rock: show a clear crack so the first hit reads as progress.
+        if (tile === 2 && state.rockHits && state.rockHits.get(row * 7 + col)) {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(15,15,15,0.9)';
+          ctx.lineWidth = Math.max(2, T * 0.06);
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(x + T * 0.38, y + T * 0.14);
+          ctx.lineTo(x + T * 0.56, y + T * 0.46);
+          ctx.lineTo(x + T * 0.4, y + T * 0.86);
+          ctx.moveTo(x + T * 0.56, y + T * 0.46);
+          ctx.lineTo(x + T * 0.82, y + T * 0.62);
+          ctx.stroke();
+          ctx.restore();
+        }
         // crack overlay: only tiles 2 moves (or fewer) from falling are marked
         const crack = (state.cracks || []).find((c) => c.row === row && c.col === col);
         // never draw cracks on the surface row or before 2 rows deep

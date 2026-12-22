@@ -1,4 +1,6 @@
-// DOM helpers. No readable UI text: icons, numbers, flags only.
+// DOM helpers. Static UI text is localized through i18n.js.
+import * as i18n from './i18n.js';
+
 export function $(id) {
   return document.getElementById(id);
 }
@@ -75,19 +77,18 @@ export function setHud({ score, energy, maxEnergy, flag, rank, chainLen, chainCo
   const dp = $('depthNum');
   if (dp) dp.textContent = depth != null ? depth + 'm' : '';
   const len = chainLen || 0;
-  const colorNames = ['red', 'blue'];
   const hasColor = chainColor >= 0 && chainColor < 2;
-  const name = hasColor ? colorNames[chainColor] : 'gem';
+  const name = hasColor ? i18n.t(chainColor === 0 ? 'color.red' : 'color.blue') : i18n.t('color.gem');
   let phrase = '';
   if (len === 0) {
-    phrase = hasColor ? ('Dig a ' + name + ' gem to start a chain') : 'Dig a gem to start a chain';
+    phrase = i18n.t(hasColor ? (chainColor === 0 ? 'chain.start.red' : 'chain.start.blue') : 'chain.start.gem');
   } else {
-    let part = len + ' ' + name + (len === 1 ? ' gem' : ' gems') + ' in a row';
-    if (len >= 10) part += ' · triple points';
-    else if (len >= 5) part += ' · double points';
+    let part = i18n.tn('chain.part', len, { color: name });
+    if (len >= 10) part += i18n.t('chain.triple');
+    else if (len >= 5) part += i18n.t('chain.double');
     let goal = '';
-    if (len < 5) goal = (5 - len) + ' more ' + name + ' gems = double points';
-    else if (len < 10) goal = (10 - len) + ' more ' + name + ' gems = triple points';
+    if (len < 5) goal = i18n.t('chain.goal2', { n: 5 - len });
+    else if (len < 10) goal = i18n.t('chain.goal3', { n: 10 - len });
     phrase = part + (goal ? ' · ' + goal : '');
   }
   const chainText = $('chainText');
@@ -117,7 +118,7 @@ export function setStreak(n) {
 
 export function setBest(best) {
   const el = $('best');
-  if (el) el.textContent = 'Best ' + (best || 0);
+  if (el) el.textContent = best > 0 ? i18n.t('home.best', { n: best }) : '';
 }
 
 export function setCountdown(text) {

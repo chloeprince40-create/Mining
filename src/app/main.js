@@ -1,6 +1,6 @@
 import { CONFIG } from '../engine/config.js';
 import { dailySalt, dailySeed } from '../engine/daily.js';
-import { createState, step, simulate, encodeMoves, decodeMoves, resolveCaveIn, hasLegalMove } from '../engine/engine.js';
+import { createState, step, simulate, encodeMoves, decodeMoves, hasLegalMove } from '../engine/engine.js';
 import { getTile, T, kindOf } from '../engine/gen.js';
 import { COUNTRY_BY_CODE } from '../engine/countries.js';
 import * as store from './store.js';
@@ -9,6 +9,7 @@ import * as share from './share.js';
 import * as audio from './audio.js';
 import * as ui from './ui.js';
 import * as analytics from './analytics.js';
+import * as i18n from './i18n.js';
 import { Renderer } from './render.js';
 import { initInput } from './input.js';
 
@@ -24,7 +25,7 @@ let mpWaitingShown = false;
 let mode = 'home';
 let moveQueue = [];
 const _D = 'Now dig as deep as you can.';
-const TUTORIAL_PROMPTS = ['Tap the lit tile below you to dig. Yellow lines show tiles you can dig.','That gem gives 1 point. Dig gems for points.','Tap a tile next to the miner. Yellow lines show tiles you can dig.','Same shape builds a chain. Dig the same gem again.','Chain grows. Multiplier rises on the score bar at 5 and 10.','A different shape breaks the chain. Dig the gem to the right.','The green battery gives +20 energy. Each dig costs energy.','Dirt costs 1. Rock costs 3. Lava costs 5 and breaks the chain.','Cracked grey tiles can fall. Do not stand under a cracked tile.','The ceiling cracks and drops rubble. Dig deep and chain gems.'];
+const TUTORIAL_PROMPTS = ['tut.1', 'tut.2', 'tut.3', 'tut.4', 'tut.5', 'tut.6', 'tut.7', 'tut.8', 'tut.9', 'tut.10'];
 let rafId = 0;
 let lastTick = 0;
 let toastTimer = null;
@@ -107,21 +108,20 @@ function renderRankSlot(el, data, country) {
   const idx = ranked.findIndex((c) => c.c === country);
   if (own && idx >= 0) {
     const r = document.createElement('span');
-    r.textContent = '#' + (idx + 1) + ' of ' + ranked.length + ' · avg ' + Math.round(own.shrunk != null ? own.shrunk : (own.avg || 0));
+    r.textContent = i18n.t('rank.ranked', { rank: idx + 1, total: ranked.length, avg: Math.round(own.shrunk != null ? own.shrunk : (own.avg || 0)) });
     el.appendChild(r);
   } else if (own && (own.n || 0) >= minPlayers) {
     const r = document.createElement('span');
-    r.textContent = '#' + (ranked.length + 1) + ' of ' + (ranked.length + 1) + ' · avg ' + Math.round(own.avg || 0);
+    r.textContent = i18n.t('rank.ranked', { rank: ranked.length + 1, total: ranked.length + 1, avg: Math.round(own.avg || 0) });
     el.appendChild(r);
   } else if (own) {
     // Positive framing while the player base is small: never "few players today".
-    const n = own.n || 0;
     const r = document.createElement('span');
-    r.textContent = n + (n === 1 ? ' player' : ' players') + ' today · avg ' + Math.round(own.avg || 0);
+    r.textContent = i18n.tn('rank.playersToday', own.n || 0, { avg: Math.round(own.avg || 0) });
     el.appendChild(r);
   } else {
     const r = document.createElement('span');
-    r.textContent = 'Be the first from ' + (country || 'your country') + ' today';
+    r.textContent = i18n.t('rank.first', { country: country || i18n.t('country.your') });
     el.appendChild(r);
   }
 }
@@ -186,12 +186,12 @@ function renderDeadSummary(res) {
   }
   const bits = [];
   if (res && res.ok) {
-    if (Number.isFinite(res.percentile)) bits.push('Top ' + Math.max(1, 100 - res.percentile) + '% today');
-    if (res.playersToday) bits.push(res.playersToday + (res.playersToday === 1 ? ' player' : ' players'));
-    if (res.countryRank) bits.push('Country #' + res.countryRank);
-    if (res.globalRank) bits.push('World #' + res.globalRank);
+    if (Number.isFinite(res.percentile)) bits.push(i18n.t('rank.topPct', { pct: Math.max(1, 100 - res.percentile) }));
+    if (res.playersToday) bits.push(i18n.tn('players', res.playersToday));
+    if (res.countryRank) bits.push(i18n.t('rank.country', { rank: res.countryRank }));
+    if (res.globalRank) bits.push(i18n.t('rank.world', { rank: res.globalRank }));
   } else if (S.country) {
-    bits.push('Score saved · ranking when online');
+    bits.push(i18n.t('rank.savedOffline'));
   }
   const s = document.createElement('span');
   s.textContent = bits.join(' · ');
@@ -209,7 +209,7 @@ function vibrate(pattern) {
 function noteRenderError(e) {
   renderErrorCount++;
   try { console.error(e); } catch {}
-  try { ui.toast('Something went wrong, continue'); } catch {}
+  try { ui.toast(i18n.t('err.render')); } catch {}
   analytics.track('render_error', { message: String((e && e.message) || e).slice(0, 120) });
 }
 
@@ -379,9 +379,21 @@ function goHome() {
     } catch {}
   }
   ui.showScreen('home');
-  const rec = S.record || { bestScore: 0, bestDepth: 0, bestChain: 0, vsWins: 0, vsLosses: 0 };
+  const rec = S.record || { bestScore: 0, bestDepth: 0, bestChain: 0 };
   const recEl = $('record');
-  if (recEl) recEl.textContent = 'Your record: best ' + (rec.bestScore || 0) + ' · depth ' + (rec.bestDepth || 0) + 'm · chain ' + (rec.bestChain || 0) + ' · W' + (rec.vsWins || 0) + ' L' + (rec.vsLosses || 0);
+  if (recEl) {
+    if ((rec.bestScore || 0) > 0) {
+      recEl.style.display = '';
+      recEl.textContent = i18n.t('home.record', {
+        best: rec.bestScore || 0,
+        depth: rec.bestDepth || 0,
+        chain: rec.bestChain || 0,
+      });
+    } else {
+      recEl.style.display = 'none';
+      recEl.textContent = '';
+    }
+  }
   const hudEl = document.querySelector('.hud');
   if (hudEl) hudEl.style.display = 'none';
   const chainEl = document.querySelector('.chainBarWrap');
@@ -395,6 +407,42 @@ function goHome() {
   flushPending();
 }
 
+function setBtn(id, iconName, text, size = 18) {
+  const el = $(id);
+  if (!el) return;
+  el.innerHTML = (iconName ? ui.icon(iconName, size) : '') + (text ? (iconName ? ' ' : '') + text : '');
+}
+
+function applyButtonLabels() {
+  setBtn('legendBtn', 'globe', i18n.t('home.legend'));
+  setBtn('practiceBtn', 'practice', i18n.t('home.practice'));
+  setBtn('howtoBtn', 'home', i18n.t('home.howto'));
+  setBtn('flagBtn', 'flag', i18n.t('home.myCountry'));
+  setBtn('countryBtn', 'globe', i18n.t('home.ranking'));
+  setBtn('homeSoundBtn', S.mute ? 'soundOff' : 'sound', i18n.t('home.sound'));
+  setBtn('langBtn', 'globe', i18n.langLabel(i18n.getLang()));
+  setBtn('howtoBack', 'home', i18n.t('home.home'));
+  setBtn('legendClose', 'home', i18n.t('home.close'));
+  setBtn('homeBtn', 'home', i18n.t('home.home'));
+  setBtn('againBtn', 'retry', i18n.t('home.tryAgain'));
+  setBtn('shareBtn', 'share', i18n.t('home.share'));
+  setBtn('countriesBtn', 'globe', i18n.t('home.ranking'));
+  setBtn('pickerBack', 'home', i18n.t('home.home'));
+  setBtn('pickerSkip', 'home', i18n.t('home.skip'));
+  setBtn('countryBack', 'home', i18n.t('home.home'));
+}
+
+function switchLanguage() {
+  S.lang = i18n.nextLang();
+  i18n.setLang(S.lang);
+  persist();
+  i18n.apply(document);
+  applyButtonLabels();
+  if (mode === 'home') refreshHome();
+  else if (mode === 'dead' && game) renderDeadCard();
+  try { ui.toast(i18n.langLabel(i18n.getLang())); } catch {}
+}
+
 function refreshHome() {
   const date = todayUtc();
   const day = S.days[date] || { attempts: [], best: 0, salt: 0, submitted: false };
@@ -405,10 +453,10 @@ function refreshHome() {
   const playBtn = $('playBtn');
   if (playBtn) {
     if (used >= CONFIG.maxAttempts) {
-      playBtn.innerHTML = ui.icon('lock', 28);
+      playBtn.innerHTML = ui.icon('lock', 28) + ' ' + i18n.t('home.done');
       playBtn.disabled = true;
     } else {
-      playBtn.innerHTML = ui.icon('play', 28) + ' Play';
+      playBtn.innerHTML = ui.icon('play', 28) + ' ' + i18n.t('home.play');
       playBtn.disabled = false;
     }
   }
@@ -535,7 +583,7 @@ function startRun(practice) {
   const chainEl2 = document.querySelector('.chainBarWrap');
   if (chainEl2) chainEl2.style.display = '';
   const gl = $('goalLine');
-  if (gl) { gl.style.display = ''; gl.textContent = 'Score = gem chains. Rank uses score.'; }
+  if (gl) { gl.style.display = ''; gl.textContent = i18n.t('goal'); }
   const lrb0 = $('legendRunBtn');
   if (lrb0) lrb0.style.display = '';
   const tp2 = $('tutorialPrompt');
@@ -675,7 +723,7 @@ function startMpGame(seed, roomId) {
   const chainEl2 = document.querySelector('.chainBarWrap');
   if (chainEl2) chainEl2.style.display = '';
   const gl = $('goalLine');
-  if (gl) { gl.style.display = ''; gl.textContent = 'Score = gem chains. Rank uses score.'; }
+  if (gl) { gl.style.display = ''; gl.textContent = i18n.t('goal'); }
   const lrb0 = $('legendRunBtn');
   if (lrb0) lrb0.style.display = '';
   renderer.setGame(game);
@@ -882,43 +930,15 @@ function applyMove(dir, auto = false) {
       // tiny shake
       renderer.notifyShake();
     }
-    if (e.type === 'zoneChange') {
-      showZoneBanner(CONFIG.zones[e.zone].name);
-      ui.toast('Zone: ' + CONFIG.zones[e.zone].name);
-    }
-    if (e.type === 'eventWarning') {
-      ui.toast('Warning: ' + e.event);
-    }
-    if (e.type === 'eventStart') {
-      ui.toast(e.event + ' starts!');
+    if (e.type === 'rockHit') {
+      audio.soundRock();
+      renderer.notifyShake();
+      haptic(15);
     }
     if (e.type === 'battery') audio.soundBattery();
   }
   if (ev.some((e) => e.type === 'blocked')) {
     // shake small
-  }
-  // schedule a delayed death check when a rock falls in the miner's column
-  const hadCaveIn = ev.some((e) => e.type === 'caveIn');
-  if (hadCaveIn && game.state.pendingCaveIns && game.state.pendingCaveIns.length) {
-    // Use the pending cave-in for the miner's own column, not another column's rockFall event.
-    const pending = game.state.pendingCaveIns.find((p) => p && p.col === game.state.col && p.row === game.state.row)
-      || game.state.pendingCaveIns[game.state.pendingCaveIns.length - 1];
-    const toRow = pending && Number.isInteger(pending.row) ? pending.row : game.state.row;
-    const dur = Math.max(650, (toRow + 2) * 90) + 100;
-    game._caveInFall = { start: performance.now(), dur, row: toRow, col: pending ? pending.col : game.state.col };
-    // Align the visual fall duration with this resolve timer for the miner's column.
-    try {
-      const rf = (renderer.rockFalls || []).slice().reverse().find((r) => r.col === (pending ? pending.col : game.state.col) && r.toRow === toRow);
-      if (rf) rf.dur = dur;
-    } catch {}
-    // Make the visual fall last the same time as this resolve timer.
-    // (notifyRockFall already ran during event handling; keep its duration aligned.)
-    game._rockTimers = game._rockTimers || [];
-    const t = setTimeout(() => {
-      if (!game || mode !== 'play') return;
-      if (resolveCaveIn(game.state)) onRunEnd();
-    }, dur);
-    game._rockTimers.push(t);
   }
   // update hud
   ui.setHud({
@@ -937,13 +957,6 @@ function applyMove(dir, auto = false) {
     net.mpUpdate({ roomId: mpRoomId, pid: S.pid, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, chain: game.state.chain.len, alive: !game.state.over, row: game.state.row, col: game.state.col }).catch(() => {});
     updateRoomStrip();
   }
-  // first crack hint
-  if (!game.tutorial && !S.crackHintShown && game.state.cracks && game.state.cracks.length) {
-    S.crackHintShown = true;
-    persist();
-    ui.toast('The ceiling is cracking. Keep moving.');
-  }
-
   if (game.tutorial) {
     game.tutorialStep = (game.tutorialStep || 0) + 1;
     if (game.tutorialStep >= (game.tutorialSeq || []).length) {
@@ -1362,22 +1375,36 @@ function renderRoomStandings() {
 function renderDeadCard() {
   const msg = $('deadMsg');
   let reason = '';
-  if (game.state.caveIn) reason = 'The ceiling fell on you. Dig faster.';
-  else if (game.state.energy <= 0) reason = 'Out of energy.';
-  else reason = 'No safe move.';
+  if (game.state.caveIn) reason = i18n.t('dead.reasonCeiling');
+  else if (game.state.energy <= 0) reason = i18n.t('dead.reasonEnergy');
+  else reason = i18n.t('dead.reasonNoMove');
   if (msg) msg.textContent = reason;
   const sc = $('deadScore');
-  if (sc) sc.textContent = 'Score ' + String(game.state.score);
+  if (sc) sc.textContent = String(game.state.score);
   const dep = $('deadDepth');
-  if (dep) dep.textContent = (game.state.depth * CONFIG.metersPerRow) + ' m deep';
+  if (dep) dep.textContent = i18n.t('dead.depth', { depth: game.state.depth * CONFIG.metersPerRow });
   const lng = $('deadLongest');
-  if (lng) lng.textContent = 'Best chain ' + (game.state.longest || 0);
+  if (lng) lng.textContent = i18n.t('dead.longest', { n: game.state.longest || 0 });
   const bd = $('deadBreakdown');
   if (bd) {
     const chains = game.state.chains || [];
     const nChains = chains.length;
     const nGems = chains.reduce((a, c) => a + (c.len || 0), 0);
-    bd.textContent = 'Made from ' + nGems + ' gems in ' + nChains + ' chain' + (nChains === 1 ? '' : 's');
+    bd.textContent = i18n.t('dead.breakdown', { gems: nGems, chains: nChains });
+  }
+  const triesEl = $('deadTries');
+  if (triesEl) {
+    if (game.tutorial) {
+      triesEl.textContent = '';
+    } else if (game.practice) {
+      triesEl.textContent = i18n.t('dead.practice');
+    } else {
+      const date = game.date;
+      const day = date ? S.days[date] : null;
+      const used = day ? day.attempts.length : 0;
+      const left = Math.max(0, CONFIG.maxAttempts - used);
+      triesEl.textContent = left > 0 ? i18n.tn('dead.triesLeft', left) : i18n.t('dead.noTries');
+    }
   }
   const dr = $('deadRank');
   if (dr && game && game.multiplayer) {
@@ -1421,6 +1448,8 @@ function renderDeadCard() {
   }
   const shareBtn = $('shareBtn');
   if (shareBtn) shareBtn.style.display = game.practice ? 'none' : '';
+  const mpAgain = $('mpAgainBtn');
+  if (mpAgain && game.multiplayer) mpAgain.style.display = '';
 }
 
 function updateStreak(date) {
@@ -1509,7 +1538,7 @@ function updateTutorialPrompt() {
   const el = $('tutorialPrompt');
   if (!el || !game || !game.tutorial) return;
   const idx = Math.min(TUTORIAL_PROMPTS.length - 1, game.tutorialStep || 0);
-  el.textContent = TUTORIAL_PROMPTS[idx];
+  el.textContent = i18n.t(TUTORIAL_PROMPTS[idx]);
   // place the prompt below the HUD and the chain row
   const top = 90;
   el.style.top = top + 'px';
@@ -1561,7 +1590,7 @@ function startTutorial() {
   const chainEl2 = document.querySelector('.chainBarWrap');
   if (chainEl2) chainEl2.style.display = '';
   const gl2 = $('goalLine');
-  if (gl2) { gl2.style.display = ''; gl2.textContent = 'Score = gem chains. Rank uses score.'; }
+  if (gl2) { gl2.style.display = ''; gl2.textContent = i18n.t('goal'); }
   const lrb2 = $('legendRunBtn');
   if (lrb2) lrb2.style.display = '';
   renderer.setGame(game);
@@ -1829,18 +1858,24 @@ function handleShare() {
     chains: st.chains || game.state.chains,
     longest: best ? best.longest : game.state.longest,
     origin: location.origin,
+    chainLabel: i18n.t('share.chain'),
   });
   share.shareText(text).then((r) => {
     analytics.track('share_result', { result: r });
-    if (r === 'copied') ui.toast('✓ Copied');
-    else if (r === 'shared') ui.toast('✓ Shared');
-    else if (r === 'failed') ui.toast('Copy failed');
+    if (r === 'copied') ui.toast(i18n.t('share.copied'));
+    else if (r === 'shared') ui.toast(i18n.t('share.shared'));
+    else if (r === 'failed') ui.toast(i18n.t('share.failed'));
   });
 }
 
 function boot() {
+  let qpLang = null;
+  try { qpLang = new URLSearchParams(location.search).get('lang'); } catch {}
+  i18n.init(S.lang || qpLang || i18n.detectLang());
+  S.lang = i18n.getLang();
+  i18n.apply(document);
   analytics.init(S.pid);
-  analytics.track('app_open');
+  analytics.track('app_open', { lang: i18n.getLang() });
   setupMpVisibility(false);
 
   // Config / rule-version handshake: never let a stale cached client lose a run silently.
@@ -1909,10 +1944,10 @@ function boot() {
 
   // wire buttons
   const playBtn = $('playBtn');
-  if (playBtn) { playBtn.innerHTML = ui.icon('play', 28) + ' Play'; playBtn.addEventListener('click', handlePlay); }
-     const mpBtn = $('mpBtn');
+  if (playBtn) { playBtn.innerHTML = ui.icon('play', 28) + ' ' + i18n.t('home.play'); playBtn.addEventListener('click', handlePlay); }
+  const mpBtn = $('mpBtn');
   if (mpBtn) { mpBtn.addEventListener('click', handleMultiplayer); }
-   const mpJoinCodeBtn = $('mpJoinCodeBtn');
+  const mpJoinCodeBtn = $('mpJoinCodeBtn');
   if (mpJoinCodeBtn) {
     mpJoinCodeBtn.addEventListener('click', () => {
       const overlay = $('joinCodeOverlay');
@@ -1954,33 +1989,32 @@ function boot() {
   if (mpCancelBtn) { mpCancelBtn.addEventListener('click', () => { cancelMp(); goHome(); }); }
   const mpAgainBtn = $('mpAgainBtn');
   if (mpAgainBtn) { mpAgainBtn.addEventListener('click', handleMultiplayer); }
-  const practiceBtn = $('practiceBtn');
-  if (practiceBtn) { practiceBtn.innerHTML = ui.icon('practice', 18) + ' Practice'; practiceBtn.addEventListener('click', handlePractice); }
   const soundBtn = $('soundBtn');
   if (soundBtn) {
     soundBtn.addEventListener('click', () => {
       S.mute = !S.mute;
       audio.setMuted(S.mute);
       soundBtn.innerHTML = S.mute ? ui.icon('soundOff', 16) : ui.icon('sound', 16);
+      applyButtonLabels();
       persist();
     });
     soundBtn.innerHTML = S.mute ? ui.icon('soundOff', 16) : ui.icon('sound', 16);
   }
   audio.setMuted(S.mute);
-  const flagBtn = $('flagBtn');
-  if (flagBtn) { flagBtn.innerHTML = ui.icon('flag', 18) + ' My country'; flagBtn.addEventListener('click', openPicker); }
-  const countryBtn = $('countryBtn');
-  if (countryBtn) { countryBtn.innerHTML = ui.icon('globe', 18) + ' Ranking'; countryBtn.addEventListener('click', openCountry); }
-  const howtoBtn = $('howtoBtn');
-  if (howtoBtn) { howtoBtn.innerHTML = ui.icon('home', 18) + ' How to play'; howtoBtn.addEventListener('click', () => { ui.showScreen('howto'); }); }
-  const howtoBack = $('howtoBack');
-  if (howtoBack) { howtoBack.innerHTML = ui.icon('home', 18) + ' Home'; howtoBack.addEventListener('click', goHome); }
-  const legendBtn = $('legendBtn');
-  if (legendBtn) { legendBtn.innerHTML = ui.icon('globe', 18) + ' Legend'; legendBtn.addEventListener('click', showLegend); }
-  const legendClose = $('legendClose');
-  if (legendClose) { legendClose.innerHTML = ui.icon('home', 18) + ' Close'; legendClose.addEventListener('click', hideLegend); }
-  const legendRunBtn = $('legendRunBtn');
-  if (legendRunBtn) { legendRunBtn.addEventListener('click', showLegend); }
+
+  const bindClick = (id, fn) => {
+    const el = $(id);
+    if (el) el.addEventListener('click', fn);
+  };
+  bindClick('practiceBtn', handlePractice);
+  bindClick('flagBtn', openPicker);
+  bindClick('countryBtn', openCountry);
+  bindClick('howtoBtn', () => { ui.showScreen('howto'); });
+  bindClick('howtoBack', goHome);
+  bindClick('legendBtn', showLegend);
+  bindClick('legendClose', hideLegend);
+  bindClick('legendRunBtn', showLegend);
+  bindClick('langBtn', switchLanguage);
   const tutorialSkip = $('tutorialSkip');
   if (tutorialSkip) {
     tutorialSkip.addEventListener('click', () => {
@@ -2000,34 +2034,27 @@ function boot() {
   }
   const homeSoundBtn = $('homeSoundBtn');
   if (homeSoundBtn) {
-    homeSoundBtn.innerHTML = S.mute ? ui.icon('soundOff', 18) + ' Sound' : ui.icon('sound', 18) + ' Sound';
     homeSoundBtn.addEventListener('click', () => {
       S.mute = !S.mute;
       audio.setMuted(S.mute);
-      homeSoundBtn.innerHTML = S.mute ? ui.icon('soundOff', 18) + ' Sound' : ui.icon('sound', 18) + ' Sound';
+      applyButtonLabels();
       const sb = $('soundBtn');
       if (sb) sb.innerHTML = S.mute ? ui.icon('soundOff', 16) : ui.icon('sound', 16);
       persist();
     });
   }
-  const homeBtn = $('homeBtn');
-  if (homeBtn) { homeBtn.innerHTML = ui.icon('home', 18) + ' Home'; homeBtn.addEventListener('click', goHome); }
-  const againBtn = $('againBtn');
-  if (againBtn) { againBtn.innerHTML = ui.icon('retry', 18) + ' Try again'; againBtn.addEventListener('click', handleAgain); }
-  const shareBtn = $('shareBtn');
-  if (shareBtn) { shareBtn.innerHTML = ui.icon('share', 18) + ' Share'; shareBtn.addEventListener('click', handleShare); }
+  bindClick('homeBtn', goHome);
+  bindClick('againBtn', handleAgain);
+  bindClick('shareBtn', handleShare);
   const strip = $('deadChainStrip');
   if (strip) strip.addEventListener('click', replayRun);
   const replayEl = $('replay');
   if (replayEl) replayEl.addEventListener('click', replayRun);
-  const countriesBtn = $('countriesBtn');
-  if (countriesBtn) { countriesBtn.innerHTML = ui.icon('globe', 18) + ' Ranking'; countriesBtn.addEventListener('click', openCountry); }
-  const pickerBack = $('pickerBack');
-  if (pickerBack) { pickerBack.innerHTML = ui.icon('home', 18) + ' Home'; pickerBack.addEventListener('click', goHome); }
-  const pickerSkip = $('pickerSkip');
-  if (pickerSkip) { pickerSkip.innerHTML = ui.icon('home', 18) + ' Skip'; pickerSkip.addEventListener('click', () => { S.country = null; persist(); goHome(); }); }
-  const countryBack = $('countryBack');
-  if (countryBack) { countryBack.innerHTML = ui.icon('home', 18) + ' Home'; countryBack.addEventListener('click', goHome); }
+  bindClick('countriesBtn', openCountry);
+  bindClick('pickerBack', goHome);
+  bindClick('pickerSkip', () => { S.country = null; persist(); goHome(); });
+  bindClick('countryBack', goHome);
+  applyButtonLabels();
 
   // resume run
   if (resumeRunIfAny() && S.run) {
@@ -2079,7 +2106,7 @@ function boot() {
         depth: game.state.depth * CONFIG.metersPerRow,
       });
       const glr = $('goalLine');
-      if (glr) { glr.style.display = ''; glr.textContent = 'Score = gem chains. Rank uses score.'; }
+      if (glr) { glr.style.display = ''; glr.textContent = i18n.t('goal'); }
       const day = S.days[date];
       ui.setAttemptDots(day ? day.attempts.length : 0);
       if (game.state.over) {
@@ -2097,19 +2124,6 @@ function boot() {
   if (mode === 'home') goHome();
   else if (mode === 'play' && game && game.state && game.state.over) onRunEnd();
   else if (mode === 'play') startLoop();
-  // fill how-to-play icons
-  const hicons = [
-    ui.icon('energy', 18),
-    ui.icon('energy', 18),
-    ui.icon('gem', 18),
-    ui.icon('gem', 18),
-    ui.icon('battery', 18),
-    ui.icon('depth', 18),
-  ];
-  for (let i = 1; i <= 6; i++) {
-    const el = $('howtoIcon' + i);
-    if (el) el.innerHTML = hicons[i - 1];
-  }
 
   // periodic countdown
   setInterval(updateCountdown, 30000);

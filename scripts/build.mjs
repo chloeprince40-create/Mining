@@ -51,8 +51,10 @@ const manifest = readFileSync(join(root, 'public', 'manifest.webmanifest'));
 writeFileSync(join(dist, 'public', 'manifest.webmanifest'), manifest);
 cpSync(join(root, 'public', 'icons'), join(dist, 'public', 'icons'), { recursive: true });
 cpSync(join(root, 'public', 'flags'), join(dist, 'public', 'flags'), { recursive: true });
-if (existsSync(join(root, 'public', 'privacy.html'))) {
-  cpSync(join(root, 'public', 'privacy.html'), join(dist, 'public', 'privacy.html'));
+for (const file of ['privacy.html', 'how-to-play.html', 'robots.txt', 'sitemap.xml']) {
+  if (existsSync(join(root, 'public', file))) {
+    cpSync(join(root, 'public', file), join(dist, 'public', file));
+  }
 }
 if (existsSync(join(root, 'public', 'vein-source.zip'))) {
   cpSync(join(root, 'public', 'vein-source.zip'), join(dist, 'public', 'vein-source.zip'));
@@ -76,6 +78,7 @@ const precacheFiles = [
   '/icons/icon-512.png',
 ];
 if (existsSync(join(root, 'public', 'privacy.html'))) precacheFiles.push('/privacy.html');
+if (existsSync(join(root, 'public', 'how-to-play.html'))) precacheFiles.push('/how-to-play.html');
 const precache = JSON.stringify(precacheFiles);
 if (!swTemplate.includes("'__CACHE__'") || !swTemplate.includes('__PRECACHE__')) {
   throw new Error('public/sw.js is missing cache placeholders');

@@ -334,3 +334,23 @@ Known run (tutorial seed `vein1|tutorial|0`, moves down,down,down,right,down):
 - Tap anywhere on the play field digs down; taps on the left/right edge strips move sideways; swipes and arrow keys still work.
 - Player records (best score, deepest depth, best chain, versus wins/losses) are saved locally per pid and shown on the home screen.
 - ruleVersion 13.
+
+## Phase 0: stabilize before growth (ruleVersion 19 kept)
+
+- `/api/config` (rule version handshake + feature flags), `/api/health`, allow-listed `/api/event` first-party analytics stored in D1 for 40 days with no cookies or IP storage.
+- Score submissions reject stale `ruleVersion` / `salt` with a refreshable 409 `UPDATE_REQUIRED`; country totals are recomputed exactly as best-per-player.
+- Live multiplayer is hidden behind `ENABLE_MP=1` (503 `MP_DISABLED` by default) until it is rebuilt server-authoritative.
+- Content-hashed app bundle, versioned service worker cache, privacy page, compact share text, legend using real generator sprites, tests and CI.
+- Decision: no paid tools or acquisition. Future revenue only from opt-in rewarded ads, sponsor slots and one-time cosmetic Supporter unlocks; never pay-to-win.
+
+## Phase 1: simplify the daily game (ruleVersion 20)
+
+- Dropped random events, the five undocumented boosts, hard rock and the move-count cave-in from the ranked daily rules. The engine now emits only seven tile values: empty, dirt, rock, lava, battery, red gem, blue gem.
+- Economy: dirt/empty/gems/battery cost 1 energy; rock takes 2 hits and each hit costs 2 energy with the miner staying in place until it breaks (so passing a rock costs 5 energy total); lava costs 5 and breaks the chain; battery restores +15 up to 60; start energy 50. Blue gem is a normal chain gem (no free digs) after simulation showed free digs inflated runs without adding decisions.
+- Scoring is unchanged: chain length x multiplier, x2 from 5, x3 from 10, depth in meters, ranking by score.
+- Gate re-tuned for the longer no-cave-in runs: `gate.greedyMin`/`gate.greedyMax` 300–900, `dailySalt` searches salts 0..31 (checked 60 consecutive days with zero misses). The greedy bot is the same code used at runtime.
+- Legacy `resolveCaveIn` and empty `cracks`/`rubble`/`pendingCaveIns` state fields stay for renderer and older test compatibility, but the daily engine never produces them. Old cave-in UI tests use fake state seeded with the legacy resolver; they are not part of the daily flow.
+- Frontend: zero-dependency `src/app/i18n.js` with EN / ES / PT-BR / FR, language button on the home screen (also `?lang=` query support), localized home, dead card, tutorial, share, legend, how-to and update notice. Home and result screens reduced to essentials; Share is the primary action on the result card; Play is the primary action on home.
+- Tutorial rewritten around the six-symbol rules; it never uses daily tries.
+- SEO/growth: canonical + JSON-LD with `inLanguage` for EN/ES/PT-BR/FR, static `/how-to-play.html` rules page, `robots.txt`, `sitemap.xml`, footer links.
+- Old clients on ruleVersion 19 are asked to refresh via the 409 handshake / update notice; this is expected when Phase 1 is deployed.

@@ -9,17 +9,37 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icons/icon-192.png">
+<link rel="canonical" href="https://vein-7uzt2z.freebuff.site/">
 <title>VEIN — The Daily Mine</title>
-<meta name="description" content="VEIN is a free daily mining puzzle. One mine a day, three runs, one thumb. Chain gems, manage energy, and see how you rank against your country.">
+<meta name="description" content="VEIN is a free daily mining puzzle. One mine a day, three tries. Dig left, right or down, chain matching gems, manage your energy, and see how you rank against your country. No download, plays in your browser.">
+<meta name="keywords" content="daily puzzle, browser game, mining game, free puzzle game, logic puzzle, wordle alternative, daily mine, gem chain, VEIN">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="VEIN">
+<meta property="og:locale" content="en_US">
 <meta property="og:title" content="VEIN — The Daily Mine">
-<meta property="og:description" content="Dig today's mine. Chain gems. Beat your country. One thumb, three runs a day.">
+<meta property="og:description" content="Dig today's mine. Chain gems. Beat your country. One thumb, three tries a day.">
 <meta property="og:url" content="https://vein-7uzt2z.freebuff.site/">
 <meta property="og:image" content="https://vein-7uzt2z.freebuff.site/icons/icon-512.png">
+<meta property="og:image:alt" content="VEIN app icon">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="VEIN — The Daily Mine">
 <meta name="twitter:description" content="Dig today's mine. Chain gems. Beat your country.">
+<meta name="twitter:image" content="https://vein-7uzt2z.freebuff.site/icons/icon-512.png">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "VEIN — The Daily Mine",
+  "url": "https://vein-7uzt2z.freebuff.site/",
+  "applicationCategory": "GameApplication",
+  "operatingSystem": "Any",
+  "browserRequirements": "Requires JavaScript",
+  "description": "A free daily mining puzzle. One mine a day, three tries. Dig left, right or down, chain matching gems, manage your energy, and rank against your country.",
+  "inLanguage": ["en", "es", "pt-BR", "fr"],
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "image": "https://vein-7uzt2z.freebuff.site/icons/icon-512.png"
+}
+</script>
 <style>
 :root{--bg:#1a1410;--panel:#2a211a;--accent:#E4572E;--gold:#F5C518;--blue:#2E86DE;--green:#2ECC71;--text:#f2e9dc}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none}
@@ -48,7 +68,10 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
 .roomChip.me{outline:1px solid var(--gold)}
 .btn{background:var(--panel);color:var(--text);border:1px solid #5a4a3e;border-radius:14px;padding:12px 16px;font-size:16px;cursor:pointer;min-width:52px;display:inline-flex;align-items:center;justify-content:center;gap:6px;box-shadow:0 4px 12px rgba(0,0,0,0.35)}
 .btn:active{transform:scale(.96)}
+.btn:disabled{opacity:.6;cursor:default}
 .btnBig{font-size:20px;padding:16px 32px;border-radius:20px}
+.btnPrimary{background:var(--gold);color:#1a120e;border-color:#c9a000;font-weight:800}
+.btnLang{font-size:14px;padding:10px 12px;opacity:.9}
 .row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
 .dots{display:flex;gap:6px}
 .dot{width:10px;height:10px;border-radius:50%;background:#3a2a1e;border:1px solid #5a4a3e}
@@ -61,6 +84,7 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
 .replay.active{display:block}
 #deadScore{font-size:56px;font-weight:800;line-height:1}
 #deadDepth{font-size:18px;opacity:.8}
+#deadTries{font-size:14px;opacity:.75;min-height:18px}
 #deadChainStrip{display:flex;flex-wrap:wrap;gap:2px;justify-content:center;min-height:20px}
 .countryRow{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:8px;background:var(--panel);width:100%;max-width:360px;min-height:44px}
 .countryRow.me{outline:2px solid var(--gold)}
@@ -75,14 +99,14 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
 .card{background:var(--panel);border:1px solid #5a4a3e;border-radius:16px;padding:14px 16px;max-width:360px;width:100%;display:flex;flex-direction:column;gap:8px}
 .card .line{display:flex;align-items:center;gap:8px;font-size:18px}
 .card .line svg{flex-shrink:0}
-.legend{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;max-width:360px;padding:8px 12px;border-radius:12px;background:rgba(26,20,16,0.55);font-size:17px}
-.legend span{display:inline-flex;align-items:center;gap:4px}
 .legendRow{display:flex;align-items:center;gap:10px;padding:4px 0;font-size:14px;line-height:1.3}
 #tutorialPrompt{position:fixed;bottom:140px;left:50%;transform:translateX(-50%);max-width:360px;width:calc(100% - 32px);z-index:6;background:rgba(20,14,10,0.85);border:1px solid #5a4a3e;border-radius:12px;padding:8px 12px;text-align:center;font-size:16px;display:none}
 .title{font-size:32px;font-weight:800;letter-spacing:2px}
-.subtitle{font-size:16px;opacity:.8}
+.subtitle{font-size:16px;opacity:.8;text-align:center;max-width:360px}
 .overlayNotice{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.65);z-index:65;padding:16px}
 .overlayNotice.active{display:flex}
+.homeFooter{display:flex;gap:16px;align-items:center;justify-content:center;margin-top:2px}
+.homeFooter a{font-size:12px;opacity:.65;color:var(--text);text-decoration:underline}
 .privacyLink{margin-top:2px;font-size:12px;opacity:.65;color:var(--text);text-decoration:underline;pointer-events:auto}
 .chainStrip { position: fixed; top: 4px; left: 50%; transform: translateX(-50%); z-index: 5; padding: 6px 12px; background: rgba(10,10,14,0.92); border: 1px solid rgba(255,255,255,0.22); border-radius: 8px; font-size: 13px; font-weight: 700; color: #fff; pointer-events: none; display: none; max-width: 96vw; text-align: center; line-height: 1.25; white-space: normal; word-wrap: break-word; }
 </style>
@@ -106,25 +130,25 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
   </div>
   <div id="roomStrip"></div>
   <div id="tutorialPrompt"></div>
-  <button id="tutorialSkip" class="btn" style="position:fixed;bottom:140px;right:12px;z-index:7;display:none;font-size:16px;padding:8px 12px">Skip</button>
+  <button id="tutorialSkip" class="btn" data-i18n="home.skip" style="position:fixed;bottom:140px;right:12px;z-index:7;display:none;font-size:16px;padding:8px 12px">Skip</button>
 
   <!-- Home -->
   <div id="home" class="screen home active">
     <div class="title">VEIN</div>
-    <div class="subtitle">Dig deep. Chain gems for points.</div>
-    <div class="subtitle">Tap left, middle or right to move. No going up.</div>
+    <div class="subtitle" data-i18n="home.tagline">One mine a day. Three tries.</div>
+    <div class="subtitle" data-i18n="home.hint">Dig left, right or down. Chain matching gems.</div>
     <div class="homeTop">
       <span id="homeFlag"></span>
       <span id="homeRank"></span>
       <span id="streak" class="streak"></span>
       <span id="best" class="best"></span>
     </div>
-    <div id="record" class="subtitle">Your record: best 0 · depth 0m · chain 0 · W0 L0</div>
+    <div id="record" class="subtitle" style="display:none"></div>
     <div class="homeMid">
-      <button id="playBtn" class="btn btnBig"></button>
+      <button id="playBtn" class="btn btnBig btnPrimary"></button>
       <div id="attempts" class="dots"></div>
       <div id="countdown"></div>
-      <div class="subtitle">3 tries a day</div>
+      <div class="subtitle" data-i18n="home.tries" style="font-size:14px">3 tries a day · best score counts</div>
     </div>
     <div class="row">
       <button id="legendBtn" class="btn"></button>
@@ -133,28 +157,30 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
       <button id="flagBtn" class="btn"></button>
       <button id="countryBtn" class="btn"></button>
       <button id="homeSoundBtn" class="btn"></button>
+      <button id="langBtn" class="btn btnLang"></button>
     </div>
     <div class="row" id="mpRow">
       <button id="mpBtn" class="btn" style="display:none">Play with others</button>
       <button id="mpJoinCodeBtn" class="btn" style="display:none">Join with code</button>
     </div>
-    <a class="privacyLink" href="/privacy.html">Privacy</a>
+    <div class="homeFooter">
+      <a href="/how-to-play.html" data-i18n="home.howto">How to play</a>
+      <a href="/privacy.html" class="privacyLink" data-i18n="home.privacy">Privacy</a>
+    </div>
   </div>
 
   <!-- How to play (full screen) -->
   <div id="howto" class="screen howto">
-    <div class="title">How to play</div>
+    <div class="title" data-i18n="howto.title">How to play</div>
     <div class="card">
-      <div class="line">Goal: score points with gem chains. Depth is meters.</div>
-      <div class="line">Pick one of the 3 tiles below you each step. No going up.</div>
-      <div class="line">Every step costs energy. Dirt 1, rock 3, lava 5.</div>
-      <div class="line">Same-shape gems build a chain. Chain of 5 pays x2. Chain of 10 pays x3.</div>
-      <div class="line">A different gem or lava breaks the chain.</div>
-      <div class="line">Battery gives +20 energy. At 0 energy the run ends.</div>
-      <div class="line">The roof cracks and drops rocks. Deeper = faster.</div>
-      <div class="line">Hard rock costs 6 energy. Dig it only with 10+ energy.</div>
-      <div class="line">Cracked tiles fall. Do not stand under them.</div>
-      <div class="line">Your country rank uses your score.</div>
+      <div class="line" data-i18n="howto.1"></div>
+      <div class="line" data-i18n="howto.2"></div>
+      <div class="line" data-i18n="howto.3"></div>
+      <div class="line" data-i18n="howto.4"></div>
+      <div class="line" data-i18n="howto.5"></div>
+      <div class="line" data-i18n="howto.6"></div>
+      <div class="line" data-i18n="howto.7"></div>
+      <div class="line" data-i18n="howto.8"></div>
     </div>
     <button id="howtoBack" class="btn"></button>
   </div>
@@ -162,28 +188,18 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
   <!-- Legend -->
   <div id="legendOverlay" class="screen" style="z-index:40">
     <div class="card" style="align-items:stretch;text-align:left;gap:6px;max-height:90vh;overflow:auto;width:100%;max-width:360px">
-      <div class="title" style="font-size:20px">Legend</div>
+      <div class="title" data-i18n="legend.title" style="font-size:20px">Legend</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px 8px;font-size:13px;line-height:1.2">
-        <div class="legendRow"><canvas class="legendSym" data-kind="outline"></canvas><span>1 Dig now</span></div>
-        <div class="legendRow"><canvas class="legendSym" data-kind="empty"></canvas><span>Empty (1)</span></div>
-        <div class="legendRow"><canvas class="legendSym" data-kind="dirt"></canvas><span>Dirt (1)</span></div>
-        <div class="legendRow"><canvas class="legendSym" data-kind="rock"></canvas><span>Rock (blocks, 3 hits)</span></div>
-        <div class="legendRow"><canvas class="legendSym" data-kind="hardRock"></canvas><span>Hard rock (6)</span></div>
-        <div class="legendRow"><canvas class="legendSym" data-kind="lava"></canvas><span>Lava (5, breaks)</span></div>
-        <div class="legendRow"><canvas class="legendSym" data-kind="battery"></canvas><span>Battery (+20)</span></div>
-        <div class="legendRow"><canvas class="legendSym" data-kind="gem0"></canvas><span>Red gem: score chain</span></div>
-        <div class="legendRow"><canvas class="legendSym" data-kind="gem1"></canvas><span>Blue gem: chain + 5 free digs</span></div>
-        <div class="legendRow"><canvas class="legendSym" data-kind="speedPick"></canvas><span>Speed pick: 5 free digs</span></div>
-        <div class="legendRow"><canvas class="legendSym" data-kind="shield"></canvas><span>Shield: blocks one rock</span></div>
-        <div class="legendRow"><canvas class="legendSym" data-kind="magnet"></canvas><span>Magnet: 3 chain gems</span></div>
-        <div class="legendRow"><canvas class="legendSym" data-kind="doubler"></canvas><span>Doubler: x2 next gems</span></div>
-        <div class="legendRow"><canvas class="legendSym" data-kind="bomb"></canvas><span>Bomb: clears the row</span></div>
-        <div class="legendRow"><canvas class="legendSym" data-kind="rubble"></canvas><span>Rubble (1)</span></div>
-        <div class="legendRow"><canvas class="legendSym" data-kind="cracked"></canvas><span>Cracked (falls)</span></div>
-        <div class="legendRow"><canvas class="legendSym" data-kind="ceiling"></canvas><span>Roof cracks</span></div>
+        <div class="legendRow"><canvas class="legendSym" data-kind="outline"></canvas><span data-i18n="legend.dig"></span></div>
+        <div class="legendRow"><canvas class="legendSym" data-kind="dirt"></canvas><span data-i18n="legend.dirt"></span></div>
+        <div class="legendRow"><canvas class="legendSym" data-kind="rock"></canvas><span data-i18n="legend.rock"></span></div>
+        <div class="legendRow"><canvas class="legendSym" data-kind="lava"></canvas><span data-i18n="legend.lava"></span></div>
+        <div class="legendRow"><canvas class="legendSym" data-kind="battery"></canvas><span data-i18n="legend.battery"></span></div>
+        <div class="legendRow"><canvas class="legendSym" data-kind="gem0"></canvas><span data-i18n="legend.gem0"></span></div>
+        <div class="legendRow"><canvas class="legendSym" data-kind="gem1"></canvas><span data-i18n="legend.gem1"></span></div>
       </div>
-      <div style="font-size:13px;opacity:.8;margin-top:4px">Chain: x2 at 5, x3 at 10. Roof cracks then rock falls down that column. Stand clear.</div>
-      <button id="legendClose" class="btn" style="margin-top:6px">Close</button>
+      <div style="font-size:13px;opacity:.8;margin-top:4px" data-i18n="legend.note"></div>
+      <button id="legendClose" class="btn" style="margin-top:6px"></button>
     </div>
   </div>
 
@@ -196,20 +212,21 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
   <div id="dead" class="screen dead">
     <div id="replay" class="replay"></div>
     <div class="card" style="align-items:center;text-align:center">
-      <div style="font-size:16px;opacity:.7">Run over</div>
+      <div style="font-size:16px;opacity:.7" data-i18n="dead.title">Run over</div>
       <div id="deadMsg" style="font-size:16px;opacity:.9"></div>
       <div id="deadScore">0</div>
-      <div id="deadDepth">0 m deep</div>
-      <div id="deadLongest" style="font-size:16px">Best chain 0</div>
+      <div id="deadDepth"></div>
+      <div id="deadLongest" style="font-size:16px"></div>
       <div id="deadBreakdown" style="font-size:14px;opacity:.85"></div>
       <div id="deadChainStrip"></div>
       <div id="deadRank" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:center"></div>
+      <div id="deadTries"></div>
       <div class="row" style="margin-top:6px">
+        <button id="shareBtn" class="btn btnPrimary"></button>
         <button id="againBtn" class="btn"></button>
-        <button id="shareBtn" class="btn"></button>
         <button id="countriesBtn" class="btn"></button>
         <button id="homeBtn" class="btn"></button>
-        <button id="mpAgainBtn" class="btn">Play with others</button>
+        <button id="mpAgainBtn" class="btn" style="display:none">Play with others</button>
       </div>
     </div>
   </div>
@@ -232,7 +249,7 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
       <button id="pickerBack" class="btn" style="min-width:40px;padding:6px 10px"></button>
     </div>
     <div id="pickerGrid"></div>
-    <button id="pickerSkip" class="btn">Skip</button>
+    <button id="pickerSkip" class="btn"></button>
   </div>
 </div>
 <div id="mpWaiting" class="screen" style="z-index:50;background:var(--bg)">
@@ -255,9 +272,9 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
 </div>
 <div id="updateNotice" class="overlayNotice" role="alert">
   <div class="card" style="max-width:320px;align-items:center;text-align:center;gap:12px">
-    <div style="font-size:18px;font-weight:700">New version available</div>
-    <div style="font-size:15px;opacity:.85">VEIN was updated. Refresh to load the new mine and keep your streak.</div>
-    <button id="updateReloadBtn" class="btn btnBig" style="font-size:18px;padding:12px 24px">Refresh</button>
+    <div style="font-size:18px;font-weight:700" data-i18n="update.title">New version available</div>
+    <div style="font-size:15px;opacity:.85" data-i18n="update.body">VEIN was updated. Refresh to load the new mine and keep your streak.</div>
+    <button id="updateReloadBtn" class="btn btnBig" data-i18n="update.btn" style="font-size:18px;padding:12px 24px">Refresh</button>
   </div>
 </div>
 <div id="toast"></div>
@@ -268,7 +285,7 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
       <svg width="28" height="28" viewBox="0 0 12 12"><polygon points="6,1 11,11 1,11" fill="#E4572E" stroke="#fff" stroke-width="1"/></svg>
       <svg width="28" height="28" viewBox="0 0 12 12"><polygon points="6,1 11,11 1,11" fill="#E4572E" stroke="#fff" stroke-width="1"/></svg>
       <span style="font-size:22px;color:#F5C518;margin-left:4px">→</span>
-      <span style="font-size:18px;font-weight:800;color:#F5C518">x2</span>
+      <span style="font-size:18px;font-weight:800;color:#F5C518">×2</span>
     </div>
     <div style="display:flex;align-items:center;justify-content:center;gap:6px;opacity:0.5;text-decoration:line-through">
       <svg width="28" height="28" viewBox="0 0 12 12"><polygon points="6,1 11,11 1,11" fill="#E4572E" stroke="#fff" stroke-width="1"/></svg>

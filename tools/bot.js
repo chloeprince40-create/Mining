@@ -10,6 +10,13 @@ export { greedyRun, greedyMove };
 const COLS = CONFIG.cols;
 const PLANNER_DEPTH = 7;
 
+// Energy a full passage through a tile costs. Rocks take two hits and then the
+// miner steps into the empty cell, so both hits plus the step are charged.
+function passCost(tile) {
+  if (tile === T.ROCK) return CONFIG.cost.rock * 2 + CONFIG.cost.empty;
+  return CONFIG.cost[kindOf(tile)] || 1;
+}
+
 // Mined cells inside the 8-row lookahead window are kept in two 28-bit masks,
 // so the memo key is exact for the search tree.
 function windowMask(mined, rootRow) {
@@ -61,7 +68,7 @@ function searchValue(seed, row, col, energy, cc, cl, mined, depthLeft, rootRow, 
         else nhi |= bit;
       }
     }
-    let ne = energy - (CONFIG.cost[kindOf(tile)] || 1);
+    let ne = energy - passCost(tile);
     let ncc = cc;
     let ncl = cl;
     let gain = 0;
@@ -124,7 +131,7 @@ export function plannerMove(state) {
         else hi |= bit;
       }
     }
-    let ne = state.energy - CONFIG.cost[kindOf(tile)];
+    let ne = state.energy - passCost(tile);
     let ncc = state.chain.color;
     let ncl = state.chain.len;
     let gain = 0;

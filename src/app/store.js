@@ -23,6 +23,7 @@ function defaults() {
   return {
     pid: uuid(),
     country: null,
+    lang: null,
     mute: false,
     tutorialDone: false,
     streak: { last: null, n: 0 },
@@ -39,6 +40,7 @@ function sanitize(raw) {
   const out = { ...d };
   if (typeof raw.pid === 'string' && /^[0-9a-f-]{36}$/i.test(raw.pid)) out.pid = raw.pid;
   if (typeof raw.country === 'string') out.country = raw.country;
+  if (raw.lang === 'en' || raw.lang === 'es' || raw.lang === 'pt' || raw.lang === 'fr') out.lang = raw.lang;
   out.mute = !!raw.mute;
   out.tutorialDone = !!raw.tutorialDone;
   if (raw.streak && typeof raw.streak === 'object') {

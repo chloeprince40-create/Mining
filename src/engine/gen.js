@@ -97,10 +97,6 @@ function buildChunk(seed, k) {
         const p = Math.min(CONFIG.rock.max, CONFIG.rock.base + CONFIG.rock.perRow * row);
         if (h01(seed, 'r', row, col) < p) t = T.ROCK;
       }
-      if (t === T.DIRT && row > CONFIG.safeRows + 2) {
-        const hp = Math.min(CONFIG.hardRock.max, CONFIG.hardRock.base + CONFIG.hardRock.perRow * row);
-        if (h01(seed, 'h', row, col) < hp) t = T.HARDROCK;
-      }
       base[idx] = t;
     }
   }
@@ -111,19 +107,6 @@ function buildChunk(seed, k) {
     const row = k === 0 ? 4 + Math.floor(rb() * 11) : k * ROWS + 2 + Math.floor(rb() * 13);
     const col = Math.floor(rb() * COLS);
     if (row > CONFIG.safeRows && row > 0) base[(row - k * ROWS) * COLS + col] = T.BATTERY;
-  }
-
-  // Boosts: speed pick, shield, magnet, doubler, bomb. Grow with depth.
-  const boostTypes = [T.SPEEDPICK, T.SHIELD, T.MAGNET, T.DOUBLER, T.BOMB];
-  const rb2 = rng(seed, 'boost', k);
-  const nBoosts = Math.min(4, 1 + Math.floor(k / 2));
-  for (let i = 0; i < nBoosts; i++) {
-    const row = k === 0 ? 5 + Math.floor(rb2() * 10) : k * ROWS + 3 + Math.floor(rb2() * 12);
-    const col = Math.floor(rb2() * COLS);
-    if (row > CONFIG.safeRows && row > 0 && row < (k + 1) * ROWS) {
-      const bt = base[(row - k * ROWS) * COLS + col];
-      if (bt === T.DIRT) base[(row - k * ROWS) * COLS + col] = boostTypes[Math.floor(rb2() * boostTypes.length)];
-    }
   }
 
   // Tutorial overrides (section 5).

@@ -10,7 +10,7 @@ export function dailySalt(date) {
   const hit = saltCache.get(date);
   if (hit !== undefined) return hit;
   let salt = 0;
-  for (let i = 0; i <= 8; i++) {
+  for (let i = 0; i < 32; i++) {
     salt = i;
     const state = greedyRun(dailySeed(date, salt));
     if (state.score >= CONFIG.gate.greedyMin && state.score <= CONFIG.gate.greedyMax) break;

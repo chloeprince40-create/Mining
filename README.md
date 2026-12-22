@@ -2,7 +2,22 @@
 
 VEIN is a free one-thumb browser game for phones. You dig down a daily mine, collect gems in chains, manage energy, and compete by country. No ads, no accounts, no payments.
 
-Live: https://vein-7uzt2z.freebuff.site · Privacy: https://vein-7uzt2z.freebuff.site/privacy.html
+Live: https://vein-7uzt2z.freebuff.site · How to play: https://vein-7uzt2z.freebuff.site/how-to-play.html · Privacy: https://vein-7uzt2z.freebuff.site/privacy.html
+
+## Current rules (ruleVersion 20)
+
+One mine a day, three tries, three moves: left, right or down. Six tile types only:
+
+| Tile | Effect |
+|---|---|
+| Dirt / empty | 1 energy |
+| Rock | 2 hits, 2 energy per hit; the miner stays in place until it breaks |
+| Lava | 5 energy, breaks the gem chain |
+| Battery | 1 energy, restores +15 energy (max 60) |
+| Red gem | 1 energy, builds the red chain |
+| Blue gem | 1 energy, builds the blue chain |
+
+A chain of 5 matching gems pays x2 points; a chain of 10 pays x3. Starting energy is 50. There are no random events, boosts, cave-ins or hard rock in the daily ranked ruleset. The game is localized in English, Spanish, Portuguese (Brazil) and French.
 
 ## Install and run locally
 
@@ -24,6 +39,7 @@ npm test
 Runs every file in `test/`:
 
 - `engine.test.js`, `loop.test.js`, `pass34.test.js`, `render.test.js` — engine, loop, robustness and renderer checks.
+- `i18n.test.js` — localization coverage and language cycling.
 - `worker.test.js` — Worker API checks against an in-memory SQLite D1 adapter (`node:sqlite`, Node 24+).
 
 ## Backend API
@@ -56,7 +72,9 @@ Deploy `dist/manifest.json` with the Sites tooling. `CONFIG.ruleVersion` in `src
 node tools/balance.js
 ```
 
-Runs the bots on 1000 seeds and writes `balance/report.md`. Current config gate values are `gate.greedyMin` = 200 and `gate.greedyMax` = 400 (see `src/engine/config.js`). `balance/report.md` is a historical ruleVersion 6 snapshot (energyStart 35); see `DECISIONS.md` for why its numbers are not the current tuning.
+Runs the bots on 1000 seeds and writes `balance/report.md`. Current config gate values are `gate.greedyMin` = 300 and `gate.greedyMax` = 900 (see `src/engine/config.js`), re-tuned for ruleVersion 20 after removing cave-ins; `dailySalt` searches salts 0..31 for a daily seed inside that window. `balance/report.md` is a historical ruleVersion 6 snapshot (energyStart 35); see `DECISIONS.md` for why its numbers are not the current tuning.
+
+Note: `tools/bot.js` approximates a rock as a single pass costing two hits plus the step, so its planner numbers are directional only. The runtime gate uses `src/engine/greedy.js`, which simulates real engine states.
 
 ## CI
 
