@@ -617,7 +617,7 @@ export class Renderer {
           ctx.fillRect(x, y, T, T);
           ctx.restore();
         }
-        // Falling rock: a loose boulder hanging from the mine roof, dust below it,
+        // Falling rock: a jagged boulder hanging from the mine roof, dust below it,
         // and the shadow of where it will land. No glow, no fire colours.
         if (tile === T.ROCKFALL && !(state.mined && state.mined.has(row * 7 + col)) && !(state.rubble && state.rubble.has(row * 7 + col))) {
           ctx.save();
@@ -629,76 +629,104 @@ export class Renderer {
           // drop animation
           let dropY = 0;
           let puff = 0;
-          const drop = this.rockDrops.find(d => d.row === row && d.col === col);
+          const drop = this.rockDrops.find((d) => d.row === row && d.col === col);
           if (drop) {
             const prog = Math.min(1, (now - drop.start) / 250);
             dropY = prog * T * 0.9;
             puff = prog;
           }
-          const bx = x + T / 2 + tremble;
-          const by = y + dropY;
-          // shadow on the cell floor: it will land here
-          ctx.fillStyle = 'rgba(0,0,0,0.5)';
+          // roof band the boulder hangs from
+          ctx.fillStyle = '#241b14';
           ctx.beginPath();
-          if (ctx.ellipse) ctx.ellipse(bx, y + T * 0.91, T * 0.3, T * 0.07, 0, 0, Math.PI * 2);
-          else ctx.arc(bx, y + T * 0.91, T * 0.16, 0, Math.PI * 2);
-          ctx.fill();
-          // dust falling from the boulder
-          const dustCount = adjacent ? 7 : 4;
-          for (let i = 0; i < dustCount; i++) {
-            const phase = ((now / 430) + i * 0.26 + col * 0.13) % 1;
-            const dx = bx + Math.sin(i * 2.3 + col) * T * 0.13;
-            const dy = y + T * (0.5 + phase * 0.38);
-            ctx.fillStyle = 'rgba(216,208,194,' + (0.55 * (1 - phase)).toFixed(3) + ')';
-            ctx.fillRect(dx, dy, Math.max(1, T * 0.035), Math.max(1, T * 0.035));
-          }
-          ctx.save(); ctx.translate(0, dropY);
-          const rw = T * 0.42, rh = T * 0.5;
-          const g2 = ctx.createLinearGradient(bx, y, bx, y + rh);
-          g2.addColorStop(0, '#7b7065');
-          g2.addColorStop(0.5, '#584e45');
-          g2.addColorStop(1, '#2f2a25');
-          ctx.fillStyle = g2;
-          ctx.beginPath();
-          ctx.moveTo(bx - rw, y - T * 0.02);
-          ctx.lineTo(bx + rw, y - T * 0.02);
-          ctx.quadraticCurveTo(bx + rw * 0.98, y + rh * 0.66, bx + rw * 0.34, y + rh * 0.92);
-          ctx.quadraticCurveTo(bx + rw * 0.05, y + rh * 1.04, bx - rw * 0.3, y + rh * 0.9);
-          ctx.quadraticCurveTo(bx - rw * 0.97, y + rh * 0.62, bx - rw, y - T * 0.02);
+          ctx.moveTo(x, y);
+          ctx.lineTo(x + T, y);
+          ctx.lineTo(x + T, y + T * 0.1);
+          ctx.lineTo(x + T * 0.8, y + T * 0.13);
+          ctx.lineTo(x + T * 0.55, y + T * 0.09);
+          ctx.lineTo(x + T * 0.3, y + T * 0.14);
+          ctx.lineTo(x, y + T * 0.09);
           ctx.closePath();
           ctx.fill();
-          // light on the upper edge where it meets the roof
-          ctx.strokeStyle = 'rgba(255,232,196,0.22)';
-          ctx.lineWidth = Math.max(1, T * 0.025);
+          // shadow on the cell floor: the boulder will land here
+          ctx.fillStyle = 'rgba(0,0,0,0.55)';
           ctx.beginPath();
-          ctx.moveTo(bx - rw, y);
-          ctx.lineTo(bx + rw, y);
+          if (ctx.ellipse) ctx.ellipse(x + T * 0.5 + tremble, y + T * 0.93, T * 0.31, T * 0.065, 0, 0, Math.PI * 2);
+          else ctx.arc(x + T * 0.5 + tremble, y + T * 0.93, T * 0.16, 0, Math.PI * 2);
+          ctx.fill();
+          // dust falling from the boulder
+          const dustCount = adjacent ? 7 : 5;
+          for (let i = 0; i < dustCount; i++) {
+            const phase = ((now / 460) + i * 0.21 + col * 0.13) % 1;
+            const dx = x + T * (0.34 + 0.32 * ((i % 3) / 2)) + tremble + Math.sin(i * 2.1 + col) * T * 0.05;
+            const dy = y + T * (0.52 + phase * 0.4);
+            ctx.fillStyle = 'rgba(222,213,198,' + (0.62 * (1 - phase)).toFixed(3) + ')';
+            ctx.fillRect(dx, dy, Math.max(1, T * 0.03), Math.max(1, T * 0.03));
+          }
+          ctx.save();
+          ctx.translate(0, dropY);
+          const by = y;
+          // boulder: jagged bottom, hanging from the roof
+          const bpts = [[-0.44, 0.02], [-0.46, 0.2], [-0.38, 0.32], [-0.26, 0.4], [-0.13, 0.36], [0, 0.47], [0.13, 0.37], [0.27, 0.42], [0.38, 0.31], [0.45, 0.18], [0.44, 0.02]];
+          const g2 = ctx.createLinearGradient(x + T * 0.15, by, x + T * 0.85, by + T * 0.45);
+          g2.addColorStop(0, '#9b8d80');
+          g2.addColorStop(0.45, '#6f6257');
+          g2.addColorStop(1, '#3d352e');
+          ctx.fillStyle = g2;
+          ctx.beginPath();
+          for (let i = 0; i < bpts.length; i++) {
+            const px = x + T * bpts[i][0] + tremble;
+            const py = by + T * bpts[i][1];
+            if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(12,10,8,0.9)';
+          ctx.lineWidth = Math.max(1, T * 0.02);
           ctx.stroke();
+          // lighter stone facet on the upper left
+          ctx.fillStyle = 'rgba(196,182,166,0.26)';
+          ctx.beginPath();
+          ctx.moveTo(x + T * -0.4 + tremble, by + T * 0.05);
+          ctx.lineTo(x + tremble, by + T * 0.07);
+          ctx.lineTo(x + T * -0.1 + tremble, by + T * 0.33);
+          ctx.lineTo(x + T * -0.34 + tremble, by + T * 0.27);
+          ctx.closePath();
+          ctx.fill();
           // cracks
-          ctx.strokeStyle = 'rgba(16,13,11,0.85)';
-          ctx.lineWidth = Math.max(1, T * 0.028);
+          ctx.strokeStyle = 'rgba(10,8,6,0.85)';
+          ctx.lineWidth = Math.max(1, T * 0.03);
           ctx.lineCap = 'round';
           ctx.beginPath();
-          ctx.moveTo(bx - rw * 0.35, y + T * 0.05);
-          ctx.lineTo(bx - rw * 0.05, y + rh * 0.5);
-          ctx.lineTo(bx - rw * 0.3, y + rh * 0.86);
-          ctx.moveTo(bx - rw * 0.05, y + rh * 0.5);
-          ctx.lineTo(bx + rw * 0.45, y + rh * 0.4);
+          ctx.moveTo(x + T * 0.12 + tremble, by + T * 0.06);
+          ctx.lineTo(x + T * 0.22 + tremble, by + T * 0.26);
+          ctx.lineTo(x + T * 0.1 + tremble, by + T * 0.36);
+          ctx.moveTo(x + T * 0.22 + tremble, by + T * 0.26);
+          ctx.lineTo(x + T * 0.36 + tremble, by + T * 0.22);
+          ctx.moveTo(x + T * 0.62 + tremble, by + T * 0.05);
+          ctx.lineTo(x + T * 0.58 + tremble, by + T * 0.28);
           ctx.stroke();
+          // small chip about to drop
+          ctx.fillStyle = '#4a4139';
+          ctx.beginPath();
+          ctx.moveTo(x + T * 0.52 + tremble, by + T * 0.4);
+          ctx.lineTo(x + T * 0.6 + tremble, by + T * 0.41);
+          ctx.lineTo(x + T * 0.57 + tremble, by + T * 0.47);
+          ctx.closePath();
+          ctx.fill();
           ctx.restore();
           // dust puff on landing
           if (puff >= 0.95) {
             ctx.fillStyle = 'rgba(216,208,194,0.6)';
             ctx.beginPath();
-            if (ctx.ellipse) ctx.ellipse(bx, y + T * 0.95, T * 0.35, T * 0.12, 0, 0, Math.PI * 2);
-            else ctx.arc(bx, y + T * 0.95, T * 0.2, 0, Math.PI * 2);
+            if (ctx.ellipse) ctx.ellipse(x + T * 0.5 + tremble, y + T * 0.95, T * 0.35, T * 0.12, 0, 0, Math.PI * 2);
+            else ctx.arc(x + T * 0.5 + tremble, y + T * 0.95, T * 0.2, 0, Math.PI * 2);
             ctx.fill();
           }
           // quiet danger pulse on the cell edge (dust red, never fire)
-          const pulse = 0.13 + 0.09 * Math.sin(now / 320 + row + col);
-          ctx.strokeStyle = 'rgba(214,96,70,' + pulse.toFixed(3) + ')';
-          ctx.lineWidth = Math.max(1.5, T * 0.05);
-          ctx.strokeRect(x + 1, y + 1, T - 2, T - 2);
+          const pulse = 0.2 + 0.12 * Math.sin(now / 300 + row + col);
+          ctx.strokeStyle = 'rgba(222,110,80,' + pulse.toFixed(3) + ')';
+          ctx.lineWidth = Math.max(1.5, T * 0.045);
+          ctx.strokeRect(x + 2, y + 2, T - 4, T - 4);
           ctx.restore();
         }
         // Rock damage cracks (2-4 hits total). More hits = more cracks/chips.
