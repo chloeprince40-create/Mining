@@ -450,6 +450,8 @@ function refreshHome() {
   ui.setAttemptDots(used);
   ui.setBest(day.best || 0);
   ui.setStreak(S.streak.n);
+  const mineEl = $('homeMine');
+  if (mineEl) mineEl.textContent = i18n.t('home.mine', { n: dayNumber(date) });
   const playBtn = $('playBtn');
   if (playBtn) {
     if (used >= CONFIG.maxAttempts) {
@@ -465,14 +467,24 @@ function refreshHome() {
   if (flagEl) {
     flagEl.innerHTML = '';
     const fi = country ? flagImg(country) : null;
-    if (fi) flagEl.appendChild(fi);
-    else flagEl.innerHTML = ui.icon('globe', 18);
+    if (fi) {
+      flagEl.appendChild(fi);
+      const code = document.createElement('span');
+      code.textContent = country;
+      code.style.marginLeft = '4px';
+      flagEl.appendChild(code);
+      flagEl.style.display = '';
+    } else {
+      flagEl.innerHTML = ui.icon('globe', 18);
+      flagEl.style.display = '';
+    }
   }
   const rankEl = $('homeRank');
-  if (rankEl) rankEl.innerHTML = '';
-  if (rankEl) {
-    rankEl.innerHTML = '';
-  }
+  if (rankEl) { rankEl.innerHTML = ''; rankEl.style.display = 'none'; }
+  const streakEl = $('streak');
+  if (streakEl) streakEl.style.display = S.streak.n > 0 ? '' : 'none';
+  const bestEl = $('best');
+  if (bestEl) bestEl.style.display = (day.best || 0) > 0 ? '' : 'none';
   updateCountdown();
   // fetch country rank
   if (country) {
@@ -480,6 +492,7 @@ function refreshHome() {
       const rEl = $('homeRank');
       if (!rEl) return;
       renderRankSlot(rEl, data, country);
+      if (rEl.textContent && rEl.textContent.trim()) rEl.style.display = '';
     }).catch(() => {});
   }
 }
@@ -487,14 +500,15 @@ function refreshHome() {
 function updateCountdown() {
   const date = todayUtc();
   const day = S.days[date] || { attempts: [] };
+  const end = Date.parse(date + 'T00:00:00Z') + 86400000;
+  const ms = Math.max(0, end - Date.now());
+  const h = Math.floor(ms / 3600000);
+  const m = Math.floor((ms % 3600000) / 60000);
+  const t = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
   if ((day.attempts || []).length >= CONFIG.maxAttempts) {
-    const end = Date.parse(date + 'T00:00:00Z') + 86400000;
-    const ms = end - Date.now();
-    const h = Math.floor(ms / 3600000);
-    const m = Math.floor((ms % 3600000) / 60000);
-    ui.setCountdown(`${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
+    ui.setCountdown(`${i18n.t('home.mine', { n: dayNumber(date) })} · ${t}`);
   } else {
-    ui.setCountdown('');
+    ui.setCountdown(`⏱ ${t}`);
   }
 }
 
