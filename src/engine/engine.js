@@ -75,7 +75,7 @@ export function bank(state) {
   const events = [];
   if (state.over) return events;
   if (state.chain && state.chain.len > 0) {
-    const bonus = Math.round((state.chain.value || 0) * 0.75);
+    const bonus = Math.round((state.chain.value || 0) * 1.0);
     state.score += bonus;
     state.chains.push({ color: state.chain.color, len: state.chain.len });
     events.push({ type: 'bank', len: state.chain.len, pts: bonus, bonus });
