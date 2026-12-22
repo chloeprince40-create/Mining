@@ -462,7 +462,7 @@ function refreshHome() {
   const twistEl = $('homeTwist');
   if (twistEl) twistEl.textContent = 'Twist: ' + dailyTwist(date);
   const tb = $('twistBadge');
-  if (tb) { tb.innerHTML = ui.icon('lava', 14) + ' ' + dailyTwist(date); tb.style.display = 'block'; }
+  if (tb) { tb.innerHTML = ui.icon('lava', 16); tb.title = dailyTwist(date); tb.style.display = 'block'; }
   const playBtn = $('playBtn');
   if (playBtn) {
     if (used >= CONFIG.maxAttempts) {
@@ -612,8 +612,10 @@ function startRun(practice) {
   const lrb0 = $('legendRunBtn');
   if (lrb0) lrb0.style.display = '';
   const bankBtn0 = $('bankBtn');
-  if (bankBtn0) bankBtn0.style.display = '';
-  if (bankBtn0) bankBtn0.textContent = 'Bank';
+  if (bankBtn0) { bankBtn0.style.display = 'block'; bankBtn0.textContent = 'Bank +0'; bankBtn0.style.opacity = '0.55'; bankBtn0.disabled = true; }
+  if (!S.dailyGoal || S.dailyGoal.date !== todayUtc()) S.dailyGoal = { banked: 0, items: 0, date: todayUtc() };
+  const gb = $('goalBar');
+  if (gb) { gb.style.display = 'block'; gb.textContent = 'Goal: bank 3 gems (' + S.dailyGoal.banked + '/3), use 1 item (' + S.dailyGoal.items + '/1)'; }
   const tp2 = $('tutorialPrompt');
   if (tp2) tp2.style.display = 'none';
   const ts = $('tutorialSkip');
@@ -647,6 +649,11 @@ function applyBankEvents(ev) {
   if (!ev || !ev.length) return;
   for (const e of ev) {
     if (e.type === 'bank') {
+      if (!S.dailyGoal) S.dailyGoal = { banked: 0, items: 0, date: todayUtc() };
+      S.dailyGoal.banked = (S.dailyGoal.banked || 0) + 1;
+      persist();
+      const gb = $('goalBar');
+      if (gb) gb.textContent = 'Goal: bank 3 gems (' + S.dailyGoal.banked + '/3), use 1 item (' + (S.dailyGoal.items || 0) + '/1)';
       try { ui.toast('Banked ' + (e.pts || 0) + ' pts'); } catch {}
       if (renderer && typeof renderer.notifyScorePop === 'function') renderer.notifyScorePop(e.pts || 0, game.state.row, game.state.col);
     }
@@ -954,6 +961,11 @@ function applyMove(dir, auto = false) {
       // pts live on the gem event, not the move event
       // find the miner's current tile for the popup position
       renderer.notifyScorePop(e.pts, game.state.row, game.state.col);
+      if (e.len === 5 || e.len === 10 || e.len === 15) {
+        try { ui.toast('Chain ' + e.len + '! Keep going!'); } catch {}
+        try { renderer.notifyFloat('CHAIN ' + e.len + '!', game.state.row, game.state.col, '#ffde5c', 1200); } catch {}
+        haptic([20, 30, 20]);
+      }
       if (!S.bankHintShown) {
         S.bankHintShown = true;
         persist();
@@ -989,8 +1001,16 @@ function applyMove(dir, auto = false) {
     if (e.type === 'shield') { try { ui.toast('Shield: blocks one lava hit'); } catch {} ; try { audio.soundPickup(); } catch {} }
     if (e.type === 'magnet') { try { ui.toast('Magnet: pulls nearby gems for 5 moves'); } catch {} ; try { audio.soundPickup(); } catch {} }
     if (e.type === 'doubler') { try { ui.toast('Doubler: next 3 gems score x2'); } catch {} ; try { audio.soundPickup(); } catch {} }
+    if (e.type === 'doubled') { try { renderer.notifyFloat('x2', game.state.row, game.state.col, '#ffde5c', 700); } catch {} }
     if (e.type === 'bomb') { try { ui.toast('Bomb: clears rocks around you'); } catch {} ; try { audio.soundPickup(); } catch {} }
     if (e.type === 'speedPick') { try { ui.toast('Speed pick: faster swings'); } catch {} ; try { audio.soundPickup(); } catch {} }
+    if (e.type === 'shield' || e.type === 'magnet' || e.type === 'doubler' || e.type === 'bomb' || e.type === 'speedPick') {
+      if (!S.dailyGoal) S.dailyGoal = { banked: 0, items: 0, date: todayUtc() };
+      S.dailyGoal.items = (S.dailyGoal.items || 0) + 1;
+      persist();
+      const gb = $('goalBar');
+      if (gb) gb.textContent = 'Goal: bank 3 gems (' + (S.dailyGoal.banked || 0) + '/3), use 1 item (' + S.dailyGoal.items + '/1)';
+    }
     if (e.type === 'shieldBlock') { try { ui.toast('Shield blocked'); } catch {} }
     if (e.type === 'blocked') {
       // tiny shake
@@ -1487,6 +1507,10 @@ function renderDeadCard() {
     const nChains = chains.length;
     const nGems = chains.reduce((a, c) => a + (c.len || 0), 0);
     bd.textContent = i18n.t('dead.breakdown', { gems: nGems, chains: nChains });
+    const bestScore = S.best || 0;
+    const missed = Math.max(0, bestScore - game.state.score);
+    if (missed > 0) bd.textContent += ' · So close: ' + missed + ' pts to beat your best';
+    if (game.state.longest) bd.textContent += ' · Best chain ' + game.state.longest;
   }
   const triesEl = $('deadTries');
   if (triesEl) {

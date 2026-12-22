@@ -616,7 +616,7 @@ export class Renderer {
       ctx.fillRect(0, Math.max(0, topH - T * 0.6), W, T * 0.6);
     }
     const firstRow = Math.ceil((camY + 130) / T);
-    const lastRow = firstRow + Math.ceil((H - 130 - 104) / T);
+    const lastRow = firstRow + Math.ceil((H - 130 - 150) / T);
     const lavaBase = Math.floor(now / 300) % 6;
 
     // previous tunnel faint line
@@ -667,6 +667,32 @@ export class Renderer {
         }
         if (!sprite) sprite = this.sprites.empty;
         if (sprite) ctx.drawImage(sprite, x, y, T, T);
+        if (tile === 3 && !(state.mined && state.mined.has(row * 7 + col))) {
+          ctx.save();
+          const cx = x + T / 2; const cy = y + T * 0.5;
+          const g = ctx.createRadialGradient(cx, cy, T * 0.05, cx, cy, T * 0.7);
+          g.addColorStop(0, 'rgba(255,220,120,0.9)');
+          g.addColorStop(0.4, 'rgba(255,90,20,0.75)');
+          g.addColorStop(1, 'rgba(160,30,0,0.9)');
+          ctx.fillStyle = g;
+          ctx.fillRect(x, y, T, T);
+          ctx.strokeStyle = 'rgba(255,200,100,0.85)';
+          ctx.lineWidth = Math.max(1.5, T * 0.05);
+          ctx.beginPath();
+          for (let xx = 0; xx <= T; xx += 4) {
+            const yy = y + T * 0.35 + Math.sin((now + (x + xx) * 3) / 180) * (T * 0.08);
+            if (xx === 0) ctx.moveTo(x + xx, yy); else ctx.lineTo(x + xx, yy);
+          }
+          ctx.stroke();
+          // bubbles
+          ctx.fillStyle = 'rgba(255,240,180,0.7)';
+          for (let b = 0; b < 3; b++) {
+            const bx = x + T * (0.25 + b * 0.25);
+            const by = y + T * (0.6 + Math.sin((now + b * 90) / 200) * 0.12);
+            ctx.beginPath(); ctx.arc(bx, by, Math.max(1, T * 0.04), 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.restore();
+        }
         // Lava glow pulse (makes danger obvious)
         if (tile === T.LAVA && !(state.mined && state.mined.has(row * 7 + col)) && !(state.rubble && state.rubble.has(row * 7 + col))) {
           const pulse = 0.45 + 0.25 * Math.sin(now / 180 + col * 0.7 + row * 0.3);
