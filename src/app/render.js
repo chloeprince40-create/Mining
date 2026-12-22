@@ -36,9 +36,10 @@ export class Renderer {
     const w = window.innerWidth;
     const h = window.innerHeight;
     this.T = Math.floor(Math.min(w, 560) / 7);
-    if (this.T < 64) this.T = 64;
+    if (this.T < 40) this.T = 40;
     this.cssW = this.T * 7;
-    this.cssH = h - 30;
+    // Reserve the bottom stack: HUD (72px) + the Bank/message row (60px).
+    this.cssH = Math.max(200, h - 132);
     this.canvas.style.width = this.cssW + 'px';
     this.canvas.style.height = this.cssH + 'px';
     this.canvas.style.left = (w - this.cssW) / 2 + 'px';

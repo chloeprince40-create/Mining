@@ -115,7 +115,7 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
 .homeFooter{display:flex;gap:16px;align-items:center;justify-content:center;margin-top:4px}
 .homeFooter a{font-size:16px;color:var(--muted);text-decoration:underline;font-weight:700}
 .privacyLink{margin-top:2px;font-size:16px;opacity:.65;color:var(--text);text-decoration:underline;pointer-events:auto}
-.chainStrip { position: fixed; bottom: 68px; left: 12px; transform: none; z-index: 5; padding: 6px 10px; background: rgba(20,14,10,0.9); border: 1px solid rgba(245,197,24,0.35); border-radius: 999px; font-size: 13px; font-weight: 800; color: #fff; pointer-events: none; display: none; max-width: calc(100% - 140px); text-align: center; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow:0 6px 16px rgba(0,0,0,.35); }
+.chainStrip { position: fixed; bottom: 68px; left: 12px; transform: none; z-index: 5; padding: 6px 10px; background: rgba(20,14,10,0.9); border: 1px solid rgba(245,197,24,0.35); border-radius: 999px; font-size: 14px; font-weight: 800; color: #fff; pointer-events: none; display: none; max-width: calc(100% - 152px); text-align: center; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow:0 6px 16px rgba(0,0,0,.35); }
 
 /* Dead screen */
 #deadScore{font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;font-size:72px;font-weight:700;line-height:1;color:var(--gold2);text-shadow:0 4px 0 #7a5a00,0 10px 20px rgba(0,0,0,.35)}
@@ -144,7 +144,7 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
 <body>
 <div id="app">
   <div id="chainStrip" class="chainStrip" aria-live="polite"></div>
-  <div id="goalBar" style="position:fixed;bottom:96px;left:12px;z-index:5;padding:6px 10px;background:rgba(20,14,10,0.85);border:1px solid rgba(120,200,255,0.35);border-radius:999px;font-size:12px;font-weight:800;color:#9ad6ff;pointer-events:none;display:none;max-width:calc(100% - 140px)"></div>
+  <div id="goalBar" style="position:fixed;top:40px;left:10px;z-index:5;padding:5px 9px;background:rgba(20,14,10,0.85);border:1px solid rgba(120,200,255,0.35);border-radius:999px;font-size:12px;font-weight:800;color:#9ad6ff;pointer-events:none;display:none;max-width:calc(100% - 20px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div>
   <div id="twistBadge" style="position:fixed;top:6px;left:50%;transform:translateX(-50%);z-index:5;padding:4px 8px;background:rgba(228,87,46,.18);border:1px solid rgba(228,87,46,.35);border-radius:999px;font-size:16px;font-weight:800;color:#ff9a7a;pointer-events:none;display:none"></div>
   <canvas id="canvas"></canvas>
   <div class="hud">
@@ -308,8 +308,8 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
   <!-- Play (canvas only) -->
   <div id="play" class="screen play"></div>
 
-  <button id="legendRunBtn" class="btn" style="position:fixed;bottom:54px;left:10px;z-index:6;padding:8px 12px;font-size:16px;min-width:40px;opacity:.9">?</button>
-  <button id="bankBtn" class="btn btnPrimary" style="position:fixed;bottom:118px;right:12px;z-index:7;padding:10px 14px;font-size:16px;min-width:104px;min-height:48px;opacity:.95;display:none;transition:transform .12s ease">Bank +0</button>
+  <button id="legendRunBtn" class="btn" style="position:fixed;top:6px;left:8px;z-index:7;padding:6px 10px;font-size:15px;min-width:36px;opacity:.85">?</button>
+  <button id="bankBtn" class="btn btnPrimary" style="position:fixed;bottom:62px;right:12px;z-index:7;padding:10px 14px;font-size:16px;min-width:116px;min-height:48px;opacity:.95;display:none;transition:transform .12s ease">Bank +0</button>
 
   <!-- Dead -->
   <div id="dead" class="screen dead">
@@ -385,6 +385,6 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
 <div id="toast"></div>
 <div id="scoreHint" style="position:fixed;inset:0;display:flex;align-items:flex-end;justify-content:center;padding-bottom:74px;z-index:25;pointer-events:none"></div>
 <div id="hand"></div>
-<script type="module">import('/app.4cb42a5717.js').catch(e=>console.error('app load failed',e));</script>
+<script type="module">import('/app.143121b7d8.js').catch(e=>console.error('app load failed',e));</script>
 </body>
 </html>

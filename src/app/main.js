@@ -1666,7 +1666,7 @@ function updateTutorialPrompt() {
   el.textContent = i18n.t(TUTORIAL_PROMPTS[idx]);
   // keep the prompt in the message band above the HUD, never over tiles
   el.style.bottom = 'auto';
-  el.style.top = (window.innerHeight - 110) + 'px';
+  el.style.top = (window.innerHeight - 168) + 'px';
   el.style.display = 'block';
   const cs = document.querySelector('.chainStrip');
   if (cs) cs.style.display = 'none';
