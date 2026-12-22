@@ -57,6 +57,7 @@ export function createState(seedStr, tileAt = getTile) {
     caveIn: false,
     pendingCaveIns: [],
     zone: 0,
+    goals: { collected: 0, maxPerRun: CONFIG.goals ? CONFIG.goals.maxPerRun : 3 },
   };
 }
 
@@ -128,7 +129,11 @@ export function step(state, dir) {
     state.rockHits.delete(key);
     tile = T.EMPTY;
   }
-  state.mined.add(key);
+  // v22: geode treasure — instant bonus
+  if (tile === T.GEODE) {
+    state.score += 50;
+    events.push({ type: 'geode', bonus: 50 });
+  }
 
   state.row = nr;
   state.col = nc;

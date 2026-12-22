@@ -28,4 +28,8 @@ export const CONFIG = {
   // The daily rules no longer emit random events, boosts or cave-ins.
   zones: [{ name: 'Shallow', fromRow: 0 }],
   gate: { greedyMin: 300, greedyMax: 900 },
+  // v22: mini-goals give players short-term objectives per mine
+  goals: { maxPerRun: 3, requiredForNextMine: 1 },
+  // geode treasure tile: rare bonus reward (1% per row deepened)
+  geodeChance: 0.01,
 };

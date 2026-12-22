@@ -299,6 +299,7 @@ export class Renderer {
       { key: 'magnet', color: '#9b59b6', sym: '🧲' },
       { key: 'doubler', color: '#E4572E', sym: '×2' },
       { key: 'bomb', color: '#555', sym: '💣' },
+    { key: 'geode', color: '#FFD700', sym: '◇' },
     ];
     for (const bd of boostDefs) {
       const c = off(T, T);
@@ -625,6 +626,7 @@ export class Renderer {
         else if (tile === 10) sprite = this.sprites.magnet;
         else if (tile === 11) sprite = this.sprites.doubler;
         else if (tile === 12) sprite = this.sprites.bomb;
+        else if (tile === 13) sprite = this.sprites.geode;
         // rubble from a cave-in fall stays as rock until dug
         if (state.rubble && state.rubble.has(row * 7 + col)) {
           sprite = this.sprites.rubble;

@@ -3,7 +3,7 @@
 import { CONFIG } from './config.js';
 import { rng, h01 } from './rng.js';
 
-export const T = { EMPTY: 0, DIRT: 1, ROCK: 2, LAVA: 3, BATTERY: 4, GEM0: 5, GEM1: 6, HARDROCK: 7, SPEEDPICK: 8, SHIELD: 9, MAGNET: 10, DOUBLER: 11, BOMB: 12 };
+export const T = { EMPTY: 0, DIRT: 1, ROCK: 2, LAVA: 3, BATTERY: 4, GEM0: 5, GEM1: 6, HARDROCK: 7, SPEEDPICK: 8, SHIELD: 9, MAGNET: 10, DOUBLER: 11, BOMB: 12, GEODE: 13 };
 export const TUTORIAL_SEED = 'vein1|tutorial|0';
 
 export const isGem = (t) => t === T.GEM0 || t === T.GEM1;
@@ -97,11 +97,14 @@ function buildChunk(seed, k) {
         const p = Math.min(CONFIG.rock.max, CONFIG.rock.base + CONFIG.rock.perRow * row);
         if (h01(seed, 'r', row, col) < p) t = T.ROCK;
       }
+      // v22: geode treasure — rare bonus, chance grows with depth beyond row 20
+      const geodeProb = row > 20 ? Math.min(0.25, CONFIG.geodeChance * (row - 20)) : 0;
+      if (t === T.DIRT && geodeProb > 0 && h01(seed, 'ge', row, col) < geodeProb) {
+        t = T.GEODE;
+      }
       base[idx] = t;
     }
   }
-
-  // 4. Batteries. They overwrite anything.
   const rb = rng(seed, 'b', k);
   for (let i = 0; i < CONFIG.batteriesPerChunk; i++) {
     const row = k === 0 ? 4 + Math.floor(rb() * 11) : k * ROWS + 2 + Math.floor(rb() * 13);

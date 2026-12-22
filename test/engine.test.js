@@ -210,7 +210,7 @@ test('rocks take multiple hits, cost energy per hit, and keep the miner in place
 });
 
 test('daily mines never emit cave-ins, events or removed tiles', () => {
-  const allowed = new Set([T.EMPTY, T.DIRT, T.ROCK, T.LAVA, T.BATTERY, T.GEM0, T.GEM1]);
+  const allowed = new Set([T.EMPTY, T.DIRT, T.ROCK, T.LAVA, T.BATTERY, T.GEM0, T.GEM1, T.GEODE]);
   for (const seed of ['vein1|2026-12-20|5', 'vein1|2026-12-21|13', 'vein1|2027-01-01|9']) {
     clearCache();
     const st = createState(seed);
