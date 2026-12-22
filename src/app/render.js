@@ -320,127 +320,39 @@ export class Renderer {
       x.fillText(bd.sym, T / 2, T / 2 + 1);
       this.sprites[bd.key] = c;
     }
-    // lava: molten pool built from layered glow blobs, dark crust plates,
-    // glowing cracks and popping bubbles. 6 frames drift slowly.
-    const lavaFrames = 6;
-    for (let f = 0; f < lavaFrames; f++) {
-      const c = off(T, T);
-      const x = c.getContext('2d');
-      // dark rock bed underneath the flow
-      const bed = x.createLinearGradient(0, 0, T, T);
-      bed.addColorStop(0, '#1a0402');
-      bed.addColorStop(1, '#0a0101');
-      x.fillStyle = bed;
-      x.fillRect(0, 0, T, T);
-      // swirling molten blobs
-      const blobs = [
-        { cx: 0.35, cy: 0.4, r: 0.45, color: '#b22222' },
-        { cx: 0.65, cy: 0.6, r: 0.4, color: '#ff6a00' },
-        { cx: 0.5, cy: 0.25, r: 0.35, color: '#ff8c00' },
-        { cx: 0.25, cy: 0.7, r: 0.3, color: '#ffc300' },
-      ];
-      x.globalCompositeOperation = 'lighter';
-      for (let i = 0; i < blobs.length; i++) {
-        const b = blobs[i];
-        const t = (f / lavaFrames) * Math.PI * 2 + i * 1.1;
-        const bx = (b.cx + 0.08 * Math.cos(t)) * T;
-        const by = (b.cy + 0.08 * Math.sin(t)) * T;
-        const br = b.r * T;
-        const g = x.createRadialGradient(bx, by, 0, bx, by, br);
-        g.addColorStop(0, b.color);
-        g.addColorStop(1, 'rgba(0,0,0,0)');
-        x.fillStyle = g;
-        x.fillRect(0, 0, T, T);
-      }
-      // hot yellow-white core drifting slowly
-      const a = (f / lavaFrames) * Math.PI * 2;
-      const hx = (0.5 + 0.12 * Math.cos(a)) * T;
-      const hy = (0.5 + 0.12 * Math.sin(a)) * T;
-      const core = x.createRadialGradient(hx, hy, 0, hx, hy, T * 0.32);
-      core.addColorStop(0, 'rgba(255,255,230,0.95)');
-      core.addColorStop(0.4, 'rgba(255,200,60,0.85)');
-      core.addColorStop(1, 'rgba(255,120,0,0)');
-      x.fillStyle = core;
-      x.fillRect(0, 0, T, T);
-      x.globalCompositeOperation = 'source-over';
-      // cooled crust plates (irregular polygons, slowly drifting)
-      const plates = [
-        { cx: 0.18, cy: 0.2, size: 0.22, rot: 0.3 },
-        { cx: 0.78, cy: 0.25, size: 0.2, rot: -0.5 },
-        { cx: 0.25, cy: 0.75, size: 0.24, rot: 0.8 },
-        { cx: 0.72, cy: 0.72, size: 0.2, rot: -0.2 },
-        { cx: 0.5, cy: 0.5, size: 0.18, rot: 1 },
-      ];
-      for (let i = 0; i < plates.length; i++) {
-        const pl = plates[i];
-        const drift = (f / lavaFrames) * Math.PI * 2;
-        const px = (pl.cx + 0.04 * Math.cos(drift + i)) * T;
-        const py = (pl.cy + 0.04 * Math.sin(drift + i)) * T;
-        const pr = pl.size * T;
-        x.fillStyle = '#1a0a06';
-        x.beginPath();
-        const nv = 7;
-        for (let v = 0; v < nv; v++) {
-          const ang = (v / nv) * Math.PI * 2 + pl.rot;
-          const rad = pr * (0.7 + 0.3 * Math.sin(v * 2.1 + i));
-          const vx = px + Math.cos(ang) * rad;
-          const vy = py + Math.sin(ang) * rad;
-          if (v === 0) x.moveTo(vx, vy);
-          else x.lineTo(vx, vy);
-        }
-        x.closePath();
-        x.fill();
-      }
-      // glowing cracks between the crust
-      x.strokeStyle = '#ff9f1c';
-      x.lineWidth = 1.6;
-      x.shadowColor = '#ff6a00';
-      x.shadowBlur = T * 0.18;
-      const cracks = [
-        [0.1, 0.3, 0.45, 0.5],
-        [0.45, 0.5, 0.85, 0.25],
-        [0.2, 0.6, 0.5, 0.55],
-        [0.5, 0.55, 0.8, 0.75],
-        [0.3, 0.15, 0.5, 0.5],
-      ];
-      for (const cr of cracks) {
-        x.beginPath();
-        x.moveTo(cr[0] * T, cr[1] * T);
-        x.lineTo(cr[2] * T, cr[3] * T);
-        x.stroke();
-      }
-      x.shadowBlur = 0;
-      // bubbles swelling and popping
-      const bubbles = [
-        { cx: 0.3, cy: 0.35, phase: 0 },
-        { cx: 0.62, cy: 0.45, phase: 1.2 },
-        { cx: 0.45, cy: 0.72, phase: 2.4 },
-        { cx: 0.78, cy: 0.68, phase: 3.6 },
-      ];
-      for (const bb of bubbles) {
-        const pz = (f / lavaFrames) * Math.PI * 2 + bb.phase;
-        const grow = 0.5 + 0.5 * Math.sin(pz);
-        if (grow < 0.15) continue;
-        const br = 1.2 + 2.6 * grow;
-        const bx = bb.cx * T;
-        const by = bb.cy * T;
-        const bg = x.createRadialGradient(bx, by, 0, bx, by, br * 1.6);
-        bg.addColorStop(0, 'rgba(255,250,200,0.95)');
-        bg.addColorStop(0.5, 'rgba(255,180,60,0.9)');
-        bg.addColorStop(1, 'rgba(255,100,0,0)');
-        x.fillStyle = bg;
-        x.beginPath();
-        x.arc(bx, by, br, 0, Math.PI * 2);
-        x.fill();
-      }
-      // warm rim so the tile feels hot, with no hard outline
-      const rim = x.createRadialGradient(T / 2, T / 2, T * 0.35, T / 2, T / 2, T * 0.72);
-      rim.addColorStop(0, 'rgba(0,0,0,0)');
-      rim.addColorStop(1, 'rgba(255,100,0,0.18)');
-      x.fillStyle = rim;
-      x.fillRect(0, 0, T, T);
-      this.sprites['lava' + f] = c;
+    // falling rock: cracked boulder lodged in the roof, with dust and a shadow.
+    const c = off(T, T);
+    const x = c.getContext('2d');
+    // shadow on the tile below
+    x.fillStyle = 'rgba(0,0,0,0.35)';
+    x.beginPath();
+    if (x.ellipse) x.ellipse(T/2, T*0.9, T*0.35, T*0.12, 0, 0, Math.PI*2);
+    else x.arc(T/2, T*0.9, T*0.2, 0, Math.PI*2);
+    x.fill();
+    // boulder
+    const g = x.createRadialGradient(T*0.4, T*0.3, T*0.05, T*0.5, T*0.5, T*0.4);
+    g.addColorStop(0, '#8a8a8a');
+    g.addColorStop(1, '#3a3a3a');
+    x.fillStyle = g;
+    x.beginPath();
+    x.arc(T*0.5, T*0.45, T*0.32, 0, Math.PI*2);
+    x.fill();
+    // cracks
+    x.strokeStyle = '#1a1a1a';
+    x.lineWidth = 1.5;
+    x.beginPath();
+    x.moveTo(T*0.35, T*0.3); x.lineTo(T*0.55, T*0.6);
+    x.moveTo(T*0.5, T*0.25); x.lineTo(T*0.65, T*0.5);
+    x.stroke();
+    // dust specks
+    x.fillStyle = 'rgba(200,200,200,0.5)';
+    for (let i=0;i<6;i++){
+      x.beginPath();
+      x.arc(T*(0.2+Math.random()*0.6), T*(0.7+Math.random()*0.2), 1.2, 0, Math.PI*2);
+      x.fill();
     }
+    this.sprites['rockfall0'] = c;
+
   }
 
   setGame(game) {
@@ -633,7 +545,6 @@ export class Renderer {
     }
     const firstRow = Math.ceil((camY + 130) / T);
     const lastRow = firstRow + Math.ceil((H - 130 - 150) / T);
-    const lavaBase = Math.floor(now / 300) % 6;
 
     // previous tunnel faint line
     if (game.prevTunnel && game.prevTunnel.length) {
@@ -664,8 +575,7 @@ export class Renderer {
         else if (tile === 2) sprite = this.sprites['rock' + (((row + col) % 2) + 2) % 2];
         else if (tile === 7) sprite = this.sprites.hardRock;
         else if (tile === 3) {
-          const lf = (lavaBase + (row * 3 + col * 2)) % 6;
-          sprite = this.sprites['lava' + lf] || this.sprites.lava0;
+          sprite = this.sprites['rockfall0'];
         }
         else if (tile === 4) sprite = this.sprites.battery;
         else if (tile === 5 || tile === 6) sprite = this.sprites['gem' + (tile - 5)];
@@ -730,8 +640,8 @@ export class Renderer {
           }
           ctx.restore();
         }
-        // Lava glow pulse (makes danger obvious)
-        if (tile === T.LAVA && !(state.mined && state.mined.has(row * 7 + col)) && !(state.rubble && state.rubble.has(row * 7 + col))) {
+        // Rockfall pulse (makes danger obvious)
+        if (tile === T.ROCKFALL && !(state.mined && state.mined.has(row * 7 + col)) && !(state.rubble && state.rubble.has(row * 7 + col))) {
           const pulse = 0.45 + 0.25 * Math.sin(now / 180 + col * 0.7 + row * 0.3);
           ctx.save();
           ctx.globalAlpha = pulse;
@@ -1343,24 +1253,6 @@ export class Renderer {
     vig.addColorStop(1, 'rgba(0,0,0,0.45)');
     ctx.fillStyle = vig;
     ctx.fillRect(0, 0, W, H);
-
-    // Rising lava threat: glowing level at the bottom of the mine.
-    const lavaH = Math.max(18, H * 0.12);
-    const lavaG = ctx.createLinearGradient(0, H - lavaH, 0, H);
-    lavaG.addColorStop(0, 'rgba(255,90,20,0)');
-    lavaG.addColorStop(0.4, 'rgba(255,70,10,0.18)');
-    lavaG.addColorStop(1, 'rgba(200,40,0,0.45)');
-    ctx.fillStyle = lavaG;
-    ctx.fillRect(0, H - lavaH, W, lavaH);
-    // flicker line
-    ctx.strokeStyle = 'rgba(255,180,80,0.5)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    for (let x = 0; x <= W; x += 6) {
-      const y = H - lavaH + Math.sin((now + x * 7) / 220) * 3;
-      if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-    }
-    ctx.stroke();
 
     ctx.restore();
   }

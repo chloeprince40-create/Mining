@@ -65,13 +65,13 @@ test('worked example: straight-down gems build one chain and the run keeps going
 
 });
 
-test('worked example: two chains broken by lava', () => {
+test('worked example: two chains broken by rockfall', () => {
   const tileAt = (seed, row, col) => {
     if (col !== 3) return T.DIRT;
     if (row >= 1 && row <= 6) return GEM(0);
-    if (row === 7) return T.LAVA;
+    if (row === 7) return T.ROCKFALL;
     if (row >= 8 && row <= 13) return GEM(0);
-    if (row === 14) return T.LAVA;
+    if (row === 14) return T.ROCKFALL;
     return T.DIRT;
   };
   const st = createState('test', tileAt);
@@ -82,21 +82,21 @@ test('worked example: two chains broken by lava', () => {
   resolveCaveIn(st);
   assert.equal(st.score, 114); // 64 gem points + 50 depth milestone bonus (50m,100m)
   assert.equal(st.over, false);
-  assert.equal(st.energy, CONFIG.energyStart - 20 - 2 * (CONFIG.cost.lava - 1));
+  assert.equal(st.energy, CONFIG.energyStart - 20 - 2 * (CONFIG.cost.rockfall - 1));
   assert.deepEqual(st.chains, [
     { color: 0, len: 6 },
     { color: 0, len: 6 },
   ]);
 });
 
-test('dirt keeps the chain; a different color or lava breaks it', () => {
+test('dirt keeps the chain; a different color or rockfall breaks it', () => {
   const tileAt = (seed, row, col) => {
     if (col !== 3) return T.DIRT;
     if (row === 1) return GEM(0);
     if (row === 2) return T.DIRT;
     if (row === 3) return GEM(0);
     if (row === 4) return GEM(1);
-    if (row === 5) return T.LAVA;
+    if (row === 5) return T.ROCKFALL;
     return T.DIRT;
   };
   const st = createState('test', tileAt);
@@ -142,7 +142,7 @@ test('battery at energy 1 saves the run', () => {
   assert.equal(st.energy, CONFIG.batteryGain);
 });
 
-test('lava is never adjacent and safe start rows hold only dirt and gems', () => {
+test('rockfall is never adjacent and safe start rows hold only dirt and gems', () => {
   const seeds = ['vein1|2026-12-20|0', 'vein1|2026-12-21|0', 'vein1|2027-01-01|0', 'vein1|bal|0'];
   for (const seed of seeds) {
     clearCache();
@@ -155,11 +155,11 @@ test('lava is never adjacent and safe start rows hold only dirt and gems', () =>
     }
     for (let row = 0; row < 160; row++) {
       for (let col = 0; col < CONFIG.cols; col++) {
-        if (getTile(seed, row, col) !== T.LAVA) continue;
-        assert.notEqual(getTile(seed, row, col - 1), T.LAVA);
-        assert.notEqual(getTile(seed, row, col + 1), T.LAVA);
-        assert.notEqual(getTile(seed, row - 1, col), T.LAVA);
-        assert.notEqual(getTile(seed, row + 1, col), T.LAVA);
+        if (getTile(seed, row, col) !== T.ROCKFALL) continue;
+        assert.notEqual(getTile(seed, row, col - 1), T.ROCKFALL);
+        assert.notEqual(getTile(seed, row, col + 1), T.ROCKFALL);
+        assert.notEqual(getTile(seed, row - 1, col), T.ROCKFALL);
+        assert.notEqual(getTile(seed, row + 1, col), T.ROCKFALL);
       }
     }
   }
@@ -211,7 +211,7 @@ test('rocks take multiple hits, cost energy per hit, and keep the miner in place
 });
 
 test('daily mines never emit cave-ins, events or removed tiles', () => {
-  const allowed = new Set([T.EMPTY, T.DIRT, T.ROCK, T.LAVA, T.BATTERY, T.GEM0, T.GEM1, T.GEODE, T.HARDROCK, T.SHIELD, T.MAGNET, T.DOUBLER, T.BOMB, T.SPEEDPICK]);
+  const allowed = new Set([T.EMPTY, T.DIRT, T.ROCK, T.ROCKFALL, T.BATTERY, T.GEM0, T.GEM1, T.GEODE, T.HARDROCK, T.SHIELD, T.MAGNET, T.DOUBLER, T.BOMB, T.SPEEDPICK]);
   for (const seed of ['vein1|2026-12-20|5', 'vein1|2026-12-21|13', 'vein1|2027-01-01|9']) {
     clearCache();
     const st = createState(seed);

@@ -1,6 +1,6 @@
 // VEIN rules engine. Pure: no DOM, no Date, no Math.random.
 // Daily rules (ruleVersion 20+): dig left/right/down, pay energy per dig, chain
-// matching gems. Rocks take two hits, lava breaks chains, batteries restore energy.
+// matching gems. Rocks take two hits, rockfall breaks chains, batteries restore energy.
 import { CONFIG } from './config.js';
 import { T, isGem, gemColor, kindOf, getTile } from './gen.js';
 import { h01 } from './rng.js';
@@ -65,7 +65,7 @@ export function createState(seedStr, tileAt = getTile) {
 export function closeChain(state, events) {
   if (state.chain.len > 0) {
     state.chains.push({ color: state.chain.color, len: state.chain.len });
-    events.push({ type: 'chainBreak', len: state.chain.len });
+    events.push({ type: 'chainBreak', len: state.chain.len, value: state.chain.value || 0 });
   }
   state.chain.color = -1;
   state.chain.len = 0;
@@ -208,13 +208,13 @@ export function step(state, dir) {
     state.chain.value = (state.chain.value || 0) + pts;
     if (len > state.longest) state.longest = len;
     events.push({ type: 'gem', color: c, len, pts });
-  } else if (tile === T.LAVA) {
+  } else if (tile === T.ROCKFALL) {
     if (state.shield && state.shield > 0) {
       state.shield--;
       events.push({ type: 'shieldBlock' });
     } else {
       closeChain(state, events);
-      events.push({ type: 'lava' });
+      events.push({ type: 'rockfall' });
     }
   } else if (tile === T.BATTERY) {
 

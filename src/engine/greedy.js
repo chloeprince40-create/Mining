@@ -34,7 +34,7 @@ export function greedyMove(state) {
     if (gem && state.chain.color !== -1 && !match) s -= 100;
     if (gem && gemColor(tile) === 1) s += 25; // blue gem: 5 free digs
     if (tile === T.BATTERY) s += state.energy < 20 ? 120 : 45;
-    if (tile === T.LAVA) s -= 60;
+    if (tile === T.ROCKFALL) s -= 60;
     if (tile === T.ROCK) {
       // Rocks take 2-4 hits; prefer finishing a nearly-broken rock over starting a fresh one.
       const hits = (state.rockHits && state.rockHits.get(key)) || 0;
@@ -77,7 +77,7 @@ export function greedyRun(seed) {
     const key = nr * CONFIG.cols + nc;
     const mined = state.mined && state.mined.has(key);
     const tile = mined ? 0 : getTile(state.seed, nr, nc);
-    if (tile === T.LAVA && state.chain && state.chain.len > 0) bank(state);
+    if (tile === T.ROCKFALL && state.chain && state.chain.len > 0) bank(state);
     step(state, dir);
     guard++;
   }

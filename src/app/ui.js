@@ -21,7 +21,7 @@ export function icon(name, size) {
     case 'flag': return svg('<path d="M4 21V4"/><path d="M4 4h12l-2 4 2 4H4"/>');
     case 'battery': return svg('<rect x="2" y="7" width="16" height="10" rx="2"/><path d="M22 11v2"/>');
     case 'rock': return svg('<path d="M3 20l4-12 5 6 4-8 5 14z"/>');
-    case 'lava': return svg('<path d="M3 20c2-6 4-4 6-8s4-2 6-6 4 0 6-4"/><path d="M3 20h18"/>');
+    case 'rockfall': return svg('<path d="M3 20l4-12 5 6 4-8 5 14z"/><path d="M6 18l2-4"/>');
     case 'pickaxe': return svg('<path d="M4 20l8-8"/><path d="M12 12l6-6"/><path d="M14 4l6 6"/>');
     case 'energy': return svg('<path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z"/>');
     case 'depth': return svg('<path d="M12 3v18"/><path d="M8 17l4 4 4-4"/>');

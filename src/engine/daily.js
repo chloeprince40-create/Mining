@@ -24,7 +24,7 @@ export function dailyMap(date) {
   return { salt, seed: dailySeed(date, salt) };
 }
 
-const TWISTS = ['gem rush', 'lava rising', 'rock storm', 'power hour'];
+const TWISTS = ['gem rush', 'rockfall rising', 'rock storm', 'power hour'];
 export function dailyTwist(date) {
   // day index from date string
   let idx = 0;

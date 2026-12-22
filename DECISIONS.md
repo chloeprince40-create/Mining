@@ -361,3 +361,10 @@ Known run (tutorial seed `vein1|tutorial|0`, moves down,down,down,right,down):
 - Geode tiles: rare treasure placed only below row 20, 1% chance per row deepened (capped at 0.25); geode pays +50 points when mined.
 - Mini-goals config: { collected, maxPerRun: 3, requiredForNextMine: 1 }.
 - Golden chunk hashes and the greedy gate were recalibrated for the new generation and scoring (gate 250-4000 over the sampled salts).
+
+## Falling rock replaces lava (ruleVersion 25)
+- Hazard tile is now a falling rock: same count, same cost (5 energy), same chain break, shield blocks it.
+- Tile 3 renamed from LAVA to ROCKFALL; all "lava" strings removed from src.
+- Zone "Lava Field" renamed "Rockfall Cavern"; twist "lava rising" renamed "rockfall rising".
+- Bank button now shows "Bank +N" with "take the bonus now" / "dig gems, then bank".
+- Chain break flies a red "-N bonus" and toasts "Chain broken. Bonus lost."

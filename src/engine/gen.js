@@ -3,7 +3,7 @@
 import { CONFIG } from './config.js';
 import { rng, h01 } from './rng.js';
 
-export const T = { EMPTY: 0, DIRT: 1, ROCK: 2, LAVA: 3, BATTERY: 4, GEM0: 5, GEM1: 6, HARDROCK: 7, SPEEDPICK: 8, SHIELD: 9, MAGNET: 10, DOUBLER: 11, BOMB: 12, GEODE: 13 };
+export const T = { EMPTY: 0, DIRT: 1, ROCK: 2, ROCKFALL: 3, BATTERY: 4, GEM0: 5, GEM1: 6, HARDROCK: 7, SPEEDPICK: 8, SHIELD: 9, MAGNET: 10, DOUBLER: 11, BOMB: 12, GEODE: 13 };
 export const TUTORIAL_SEED = 'vein1|tutorial|0';
 
 export const isGem = (t) => t === T.GEM0 || t === T.GEM1;
@@ -13,7 +13,7 @@ export function kindOf(t) {
   if (t === T.EMPTY) return 'empty';
   if (t === T.DIRT) return 'dirt';
   if (t === T.ROCK) return 'rock';
-  if (t === T.LAVA) return 'lava';
+  if (t === T.ROCKFALL) return 'rockfall';
   if (t === T.BATTERY) return 'battery';
   if (t === T.HARDROCK) return 'hardRock';
   if (t === T.SPEEDPICK) return 'speedPick';
@@ -148,18 +148,18 @@ function buildChunk(seed, k) {
     base[4 * COLS + 4] = T.BATTERY;
   }
 
-  // 5. Lava. A candidate must be plain dirt. Final lava has no candidate above
-  // or to the left, so two lava tiles are never adjacent.
+  // 5. Rockfall. A candidate must be plain dirt. Final rockfall has no candidate above
+  // or to the left, so two rockfall tiles are never adjacent.
   const final = base.slice();
-  const lavaRising = twist === 1;
-  const startRow = lavaRising ? 4 : CONFIG.lava.startRow;
+  const rockfallRising = twist === 1;
+  const startRow = rockfallRising ? 4 : CONFIG.rockfall.startRow;
   const cand = (row, col) => {
     if (row < startRow || col < 1 || col > COLS - 2) return false;
     let bt;
     if (row >= k * ROWS && row < k * ROWS + ROWS) bt = base[(row - k * ROWS) * COLS + col];
     else bt = baseTile(seed, row, col);
     if (bt !== T.DIRT) return false;
-    const p = Math.min(CONFIG.lava.max, CONFIG.lava.base + CONFIG.lava.perRow * (row - startRow));
+    const p = Math.min(CONFIG.rockfall.max, CONFIG.rockfall.base + CONFIG.rockfall.perRow * (row - startRow));
     return h01(seed, 'l', row, col) < p;
   };
   for (let rr = 0; rr < ROWS; rr++) {
@@ -167,7 +167,7 @@ function buildChunk(seed, k) {
     if (row < startRow) continue;
     for (let col = 1; col <= COLS - 2; col++) {
       if (cand(row, col) && !cand(row, col - 1) && !cand(row - 1, col)) {
-        final[rr * COLS + col] = T.LAVA;
+        final[rr * COLS + col] = T.ROCKFALL;
       }
     }
   }

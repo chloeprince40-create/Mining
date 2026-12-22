@@ -293,7 +293,7 @@ function paintLegend() {
     else if (kind === 'dirt') spr = sprites.dirt0;
     else if (kind === 'rock') spr = sprites.rock0;
     else if (kind === 'hardRock') spr = sprites.hardRock;
-    else if (kind === 'lava') spr = sprites.lava0;
+    else if (kind === 'rockfall') spr = sprites.rockfall0;
     else if (kind === 'battery') spr = sprites.battery;
     else if (kind === 'gem0') spr = sprites.gem0;
     else if (kind === 'gem1') spr = sprites.gem1;
@@ -462,7 +462,7 @@ function refreshHome() {
   const twistEl = $('homeTwist');
   if (twistEl) twistEl.textContent = 'Twist: ' + dailyTwist(date);
   const tb = $('twistBadge');
-  if (tb) { tb.innerHTML = ui.icon('lava', 16); tb.title = dailyTwist(date); tb.style.display = 'block'; }
+  if (tb) { tb.innerHTML = ui.icon('rockfall', 16); tb.title = dailyTwist(date); tb.style.display = 'block'; }
   const playBtn = $('playBtn');
   if (playBtn) {
     if (used >= CONFIG.maxAttempts) {
@@ -612,7 +612,7 @@ function startRun(practice) {
   const lrb0 = $('legendRunBtn');
   if (lrb0) lrb0.style.display = '';
   const bankBtn0 = $('bankBtn');
-  if (bankBtn0) { bankBtn0.style.display = 'block'; bankBtn0.textContent = 'Bank +0'; bankBtn0.style.opacity = '0.55'; bankBtn0.disabled = false; bankBtn0.dataset.empty = '1'; }
+  if (bankBtn0) { bankBtn0.style.display = 'block'; bankBtn0.innerHTML = 'Bank +0<br><span style="font-size:11px;opacity:.8">dig gems, then bank</span>'; bankBtn0.style.opacity = '0.55'; bankBtn0.disabled = false; bankBtn0.dataset.empty = '1'; }
   if (!S.dailyGoal || S.dailyGoal.date !== todayUtc()) S.dailyGoal = { banked: 0, items: 0, date: todayUtc() };
   const gb = $('goalBar');
   if (gb) { gb.style.display = 'block'; gb.textContent = 'Goal: bank 3 gems (' + S.dailyGoal.banked + '/3), use 1 item (' + S.dailyGoal.items + '/1)'; }
@@ -974,9 +974,10 @@ function applyMove(dir, auto = false) {
     }
     if (e.type === 'move' && e.tile === 4) audio.soundBattery();
     if (e.type === 'move' && e.tile === 3) {
-      audio.soundLava();
+      audio.soundRockfall();
       renderer.notifyShake();
       haptic(40);
+      try { ui.toast('Falling rock! -5 energy, chain lost'); } catch {}
       renderer.notifyFloat('-5⚡', game.state.row, game.state.col, '#ff8a3a', 900);
       renderer.notifyFloat('CHAIN BROKEN', game.state.row, game.state.col - 0.001, '#ffcc66', 900);
     }
@@ -993,12 +994,14 @@ function applyMove(dir, auto = false) {
     if (e.type === 'chainBreak') {
       audio.soundChainBreak();
       haptic(game.state.chains.length >= 2 ? [20, 30, 20] : 5);
+      try { ui.toast('Chain broken. Bonus lost.'); } catch {}
+      try { renderer.notifyFloat('-' + (e.value || 0) + ' bonus', game.state.row, game.state.col, '#ff5a5a', 900); } catch {}
     }
     if (e.type === 'zone') {
       try { ui.toast(e.name); } catch {}
       renderer.notifyFloat(e.name, game.state.row, game.state.col, '#ffde5c', 1200);
     }
-    if (e.type === 'shield') { try { ui.toast('Shield: blocks one lava hit'); } catch {} ; try { audio.soundPickup(); } catch {} }
+    if (e.type === 'shield') { try { ui.toast('Shield: blocks one falling rock'); } catch {} ; try { audio.soundPickup(); } catch {} }
     if (e.type === 'magnet') { try { ui.toast('Magnet: pulls nearby gems for 5 moves'); } catch {} ; try { audio.soundPickup(); } catch {} }
     if (e.type === 'doubler') { try { ui.toast('Doubler: next 3 gems score x2'); } catch {} ; try { audio.soundPickup(); } catch {} }
     if (e.type === 'doubled') { try { renderer.notifyFloat('x2', game.state.row, game.state.col, '#ffde5c', 700); } catch {} }
@@ -1062,7 +1065,7 @@ function applyMove(dir, auto = false) {
   const bankBtnHud = $('bankBtn');
   if (bankBtnHud) {
     const bonus = Math.round((game.state.chain.value || 0) * 1.0);
-    bankBtnHud.textContent = bonus > 0 ? ('Bank +' + bonus + ' bonus') : 'Bank +0';
+    bankBtnHud.innerHTML = bonus > 0 ? ('Bank +' + bonus + '<br><span style="font-size:11px;opacity:.85">take the bonus now</span>') : ('Bank +0<br><span style="font-size:11px;opacity:.8">dig gems, then bank</span>');
     bankBtnHud.style.opacity = bonus > 0 ? '1' : '0.55';
     bankBtnHud.disabled = false;
     if (bonus > 0) delete bankBtnHud.dataset.empty; else bankBtnHud.dataset.empty = '1';
@@ -1721,7 +1724,7 @@ function startTutorial() {
   const lrb2 = $('legendRunBtn');
   if (lrb2) lrb2.style.display = '';
   const bankBtnT = $('bankBtn');
-  if (bankBtnT) { bankBtnT.style.display = 'block'; bankBtnT.textContent = 'Bank +0'; bankBtnT.style.opacity = '0.55'; bankBtnT.disabled = false; bankBtnT.dataset.empty = '1'; }
+  if (bankBtnT) { bankBtnT.style.display = 'block'; bankBtnT.innerHTML = 'Bank +0<br><span style="font-size:11px;opacity:.8">dig gems, then bank</span>'; bankBtnT.style.opacity = '0.55'; bankBtnT.disabled = false; bankBtnT.dataset.empty = '1'; }
   const gbT = $('goalBar');
   if (gbT) gbT.style.display = 'none';
   renderer.setGame(game);
