@@ -57,7 +57,7 @@ test('worked example: straight-down gems build one chain and the run keeps going
     step(st, 2);
   }
   resolveCaveIn(st);
-  assert.equal(st.score, 179);
+  assert.equal(st.score, 229); // 179 gem points + 50 depth milestone bonus (50m,100m)
   assert.equal(st.longest, 12);
   assert.equal(st.depth, 20);
   assert.equal(st.over, false, 'no cave-in: only energy or being stuck ends a run');
@@ -79,7 +79,7 @@ test('worked example: two chains broken by lava', () => {
     step(st, 2);
   }
   resolveCaveIn(st);
-  assert.equal(st.score, 64);
+  assert.equal(st.score, 114); // 64 gem points + 50 depth milestone bonus (50m,100m)
   assert.equal(st.over, false);
   assert.equal(st.energy, CONFIG.energyStart - 20 - 2 * (CONFIG.cost.lava - 1));
   assert.deepEqual(st.chains, [
@@ -176,21 +176,37 @@ test('no move after the run ended', () => {
   assert.equal(st.moves.length, movesBefore);
 });
 
-test('rocks take two hits, cost energy per hit, and keep the miner in place until broken', () => {
+test('rocks take multiple hits, cost energy per hit, and keep the miner in place until broken', () => {
   const tileAt = (seed, row, col) => (row === 1 && col === 3 ? T.ROCK : T.DIRT);
   const st = createState('rock', tileAt);
   const e0 = st.energy;
-  const ev1 = step(st, 2);
-  assert.ok(ev1.some((e) => e.type === 'rockHit' && e.hits === 1));
-  assert.ok(ev1.some((e) => e.type === 'blocked'));
-  assert.equal(st.row, 0, 'first hit does not move the miner');
-  assert.equal(st.energy, e0 - CONFIG.cost.rock);
-  assert.equal(st.moves.length, 0);
-  const ev2 = step(st, 2);
-  assert.ok(ev2.some((e) => e.type === 'move'));
+  let hits = 0;
+  let hp = 0;
+  let moved = false;
+  while (!moved && hits < 10) {
+    const ev = step(st, 2);
+    const hit = ev.find((e) => e.type === 'rockHit');
+    if (hit) {
+      hits = hit.hits;
+      hp = hit.hp;
+      if (hit.hits < hit.hp) {
+        assert.equal(st.row, 0, 'miner stays in place until rock breaks');
+        assert.ok(ev.some((e) => e.type === 'blocked'));
+        assert.equal(st.moves.length, 0);
+      } else {
+        assert.ok(ev.some((e) => e.type === 'move'));
+        moved = true;
+      }
+    } else if (ev.some((e) => e.type === 'move')) {
+      moved = true;
+    }
+  }
+  assert.ok(moved, 'rock eventually breaks');
+  assert.ok(hits >= 2 && hits <= 4, 'rock hp in 2-4 range');
+  assert.equal(hits, hp);
   assert.equal(st.row, 1);
-  assert.equal(st.energy, e0 - CONFIG.cost.rock * 2 - CONFIG.cost.empty);
   assert.equal(st.moves.length, 1);
+  assert.equal(st.energy, e0 - CONFIG.cost.rock * hits - CONFIG.cost.empty);
 });
 
 test('daily mines never emit cave-ins, events or removed tiles', () => {
@@ -328,15 +344,21 @@ test('daily salt is deterministic and in range', () => {
   assert.ok(st.score >= CONFIG.gate.greedyMin && st.score <= CONFIG.gate.greedyMax);
 });
 
-test('rock cost: energy is charged per hit and the rock opens on the second hit', () => {
+test('rock cost: energy is charged per hit and the rock opens on the final hit', () => {
   const tileAt = (seed, row, col) => (row === 1 && col === 3 ? T.ROCK : (row === 0 ? T.EMPTY : T.DIRT));
   const st = createState('vanish', tileAt);
   const e0 = st.energy;
-  step(st, 2);
-  assert.equal(st.row, 0);
-  assert.equal(st.energy, e0 - CONFIG.cost.rock);
-  step(st, 2);
+  let hits = 0;
+  let hp = 0;
+  while (st.row === 0 && hits < 10) {
+    const ev = step(st, 2);
+    const hit = ev.find((e) => e.type === 'rockHit');
+    if (hit) { hits = hit.hits; hp = hit.hp; }
+    else break;
+  }
   assert.equal(st.row, 1);
   assert.equal(st.col, 3);
-  assert.ok(st.energy < e0 - CONFIG.cost.rock);
+  assert.ok(hits >= 2 && hits <= 4);
+  assert.equal(hits, hp);
+  assert.equal(st.energy, e0 - CONFIG.cost.rock * hits - CONFIG.cost.empty);
 });

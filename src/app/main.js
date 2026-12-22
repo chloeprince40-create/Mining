@@ -925,6 +925,8 @@ function applyMove(dir, auto = false) {
       audio.soundLava();
       renderer.notifyShake();
       haptic(40);
+      renderer.notifyFloat('-5⚡', game.state.row, game.state.col, '#ff8a3a', 900);
+      renderer.notifyFloat('CHAIN BROKEN', game.state.row, game.state.col - 0.001, '#ffcc66', 900);
     }
     if (e.type === 'caveIn') {
       audio.soundRunEnd();
@@ -948,8 +950,19 @@ function applyMove(dir, auto = false) {
       audio.soundRock();
       renderer.notifyShake();
       haptic(15);
+      // Show damage feedback at the rock tile (in front of miner)
+      let rr = game.state.row, cc = game.state.col;
+      if (dir === 0) cc--; else if (dir === 1) cc++; else rr++;
+      renderer.notifyFloat('-2⚡', rr, cc, '#ffcf6a', 700);
+      if (e.hp) renderer.notifyFloat(e.hits + '/' + e.hp, rr, cc, '#ffffff', 700);
     }
     if (e.type === 'battery') audio.soundBattery();
+    if (e.type === 'milestone') {
+      audio.soundGem(0, 5);
+      renderer.notifyFloat('+' + e.bonus + ' DEPTH BONUS', game.state.row, game.state.col, '#7dffb0', 1100);
+      try { ui.toast((e.depth * CONFIG.metersPerRow) + 'm! +' + e.bonus); } catch {}
+      haptic([20,30,20]);
+    }
   }
   if (ev.some((e) => e.type === 'blocked')) {
     // shake small

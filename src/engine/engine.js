@@ -3,9 +3,16 @@
 // matching gems. Rocks take two hits, lava breaks chains, batteries restore energy.
 import { CONFIG } from './config.js';
 import { T, isGem, gemColor, kindOf, getTile } from './gen.js';
+import { h01 } from './rng.js';
 
 const COLS = CONFIG.cols;
-const ROCK_HITS = 2;
+
+export function rockHpAt(seed, row, col) {
+  // Tutorial stays simple/predictable.
+  if (seed === 'vein1|tutorial|0') return 2;
+  // Deterministic: 2, 3, or 4 hits depending on position.
+  return 2 + Math.floor(h01(seed, 'rhp', row, col) * 3);
+}
 
 export function zoneFor(row) {
   const zones = CONFIG.zones || [];
@@ -105,13 +112,14 @@ export function step(state, dir) {
     tile = state.tileAt(state.seed, nr, nc);
   }
 
-  // Rocks take two hits. Each hit costs energy; the miner stays put until it breaks.
+  // Rocks take 2-4 hits. Each hit costs energy; the miner stays put until it breaks.
   if (tile === T.ROCK) {
     let hits = state.rockHits.get(key) || 0;
+    const hp = rockHpAt(state.seed, nr, nc);
     state.energy -= CONFIG.cost.rock;
     hits++;
-    events.push({ type: 'rockHit', hits });
-    if (hits < ROCK_HITS) {
+    events.push({ type: 'rockHit', hits, hp });
+    if (hits < hp) {
       state.rockHits.set(key, hits);
       events.push({ type: 'blocked' });
       endIfDrained(state, events);
@@ -124,8 +132,18 @@ export function step(state, dir) {
 
   state.row = nr;
   state.col = nc;
+  const prevDepth = state.depth;
   if (nr > state.depth) state.depth = nr;
   state.moves.push(dir);
+  // Depth milestone bonus: gives a reason to keep digging deeper.
+  const milestoneStep = 10; // rows (50m)
+  const prevMs = Math.floor(prevDepth / milestoneStep);
+  const newMs = Math.floor(state.depth / milestoneStep);
+  if (newMs > prevMs) {
+    const bonus = 25 * (newMs - prevMs);
+    state.score += bonus;
+    events.push({ type: 'milestone', depth: state.depth, bonus });
+  }
 
   // 3. Energy cost.
   const cost = CONFIG.cost[kindOf(tile)] || 1;
@@ -221,7 +239,8 @@ export function hasLegalMove(state) {
     if (tile === T.ROCK) {
       // A rock hit costs energy and leaves the miner in place until the rock breaks.
       const hits = (state.rockHits && state.rockHits.get(key)) || 0;
-      const last = hits + 1 >= ROCK_HITS;
+      const hp = rockHpAt(state.seed, nr, nc);
+      const last = hits + 1 >= hp;
       const total = last ? cost + CONFIG.cost.empty : cost;
       if (last ? state.energy - total >= 0 : state.energy - total > 0) return true;
       continue;

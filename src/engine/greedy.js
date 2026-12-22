@@ -1,6 +1,6 @@
 // Deterministic greedy bot. Shared by the runtime daily quality gate and tools.
 import { CONFIG } from './config.js';
-import { createState, step, multFor } from './engine.js';
+import { createState, step, multFor, rockHpAt } from './engine.js';
 import { T, isGem, gemColor, kindOf, getTile } from './gen.js';
 
 const COLS = CONFIG.cols;
@@ -36,10 +36,12 @@ export function greedyMove(state) {
     if (tile === T.BATTERY) s += state.energy < 20 ? 120 : 45;
     if (tile === T.LAVA) s -= 60;
     if (tile === T.ROCK) {
-      // First hit only dents the rock and keeps us in place; second opens it.
+      // Rocks take 2-4 hits; prefer finishing a nearly-broken rock over starting a fresh one.
       const hits = (state.rockHits && state.rockHits.get(key)) || 0;
-      s -= hits === 0 ? 9 : 3;
-      if (state.energy <= CONFIG.cost.rock) s -= 1000;
+      const hp = rockHpAt(state.seed, nr, nc);
+      const remaining = hp - hits;
+      s -= remaining >= 3 ? 14 : remaining === 2 ? 9 : 3;
+      if (state.energy <= CONFIG.cost.rock * remaining) s -= 1000;
     }
     s -= (CONFIG.cost[kindOf(tile)] || 1) * 3;
     // Lookahead: prefer moves that set up a matching gem next.

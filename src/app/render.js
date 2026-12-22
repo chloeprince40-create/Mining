@@ -646,19 +646,47 @@ export class Renderer {
           ctx.fillRect(x - T * 0.2, y - T * 0.2, T * 1.4, T * 1.4);
           ctx.restore();
         }
-        // Half-broken rock: show a clear crack so the first hit reads as progress.
-        if (tile === 2 && state.rockHits && state.rockHits.get(row * 7 + col)) {
+        // Rock damage cracks (2-4 hits total). More hits = more cracks/chips.
+        const rh = (tile === T.ROCK && state.rockHits && state.rockHits.get(row * 7 + col)) || 0;
+        if (tile === T.ROCK && rh > 0) {
+          const hp = rockHpAt(state.seed, row, col);
           ctx.save();
-          ctx.strokeStyle = 'rgba(15,15,15,0.9)';
+          ctx.strokeStyle = 'rgba(20,15,10,0.92)';
           ctx.lineWidth = Math.max(2, T * 0.06);
           ctx.lineCap = 'round';
           ctx.beginPath();
-          ctx.moveTo(x + T * 0.38, y + T * 0.14);
-          ctx.lineTo(x + T * 0.56, y + T * 0.46);
-          ctx.lineTo(x + T * 0.4, y + T * 0.86);
-          ctx.moveTo(x + T * 0.56, y + T * 0.46);
-          ctx.lineTo(x + T * 0.82, y + T * 0.62);
+          ctx.moveTo(x + T * 0.30, y + T * 0.18);
+          ctx.lineTo(x + T * 0.52, y + T * 0.45);
+          ctx.lineTo(x + T * 0.36, y + T * 0.84);
           ctx.stroke();
+          if (rh >= 2) {
+            ctx.beginPath();
+            ctx.moveTo(x + T * 0.52, y + T * 0.45);
+            ctx.lineTo(x + T * 0.82, y + T * 0.30);
+            ctx.moveTo(x + T * 0.52, y + T * 0.45);
+            ctx.lineTo(x + T * 0.78, y + T * 0.72);
+            ctx.stroke();
+          }
+          if (rh >= 3) {
+            ctx.beginPath();
+            ctx.moveTo(x + T * 0.18, y + T * 0.58);
+            ctx.lineTo(x + T * 0.44, y + T * 0.62);
+            ctx.lineTo(x + T * 0.62, y + T * 0.84);
+            ctx.stroke();
+          }
+          ctx.fillStyle = 'rgba(0,0,0,0.28)';
+          for (let i = 0; i < rh; i++) {
+            ctx.fillRect(x + T * (0.2 + i * 0.14), y + T * (0.72 - i * 0.08), T * 0.08, T * 0.06);
+          }
+          const badge = rh + '/' + hp;
+          ctx.font = 'bold ' + Math.max(10, Math.floor(T * 0.28)) + 'px system-ui';
+          ctx.textAlign = 'right';
+          ctx.textBaseline = 'bottom';
+          ctx.fillStyle = 'rgba(0,0,0,0.55)';
+          const bw = (ctx.measureText ? ctx.measureText(badge).width : badge.length * 7) + 6;
+          ctx.fillRect(x + T - bw - 3, y + T - Math.max(14, T * 0.32) - 2, bw, Math.max(14, T * 0.3));
+          ctx.fillStyle = '#ffd86a';
+          ctx.fillText(badge, x + T - 5, y + T - 3);
           ctx.restore();
         }
         // crack overlay: only tiles 2 moves (or fewer) from falling are marked
@@ -1044,85 +1072,30 @@ export class Renderer {
 
     // low-energy pulse indicator handled by DOM; nothing here.
 
-    // cave roof: dark rock ceiling pinned under the top bar, visible at every depth
-    const bandH2 = T * 1.1;
-    let roofTop2 = 8;
-    try {
-      const cRect = this.canvas.getBoundingClientRect();
-      const safeTop = (window.safeAreaInsets && window.safeAreaInsets.top) || 0;
-      roofTop2 = Math.max(8, safeTop + 4);
-    } catch {}
-    const topY2 = roofTop2;
-    const bottomY2 = roofTop2 + bandH2;
-    // dark rock base
-    ctx.fillStyle = '#2a1e16';
-    ctx.fillRect(0, topY2, W, bandH2 + T * 0.8);
-    // texture
-    ctx.fillStyle = 'rgba(0,0,0,0.28)';
-    for (let i = 0; i < 50; i++) {
-      const px = (i * 37 + 11) % W;
-      const py = topY2 + (i * 23 + 7) % (bandH2 + T * 0.5);
-      ctx.fillRect(px, py, 2, 2);
+    // Surface ceiling: only show when near the mine entrance (not pinned weirdly when deep)
+    if (camY < T * 2.5) {
+      const surfY = -camY; // world row 0 top
+      // sky/ground band above mine
+      const skyH = Math.max(0, surfY);
+      if (skyH > 0) {
+        const sky = ctx.createLinearGradient(0, 0, 0, skyH);
+        sky.addColorStop(0, '#6b8fb3');
+        sky.addColorStop(1, '#3f5f7a');
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, W, skyH);
+      }
+      // grass/ground strip
+      ctx.fillStyle = '#5a7a32';
+      ctx.fillRect(0, surfY - 8, W, 10);
+      ctx.fillStyle = '#3f5a22';
+      ctx.fillRect(0, surfY - 2, W, 4);
+      // small sign
+      ctx.fillStyle = 'rgba(0,0,0,0.25)';
+      ctx.font = 'bold ' + Math.max(10, Math.floor(T*0.28)) + 'px system-ui';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(255,255,255,0.75)';
+      ctx.fillText('▼ MINE', W/2, Math.max(12, surfY - 14));
     }
-    ctx.fillStyle = 'rgba(255,255,255,0.05)';
-    for (let i = 0; i < 25; i++) {
-      const px = (i * 53 + 19) % W;
-      const py = topY2 + (i * 29 + 5) % (bandH2 + T * 0.5);
-      ctx.fillRect(px, py, 2, 1);
-    }
-    // jagged rock edge
-    ctx.fillStyle = '#2a1e16';
-    ctx.beginPath();
-    ctx.moveTo(0, topY2);
-    ctx.lineTo(W, topY2);
-    ctx.lineTo(W, bottomY2);
-    for (let i = 7; i >= 0; i--) {
-      const x = i * T;
-      const jag = (0.35 + 0.45 * Math.abs(Math.sin(i * 1.7 + 1.3))) * 0.45 * T;
-      ctx.lineTo(x, bottomY2 + jag);
-    }
-    ctx.lineTo(0, bottomY2);
-    ctx.closePath();
-    ctx.fill();
-    // edge highlight
-    ctx.strokeStyle = 'rgba(255,255,255,0.06)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(0, bottomY2);
-    for (let i = 0; i <= 7; i++) {
-      const x = i * T;
-      const jag = (0.35 + 0.45 * Math.abs(Math.sin(i * 1.7 + 1.3))) * 0.45 * T;
-      ctx.lineTo(x, bottomY2 + jag);
-    }
-    ctx.stroke();
-    // cracks
-    const crackW = Math.min(4, 1 + (state.depth || 0) * 0.12);
-    ctx.strokeStyle = 'rgba(10,8,6,0.9)';
-    ctx.lineWidth = crackW + 1;
-    for (let i = 0; i < 2; i++) {
-      const x = (2 + i * 3) * T;
-      ctx.beginPath();
-      ctx.moveTo(x, topY2);
-      ctx.lineTo(x + (i % 2 ? 10 : -10), bottomY2 + 8);
-      ctx.stroke();
-    }
-    // faint crack glow
-    ctx.strokeStyle = 'rgba(245,197,24,0.12)';
-    ctx.lineWidth = 1;
-    for (let i = 0; i < 2; i++) {
-      const x = (2 + i * 3) * T;
-      ctx.beginPath();
-      ctx.moveTo(x, topY2);
-      ctx.lineTo(x + (i % 2 ? 10 : -10), bottomY2 + 8);
-      ctx.stroke();
-    }
-
-    // light from the roof
-    const light = ctx.createLinearGradient(0, topY2 + bandH2, 0, topY2 + bandH2 + T * 4);
-    light.addColorStop(0, 'rgba(255,247,214,0.07)');
-    light.addColorStop(1, 'rgba(255,247,214,0)');
-    ctx.fillStyle = light;
-    ctx.fillRect(0, topY2 + bandH2, W, T * 4);
 
     // falling rocks (cave-in): heavy angular dark-grey chunk
     for (let i = this.rockFalls.length - 1; i >= 0; i--) {
