@@ -8,6 +8,7 @@ import * as net from './net.js';
 import * as share from './share.js';
 import * as audio from './audio.js';
 import * as ui from './ui.js';
+import * as analytics from './analytics.js';
 import { Renderer } from './render.js';
 import { initInput } from './input.js';
 
@@ -15,6 +16,8 @@ const $ = ui.$;
 let S = store.load();
 let renderer = null;
 let game = null; // { state, practice, date, salt, moves, prevTunnel, tutorial, endedAt }
+let latestSummary = null; // last verified score summary for the current run
+let updateReloading = false;
 let mpRoomId = null;
 let mpPollTimer = null;
 let mpWaitingShown = false;
@@ -111,14 +114,88 @@ function renderRankSlot(el, data, country) {
     r.textContent = '#' + (ranked.length + 1) + ' of ' + (ranked.length + 1) + ' · avg ' + Math.round(own.avg || 0);
     el.appendChild(r);
   } else if (own) {
+    // Positive framing while the player base is small: never "few players today".
+    const n = own.n || 0;
     const r = document.createElement('span');
-    r.textContent = 'Few players today';
+    r.textContent = n + (n === 1 ? ' player' : ' players') + ' today · avg ' + Math.round(own.avg || 0);
     el.appendChild(r);
   } else {
     const r = document.createElement('span');
-    r.textContent = 'Few players today';
+    r.textContent = 'Be the first from ' + (country || 'your country') + ' today';
     el.appendChild(r);
   }
+}
+
+function triggerUpdateRequired(auto) {
+  analytics.track('update_required');
+  if (auto && !updateReloading) {
+    let last = 0;
+    try {
+      last = Number(sessionStorage.getItem('vein:reloaded') || 0);
+    } catch {}
+    if (Date.now() - last > 60000) {
+      updateReloading = true;
+      refreshApp();
+      return;
+    }
+  }
+  const el = $('updateNotice');
+  if (el) el.classList.add('active');
+}
+
+async function refreshApp() {
+  try {
+    if ('serviceWorker' in navigator && navigator.serviceWorker.getRegistrations) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      for (const r of regs) await r.unregister();
+    }
+  } catch {}
+  try {
+    if (globalThis.caches && caches.keys) {
+      const keys = await caches.keys();
+      for (const k of keys) await caches.delete(k);
+    }
+  } catch {}
+  try {
+    sessionStorage.setItem('vein:reloaded', String(Date.now()));
+  } catch {}
+  try {
+    const url = new URL(location.href);
+    url.searchParams.set('v', String(Date.now()));
+    location.replace(url.toString());
+  } catch {}
+}
+
+function setupMpVisibility(enabled) {
+  for (const id of ['mpBtn', 'mpJoinCodeBtn', 'mpAgainBtn', 'mpRow']) {
+    const el = $(id);
+    if (el) el.style.display = enabled ? '' : 'none';
+  }
+  const box = $('roomCountryBox');
+  if (box) box.style.display = enabled ? '' : 'none';
+}
+
+function renderDeadSummary(res) {
+  const dr = $('deadRank');
+  if (!dr) return;
+  dr.innerHTML = '';
+  const ctry = S.country;
+  if (ctry) {
+    const fi = flagImg(ctry);
+    if (fi) dr.appendChild(fi);
+  }
+  const bits = [];
+  if (res && res.ok) {
+    if (Number.isFinite(res.percentile)) bits.push('Top ' + Math.max(1, 100 - res.percentile) + '% today');
+    if (res.playersToday) bits.push(res.playersToday + (res.playersToday === 1 ? ' player' : ' players'));
+    if (res.countryRank) bits.push('Country #' + res.countryRank);
+    if (res.globalRank) bits.push('World #' + res.globalRank);
+  } else if (S.country) {
+    bits.push('Score saved · ranking when online');
+  }
+  const s = document.createElement('span');
+  s.textContent = bits.join(' · ');
+  dr.appendChild(s);
 }
 
 function ensureAudio() {
@@ -133,6 +210,7 @@ function noteRenderError(e) {
   renderErrorCount++;
   try { console.error(e); } catch {}
   try { ui.toast('Something went wrong, continue'); } catch {}
+  analytics.track('render_error', { message: String((e && e.message) || e).slice(0, 120) });
 }
 
 function startLoop() {
@@ -219,8 +297,11 @@ function paintLegend() {
     else if (kind === 'battery') spr = sprites.battery;
     else if (kind === 'gem0') spr = sprites.gem0;
     else if (kind === 'gem1') spr = sprites.gem1;
-    else if (kind === 'gem2') spr = sprites.gem2;
-    else if (kind === 'gem3') spr = sprites.gem3;
+    else if (kind === 'speedPick') spr = sprites.speedPick;
+    else if (kind === 'shield') spr = sprites.shield;
+    else if (kind === 'magnet') spr = sprites.magnet;
+    else if (kind === 'doubler') spr = sprites.doubler;
+    else if (kind === 'bomb') spr = sprites.bomb;
     else if (kind === 'rubble') spr = sprites.rubble;
     else if (kind === 'cracked') spr = sprites.rock0;
     else if (kind === 'outline') {
@@ -445,6 +526,8 @@ function startRun(practice) {
     S.run = { date: 'practice', salt: 0, practice: true, moves: '' };
     persist();
   }
+  latestSummary = null;
+  analytics.track('run_start', { mode: practice ? 'practice' : 'daily' });
   mode = 'play';
   ui.showScreen('play');
   const hudEl2 = document.querySelector('.hud');
@@ -619,6 +702,7 @@ function startMpGame(seed, roomId) {
 }
 
 async function handleMultiplayer() {
+  if (!net.mpEnabled()) return;
   if (!S.tutorialDone) {
     startTutorial();
     return;
@@ -672,6 +756,7 @@ async function handleMultiplayer() {
 }
 
 async function handleJoinWithCode(codeArg) {
+  if (!net.mpEnabled()) return;
   const code = String(codeArg || '').trim();
   if (!code) {
     const m = $('joinCodeMsg');
@@ -864,6 +949,7 @@ function applyMove(dir, auto = false) {
     if (game.tutorialStep >= (game.tutorialSeq || []).length) {
       S.tutorialDone = true;
       persist();
+      analytics.track('tutorial_complete');
       setTimeout(goHome, 600);
       return;
     }
@@ -953,7 +1039,13 @@ function onRunEnd() {
   if (!game.practice && !game.tutorial) {
     updateStreak(game.date);
   }
-  // submit score if ranked and attempts used? submit best attempt
+  analytics.track('run_end', {
+    mode: game.tutorial ? 'tutorial' : game.multiplayer ? 'mp' : game.practice ? 'practice' : 'daily',
+    score: Number(game.state.score) || 0,
+    depth: (Number(game.state.depth) || 0) * CONFIG.metersPerRow,
+    moves: Array.isArray(game.moves) ? game.moves.length : 0,
+  });
+  // submit score if ranked
   if (!game.practice && !game.tutorial) {
     submitBestIfNeeded();
   }
@@ -1291,35 +1383,11 @@ function renderDeadCard() {
   if (dr && game && game.multiplayer) {
     renderRoomStandings();
   } else if (dr) {
-    dr.innerHTML = '';
-    const ctry = S.country;
-    if (ctry) {
-      const fi = flagImg(ctry);
-      if (fi) dr.appendChild(fi);
-      const s = document.createElement('span');
-      s.textContent = ' ...';
-      dr.appendChild(s);
-      net.fetchDaily(game.date || todayUtc()).then((data) => {
-        if (!dr) return;
-        dr.innerHTML = '';
-        const fi2 = flagImg(ctry);
-        if (fi2) dr.appendChild(fi2);
-        const countries = (data && data.countries) || [];
-        const ranked = countries.filter((c) => (c.n || 0) >= ((data && data.minPlayers) || 5)).slice().sort((a, b) => (b.shrunk || b.avg || 0) - (a.shrunk || a.avg || 0));
-        const idx = ranked.findIndex((c) => c.c === ctry);
-        const own = countries.find((c) => c.c === ctry);
-        const rankText = document.createElement('span');
-        const minP = (data && data.minPlayers) || 5;
-        if (own && idx >= 0) {
-          rankText.textContent = ' #' + (idx + 1) + ' of ' + ranked.length + ' · avg ' + Math.round(own.shrunk != null ? own.shrunk : (own.avg || 0));
-        } else if (own && (own.n || 0) >= minP) {
-          rankText.textContent = ' #' + (ranked.length + 1) + ' of ' + (ranked.length + 1) + ' · avg ' + Math.round(own.avg || 0);
-        } else {
-          rankText.textContent = ' Few players today';
-        }
-        dr.appendChild(rankText);
-      }).catch(() => {});
-    }
+    const summary =
+      !game.practice && !game.tutorial && latestSummary && latestSummary.date === game.date
+        ? latestSummary
+        : null;
+    renderDeadSummary(summary);
   }
   const strip = $('deadChainStrip');
   if (strip) {
@@ -1366,6 +1434,11 @@ function updateStreak(date) {
   ui.setStreak(S.streak.n);
 }
 
+function isStaleError(e) {
+  const code = e && e.data && e.data.error;
+  return !!(e && e.status === 409 && (code === 'UPDATE_REQUIRED' || code === 'STALE_SALT'));
+}
+
 async function submitBestIfNeeded() {
   const date = game.date;
   const day = S.days[date];
@@ -1377,15 +1450,25 @@ async function submitBestIfNeeded() {
     salt: day.salt,
     country: S.country,
     moves: last.moves,
-    clientScore: last.score,
+    ruleVersion: CONFIG.ruleVersion,
   };
   try {
     const res = await net.submitScore(payload);
     if (res && res.ok) {
       day.submitted = true;
       persist();
+      latestSummary = { ...res, date };
+      analytics.track('score_submit_ok', { score: Number(res.score) || 0, duplicate: !!res.duplicate });
+      if (mode === 'dead' && game && game.date === date) renderDeadSummary(latestSummary);
     }
   } catch (e) {
+    const code = (e && e.data && e.data.error) || String((e && e.status) || 'network');
+    analytics.track('score_submit_fail', { code });
+    if (isStaleError(e)) {
+      triggerUpdateRequired(code === 'UPDATE_REQUIRED');
+      return;
+    }
+    if (code === 'NO_ATTEMPTS') return;
     if (!(e && e.status && e.status >= 400 && e.status < 500 && e.status !== 429)) {
       S.pending.push(payload);
       persist();
@@ -1397,25 +1480,29 @@ async function flushPending() {
   if (!net.hasBackend()) return;
   const pending = [...S.pending];
   S.pending = [];
+  let stale = null;
   for (const p of pending) {
+    const payload = p.ruleVersion === CONFIG.ruleVersion ? p : { ...p, ruleVersion: CONFIG.ruleVersion };
     try {
-      const res = await net.submitScore(p);
+      const res = await net.submitScore(payload);
       if (res && res.ok) {
         const day = S.days[p.date];
         if (day) day.submitted = true;
+        analytics.track('score_submit_ok', { score: Number(res.score) || 0, duplicate: !!res.duplicate, pending: true });
       } else {
-        S.pending.push(p);
+        S.pending.push(payload);
       }
     } catch (e) {
-      // drop permanent client errors (4xx except 429)
-      if (e && e.status && e.status >= 400 && e.status < 500 && e.status !== 429) {
-        // discard
-      } else {
-        S.pending.push(p);
+      if (isStaleError(e)) {
+        // Old-rule runs can no longer be verified; a refresh is safer than a silent drop.
+        stale = e;
+      } else if (!(e && e.status && e.status >= 400 && e.status < 500 && e.status !== 429)) {
+        S.pending.push(payload);
       }
     }
   }
   persist();
+  if (stale) triggerUpdateRequired(false);
 }
 
 function updateTutorialPrompt() {
@@ -1449,6 +1536,8 @@ function updateTutorialHand() {
 
 function startTutorial() {
   ensureAudio();
+  analytics.track('tutorial_start');
+  latestSummary = null;
   const seed = CONFIG.tutorialSeed || 'vein1|tutorial|0';
   // TUTORIAL_SEED exported? use string
   const ts = 'vein1|tutorial|0';
@@ -1609,11 +1698,13 @@ async function loadCountry() {
         if (list) list.appendChild(row);
       }
     }
-    // Best countries (rooms)
+    // Best countries (rooms) - only when live multiplayer is enabled
     const rList = $('roomCountryList');
     if (rList) {
       rList.innerHTML = '';
-      try {
+      if (!net.mpEnabled()) {
+        // rooms disabled: keep the section hidden (see setupMpVisibility)
+      } else try {
         const rData = await net.mpRanking();
         const rc = (rData && rData.countries) || [];
         if (rc.length === 0) {
@@ -1717,6 +1808,7 @@ function handleAgain() {
 
 function handleShare() {
   if (!game || game.practice) return;
+  analytics.track('share_click');
   const date = game.date;
   const day = S.days[date];
   const best = day
@@ -1739,13 +1831,33 @@ function handleShare() {
     origin: location.origin,
   });
   share.shareText(text).then((r) => {
-    if (r === 'copied') ui.toast('✓');
+    analytics.track('share_result', { result: r });
+    if (r === 'copied') ui.toast('✓ Copied');
+    else if (r === 'shared') ui.toast('✓ Shared');
+    else if (r === 'failed') ui.toast('Copy failed');
   });
 }
 
 function boot() {
+  analytics.init(S.pid);
+  analytics.track('app_open');
+  setupMpVisibility(false);
+
+  // Config / rule-version handshake: never let a stale cached client lose a run silently.
+  (async () => {
+    const cfg = await net.fetchConfig();
+    if (!cfg) return;
+    if (Number(cfg.ruleVersion) !== CONFIG.ruleVersion) {
+      triggerUpdateRequired(true);
+      return;
+    }
+    setupMpVisibility(!!(cfg.features && cfg.features.mp));
+  })();
+
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('/sw.js').catch(() => {});
+    try {
+      navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch(() => {});
+    } catch {}
   }
   // country auto-detect: prefer server IP country, fallback to locale, then picker
   if (!S.country) {
@@ -1870,7 +1982,22 @@ function boot() {
   const legendRunBtn = $('legendRunBtn');
   if (legendRunBtn) { legendRunBtn.addEventListener('click', showLegend); }
   const tutorialSkip = $('tutorialSkip');
-  if (tutorialSkip) { tutorialSkip.addEventListener('click', () => { S.tutorialDone = true; persist(); goHome(); }); }
+  if (tutorialSkip) {
+    tutorialSkip.addEventListener('click', () => {
+      S.tutorialDone = true;
+      persist();
+      analytics.track('tutorial_skip');
+      goHome();
+    });
+  }
+  const updateReloadBtn = $('updateReloadBtn');
+  if (updateReloadBtn) {
+    updateReloadBtn.addEventListener('click', () => {
+      if (updateReloading) return;
+      updateReloading = true;
+      refreshApp();
+    });
+  }
   const homeSoundBtn = $('homeSoundBtn');
   if (homeSoundBtn) {
     homeSoundBtn.innerHTML = S.mute ? ui.icon('soundOff', 18) + ' Sound' : ui.icon('sound', 18) + ' Sound';

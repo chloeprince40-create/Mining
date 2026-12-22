@@ -15,7 +15,10 @@ export function buildShareText({ dayNumber, flag, score, meters, chains, longest
     .map((c) => E[c.color].repeat(Math.min(c.len, 8)))
     .join('')
     .slice(0, 24 * 2); // cap at 24 emoji (each emoji is 2 UTF-16 units)
-  return `VEIN #${dayNumber} ${flag}\n${score} pts · ${meters}m\n${strip}\nbest chain ${longest}\n${origin}`;
+  const lines = [`VEIN #${dayNumber} ${flag}`, `${score} pts · ${meters}m · chain ${longest}`];
+  if (strip) lines.push(strip);
+  if (origin) lines.push(origin);
+  return lines.join('\n');
 }
 
 export async function shareText(text) {

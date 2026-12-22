@@ -2,6 +2,8 @@
 export const API = {
   score: '/api/score',
   daily: '/api/daily',
+  config: '/api/config',
+  event: '/api/event',
   mpJoin: '/api/mp/join',
   mpRoom: '/api/mp/room',
   mpUpdate: '/api/mp/update',
@@ -9,6 +11,8 @@ export const API = {
 };
 
 let backend = true;
+// Multiplayer is opt-in via /api/config and stays hidden unless the server enables it.
+let features = { mp: false };
 
 export function hasBackend() {
   return backend;
@@ -16,6 +20,16 @@ export function hasBackend() {
 
 export function setBackend(value) {
   backend = !!value;
+}
+
+export function applyConfig(cfg) {
+  if (cfg && cfg.features && typeof cfg.features === 'object') {
+    features = { ...features, ...cfg.features };
+  }
+}
+
+export function mpEnabled() {
+  return backend && !!features.mp;
 }
 
 async function postJson(url, body) {
@@ -37,6 +51,19 @@ async function postJson(url, body) {
   return data;
 }
 
+export async function fetchConfig() {
+  if (!backend) return null;
+  try {
+    const res = await fetch(API.config, { cache: 'no-store' });
+    if (!res.ok) return null;
+    const data = await res.json();
+    applyConfig(data);
+    return data;
+  } catch {
+    return null;
+  }
+}
+
 export async function submitScore(payload) {
   if (!backend) return { ok: false, offline: true };
   return postJson(API.score, payload);
@@ -49,20 +76,25 @@ export async function fetchDaily(date) {
   return res.json();
 }
 
+export async function sendEvents(events, pid) {
+  if (!backend || !events || events.length === 0) return null;
+  return postJson(API.event, { pid, events });
+}
+
 export async function mpJoin(payload) {
-  if (!backend) return { ok: false, offline: true };
+  if (!mpEnabled()) return { ok: false, offline: true, error: 'MP_DISABLED' };
   return postJson(API.mpJoin, payload);
 }
 
 export async function mpRoom(roomId, pid) {
-  if (!backend) return null;
+  if (!mpEnabled()) return null;
   const res = await fetch(`${API.mpRoom}?roomId=${encodeURIComponent(roomId)}&pid=${encodeURIComponent(pid)}`, { cache: 'no-store' });
   if (!res.ok) throw new Error(`HTTP_${res.status}`);
   return res.json();
 }
 
 export async function mpUpdate(payload) {
-  if (!backend) return { ok: false, offline: true };
+  if (!mpEnabled()) return { ok: false, offline: true, error: 'MP_DISABLED' };
   return postJson(API.mpUpdate, payload);
 }
 

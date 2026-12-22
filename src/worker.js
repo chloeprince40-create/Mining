@@ -9,15 +9,20 @@ const SECURITY = {
   'Referrer-Policy': 'no-referrer',
 };
 
+const PID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const LOOSE_PID_RE = /^[0-9a-f-]{36}$/i;
+const EVENT_RE = /^[a-z][a-z0-9_]{1,39}$/;
+const MP_GRACE_MS = 5 * 60 * 1000;
+
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { 'content-type': 'application/json', ...SECURITY },
+    headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...SECURITY },
   });
 }
 
-function err(code, status = 400) {
-  return json({ ok: false, error: code }, status);
+function err(code, status = 400, extra = null) {
+  return json({ ok: false, error: code, ...(extra || {}) }, status);
 }
 
 function originOk(request) {
@@ -38,19 +43,42 @@ function todayUtc() {
   return new Date().toISOString().slice(0, 10);
 }
 
-function ensureSchema(db) {
-  const run = (sql) => db.prepare(sql).run();
-  return run(`CREATE TABLE IF NOT EXISTS mp_rooms (
-    id TEXT PRIMARY KEY,
-    seed TEXT NOT NULL,
-    code TEXT,
-    status TEXT NOT NULL,
-    created_at INTEGER NOT NULL,
-    started_at INTEGER,
-    player_count INTEGER NOT NULL DEFAULT 0,
-    result_recorded INTEGER NOT NULL DEFAULT 0
-  )`)
-    .then(() => run(`CREATE TABLE IF NOT EXISTS mp_members (
+function daysAgo(n) {
+  return new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
+}
+
+// Edge platforms expose country in different places. Only accept known codes.
+function countryFromRequest(request) {
+  const cf = request.cf && request.cf.country;
+  const headers = request.headers;
+  const header = headers && headers.get
+    ? headers.get('cf-ipcountry') || headers.get('x-vercel-ip-country') || headers.get('x-geo-country')
+    : null;
+  const raw = String(cf || header || '').toUpperCase();
+  return COUNTRY_CODES.has(raw) ? raw : null;
+}
+
+function cleanClientCountry(value) {
+  if (typeof value !== 'string') return null;
+  const c = value.toUpperCase();
+  return COUNTRY_CODES.has(c) ? c : null;
+}
+
+const schemaReady = new WeakMap();
+
+async function migrate(db) {
+  const creates = [
+    `CREATE TABLE IF NOT EXISTS mp_rooms (
+      id TEXT PRIMARY KEY,
+      seed TEXT NOT NULL,
+      code TEXT,
+      status TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      started_at INTEGER,
+      player_count INTEGER NOT NULL DEFAULT 0,
+      result_recorded INTEGER NOT NULL DEFAULT 0
+    )`,
+    `CREATE TABLE IF NOT EXISTS mp_members (
       room_id TEXT NOT NULL,
       pid TEXT NOT NULL,
       country TEXT,
@@ -63,8 +91,8 @@ function ensureSchema(db) {
       row INTEGER NOT NULL DEFAULT 0,
       col INTEGER NOT NULL DEFAULT 3,
       PRIMARY KEY (room_id, pid)
-    )`))
-    .then(() => run(`CREATE TABLE IF NOT EXISTS scores (
+    )`,
+    `CREATE TABLE IF NOT EXISTS scores (
       date TEXT NOT NULL,
       pid TEXT NOT NULL,
       att INTEGER NOT NULL,
@@ -76,37 +104,121 @@ function ensureSchema(db) {
       longest INTEGER NOT NULL,
       submitted_at INTEGER NOT NULL,
       PRIMARY KEY (date, pid, att)
-    )`))
-    .then(() => run(`CREATE TABLE IF NOT EXISTS rate (
+    )`,
+    `CREATE TABLE IF NOT EXISTS rate (
       pid TEXT NOT NULL,
       window INTEGER NOT NULL,
       count INTEGER NOT NULL,
       PRIMARY KEY (pid, window)
-    )`))
-    .then(() => run(`CREATE TABLE IF NOT EXISTS country_totals (
+    )`,
+    `CREATE TABLE IF NOT EXISTS country_totals (
       date TEXT NOT NULL,
       country TEXT NOT NULL,
       n INTEGER NOT NULL DEFAULT 0,
       sum INTEGER NOT NULL DEFAULT 0,
       PRIMARY KEY (date, country)
-    )`))
-    .then(() => run(`CREATE TABLE IF NOT EXISTS mp_country_stats (
+    )`,
+    `CREATE TABLE IF NOT EXISTS mp_country_stats (
       country TEXT PRIMARY KEY,
       score_sum INTEGER NOT NULL DEFAULT 0,
       wins INTEGER NOT NULL DEFAULT 0
-    )`))
-    .then(() => db.prepare('ALTER TABLE mp_rooms ADD COLUMN result_recorded INTEGER NOT NULL DEFAULT 0').run().catch(() => {}))
-    .then(() => db.prepare('ALTER TABLE mp_rooms ADD COLUMN code TEXT').run().catch(() => {}));
+    )`,
+    `CREATE TABLE IF NOT EXISTS events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      ts INTEGER NOT NULL,
+      day TEXT NOT NULL,
+      pid TEXT,
+      name TEXT NOT NULL,
+      props TEXT,
+      country TEXT
+    )`,
+  ];
+  for (const sql of creates) await db.prepare(sql).run();
+
+  const alters = [
+    'ALTER TABLE mp_rooms ADD COLUMN result_recorded INTEGER NOT NULL DEFAULT 0',
+    'ALTER TABLE mp_rooms ADD COLUMN code TEXT',
+  ];
+  for (const sql of alters) {
+    try {
+      await db.prepare(sql).run();
+    } catch {
+      // column already exists
+    }
+  }
+
+  const indexes = [
+    'CREATE INDEX IF NOT EXISTS idx_scores_date_country ON scores(date, country)',
+    'CREATE INDEX IF NOT EXISTS idx_events_day ON events(day)',
+  ];
+  for (const sql of indexes) await db.prepare(sql).run();
 }
 
-async function rateLimit(db, pid) {
+function ensureSchema(db) {
+  let p = schemaReady.get(db);
+  if (!p) {
+    p = migrate(db).catch((e) => {
+      schemaReady.delete(db);
+      throw e;
+    });
+    schemaReady.set(db, p);
+  }
+  return p;
+}
+
+async function rateLimit(db, key) {
   const window = Math.floor(Date.now() / 600000);
   await db
     .prepare('INSERT INTO rate (pid, window, count) VALUES (?, ?, 1) ON CONFLICT(pid, window) DO UPDATE SET count = count + 1')
-    .bind(pid, window)
+    .bind(key, window)
     .run();
-  const row = await db.prepare('SELECT count FROM rate WHERE pid = ? AND window = ?').bind(pid, window).first();
-  return (row && row.count) || 0;
+  const row = await db.prepare('SELECT count FROM rate WHERE pid = ? AND window = ?').bind(key, window).first();
+  const count = (row && row.count) || 0;
+  if (count === 1) {
+    // Housekeeping: drop windows older than one hour.
+    await db.prepare('DELETE FROM rate WHERE window < ?').bind(window - 6).run();
+  }
+  return count;
+}
+
+// Rebuild today's per-country totals from the source of truth (best score per player per country).
+async function recomputeCountryTotals(db, date) {
+  await db.prepare('DELETE FROM country_totals WHERE date = ?').bind(date).run();
+  await db
+    .prepare(
+      `INSERT INTO country_totals (date, country, n, sum)
+       SELECT ?, country, COUNT(*) AS n, COALESCE(SUM(best), 0) AS sum FROM (
+         SELECT country, pid, MAX(score) AS best FROM scores
+         WHERE date = ? AND country IS NOT NULL
+         GROUP BY country, pid
+       ) GROUP BY country`,
+    )
+    .bind(date, date)
+    .run();
+}
+
+async function scoreSummary(db, date, pid, best) {
+  const all = await db.prepare('SELECT pid, MAX(score) AS best FROM scores WHERE date = ? GROUP BY pid').bind(date).all();
+  const rows = all.results || [];
+  const total = rows.length;
+  let mine = best;
+  let better = 0;
+  let below = 0;
+  let sum = 0;
+  for (const r of rows) {
+    const s = Number(r.best) || 0;
+    sum += s;
+    if (r.pid === pid) mine = s;
+    if (s > mine) better++;
+    if (s < mine) below++;
+  }
+  const percentile = total <= 1 ? 100 : Math.round((below / (total - 1)) * 100);
+  return {
+    percentile,
+    globalRank: better + 1,
+    playersToday: total,
+    globalAvg: total > 0 ? Math.round(sum / total) : 0,
+  };
 }
 
 async function handleScore(request, env) {
@@ -119,12 +231,15 @@ async function handleScore(request, env) {
   } catch {
     return err('BAD_JSON', 400);
   }
-  const { date, pid, salt, moves, country: clientCountry } = body || {};
-  const cfCountry = (request.cf && request.cf.country) || null;
-  const country = cfCountry || (typeof clientCountry === 'string' ? clientCountry.toUpperCase() : null);
+  const { date, pid, salt, moves, country: clientCountry, ruleVersion } = body || {};
   if (!validDate(date)) return err('BAD_DATE', 400);
-  if (typeof pid !== 'string' || !/^[0-9a-f-]{36}$/i.test(pid)) return err('BAD_PID', 400);
+  if (typeof pid !== 'string' || !LOOSE_PID_RE.test(pid)) return err('BAD_PID', 400);
   if (typeof moves !== 'string' || moves.length > 2048) return err('BAD_MOVES', 400);
+
+  // Version handshake: an old cached client must not silently lose its run.
+  if (ruleVersion !== undefined && Number(ruleVersion) !== CONFIG.ruleVersion) {
+    return err('UPDATE_REQUIRED', 409, { ruleVersion: CONFIG.ruleVersion });
+  }
 
   // date window: today or yesterday, >= launchDate
   const t = todayUtc();
@@ -134,7 +249,9 @@ async function handleScore(request, env) {
   if (Date.now() > dateEnd) return err('DATE_EXPIRED', 400);
 
   const serverSalt = dailySalt(date);
-  if (salt !== undefined && salt !== serverSalt) return err('BAD_SALT', 400);
+  if (salt !== undefined && salt !== serverSalt) {
+    return err('STALE_SALT', 409, { salt: serverSalt, ruleVersion: CONFIG.ruleVersion });
+  }
 
   const db = env.DB;
   await ensureSchema(db);
@@ -153,13 +270,19 @@ async function handleScore(request, env) {
     .all();
   const rows = existing.results || [];
   const used = rows.length;
-  const countryClean = typeof country === 'string' && COUNTRY_CODES.has(country.toUpperCase()) ? country.toUpperCase() : null;
+  const countryClean = countryFromRequest(request) || cleanClientCountry(clientCountry);
 
   // duplicate-submission protection: identical moves already stored
   const dup = rows.find((r) => r.moves === moves);
   if (dup) {
+    const bestRow = await db.prepare('SELECT MAX(score) AS best FROM scores WHERE date = ? AND pid = ?').bind(date, pid).first();
+    const best = (bestRow && bestRow.best) || dup.score;
     const rank = await countryRank(db, date, countryClean);
-    return json({ ok: true, score: dup.score, depth: dup.depth, longest: dup.longest, best: dup.score, attemptsUsed: dup.att, countryRank: rank, duplicate: true });
+    const summary = await scoreSummary(db, date, pid, best);
+    return json({
+      ok: true, score: dup.score, depth: dup.depth, longest: dup.longest, best,
+      attemptsUsed: used, countryRank: rank, ...summary, duplicate: true,
+    });
   }
 
   if (used >= CONFIG.maxAttempts) return err('NO_ATTEMPTS', 409);
@@ -172,48 +295,25 @@ async function handleScore(request, env) {
     .bind(date, pid, att, serverSalt, countryClean, moves, res.score, res.depth, res.longest, Date.now())
     .run();
 
-  // update per-country totals
-  if (countryClean) {
-    const prev = await db
-      .prepare('SELECT MAX(score) AS best FROM scores WHERE date = ? AND pid = ? AND att <> ?')
-      .bind(date, pid, att)
-      .first();
-    const prevBest = (prev && prev.best) || 0;
-    const hadPrev = prevBest > 0;
-    if (res.score > prevBest) {
-      if (hadPrev) {
-        await db
-          .prepare('UPDATE country_totals SET sum = sum + ? WHERE date = ? AND country = ?')
-          .bind(res.score - prevBest, date, countryClean)
-          .run();
-      } else {
-        await db
-          .prepare(
-            'INSERT INTO country_totals (date, country, n, sum) VALUES (?, ?, 1, ?) ON CONFLICT(date, country) DO UPDATE SET n = n + 1, sum = sum + ?',
-          )
-          .bind(date, countryClean, res.score, res.score)
-          .run();
-      }
-    }
-  }
+  // Rebuild aggregates so zero scores, retries and country edits stay exact.
+  await recomputeCountryTotals(db, date);
+  dailyCache.delete(date);
 
-  // best
-  const bestRow = await db
-    .prepare('SELECT MAX(score) AS best FROM scores WHERE date = ? AND pid = ?')
-    .bind(date, pid)
-    .first();
+  const bestRow = await db.prepare('SELECT MAX(score) AS best FROM scores WHERE date = ? AND pid = ?').bind(date, pid).first();
   const best = (bestRow && bestRow.best) || res.score;
-
   const rank = await countryRank(db, date, countryClean);
+  const summary = await scoreSummary(db, date, pid, best);
 
-  return json({ ok: true, score: res.score, depth: res.depth, longest: res.longest, best, attemptsUsed: att, countryRank: rank });
+  return json({
+    ok: true, score: res.score, depth: res.depth, longest: res.longest, best,
+    attemptsUsed: att, countryRank: rank, ...summary,
+  });
 }
 
 async function countryRank(db, date, country) {
   if (!country) return null;
   // use per-country totals
-  const totals = await db.prepare('SELECT country, n, sum FROM country_totals WHERE date = ?').bind(date).all();
-  const rows = totals.results || [];
+  let rows = (await db.prepare('SELECT country, n, sum FROM country_totals WHERE date = ?').bind(date).all()).results || [];
   if (rows.length === 0) {
     // fallback: scan scores
     const all = await db.prepare('SELECT country, pid, score FROM scores WHERE date = ?').bind(date).all();
@@ -230,13 +330,13 @@ async function countryRank(db, date, country) {
       byCountry.get(c).n++;
       byCountry.get(c).sum += r.score;
     }
+    rows = [];
     for (const [c, v] of byCountry) rows.push({ country: c, n: v.n, sum: v.sum });
   }
   const stats = rows.map((r) => {
-    const n = r.n;
-    const sum = r.sum;
-    const mean = n > 0 ? sum / n : 0;
-    return { c: r.country, n, sum, mean };
+    const n = Number(r.n) || 0;
+    const sum = Number(r.sum) || 0;
+    return { c: r.country, n, sum, mean: n > 0 ? sum / n : 0 };
   });
   const globalSum = stats.reduce((a, s) => a + s.sum, 0);
   const globalN = stats.reduce((a, s) => a + s.n, 0);
@@ -294,7 +394,7 @@ async function handleDaily(request, env) {
     for (const [c, v] of byCountry) rows.push({ country: c, n: v.n, sum: v.sum });
   }
 
-  const stats = rows.map((r) => ({ c: r.country, n: r.n, sum: r.sum }));
+  const stats = rows.map((r) => ({ c: r.country, n: Number(r.n) || 0, sum: Number(r.sum) || 0 }));
   let globalSum = 0;
   let globalN = 0;
   for (const s of stats) {
@@ -322,6 +422,80 @@ async function handleDaily(request, env) {
   };
   dailyCache.set(date, { data, exp: Date.now() + 60000 });
   return json(data);
+}
+
+function handleConfig(request, env) {
+  return json({
+    ok: true,
+    ruleVersion: CONFIG.ruleVersion,
+    launchDate: CONFIG.launchDate,
+    maxAttempts: CONFIG.maxAttempts,
+    features: { mp: !!(env && env.ENABLE_MP === '1') },
+    now: Date.now(),
+    today: todayUtc(),
+  });
+}
+
+async function handleEvent(request, env) {
+  if (!originOk(request)) return err('BAD_ORIGIN', 403);
+  let body;
+  try {
+    const text = await request.text();
+    if (text.length > 16384) return err('TOO_LARGE', 413);
+    body = JSON.parse(text);
+  } catch {
+    return err('BAD_JSON', 400);
+  }
+  const list = body && body.events;
+  if (!Array.isArray(list) || list.length === 0) return err('BAD_EVENTS', 400);
+  if (list.length > 25) return err('TOO_MANY_EVENTS', 413);
+
+  const pid = typeof body.pid === 'string' && PID_RE.test(body.pid) ? body.pid : null;
+  const country = countryFromRequest(request);
+
+  const clean = [];
+  for (const ev of list) {
+    if (!ev || typeof ev.name !== 'string' || !EVENT_RE.test(ev.name)) continue;
+    let props = null;
+    if (ev.props && typeof ev.props === 'object' && !Array.isArray(ev.props)) {
+      try {
+        const s = JSON.stringify(ev.props);
+        if (s.length <= 500) props = s;
+      } catch {}
+    }
+    clean.push({ name: ev.name, props });
+  }
+  if (clean.length === 0) return err('BAD_EVENTS', 400);
+
+  const db = env.DB;
+  await ensureSchema(db);
+  if (pid) {
+    const count = await rateLimit(db, 'e:' + pid);
+    if (count > 300) return err('RATE_LIMITED', 429);
+  }
+  const now = Date.now();
+  const day = todayUtc();
+  const stmt = db.prepare('INSERT INTO events (ts, day, pid, name, props, country) VALUES (?, ?, ?, ?, ?, ?)');
+  for (const ev of clean) {
+    await stmt.bind(now, day, pid, ev.name, ev.props, country).run();
+  }
+  await db.prepare('DELETE FROM events WHERE day < ?').bind(daysAgo(40)).run();
+  return json({ ok: true, accepted: clean.length });
+}
+
+async function handleHealth(request, env) {
+  let dbOk = false;
+  try {
+    await env.DB.prepare('SELECT 1 AS ok').first();
+    dbOk = true;
+  } catch {}
+  return json({
+    ok: true,
+    service: 'vein',
+    ruleVersion: CONFIG.ruleVersion,
+    time: new Date().toISOString(),
+    db: dbOk,
+  }, dbOk ? 200 : 503);
 }
 
 async function recordRoomResult(db, roomId, force = false, membersOverride = null) {
@@ -369,13 +543,13 @@ async function recordRoomResult(db, roomId, force = false, membersOverride = nul
 async function pruneMembers(db, roomId, now) {
   const pre = await db.prepare('SELECT pid, country, score, depth, alive, last_seen FROM mp_members WHERE room_id = ?').bind(roomId).all();
   const preMembers = pre.results || [];
-  const remaining = preMembers.filter((m) => (m.last_seen || 0) >= now - 60000);
+  const remaining = preMembers.filter((m) => (m.last_seen || 0) >= now - MP_GRACE_MS);
   if (remaining.length === 0 && preMembers.length > 0) {
     await recordRoomResult(db, roomId, true, preMembers);
   } else {
     await recordRoomResult(db, roomId);
   }
-  await db.prepare('DELETE FROM mp_members WHERE room_id = ? AND last_seen < ?').bind(roomId, now - 60000).run();
+  await db.prepare('DELETE FROM mp_members WHERE room_id = ? AND last_seen < ?').bind(roomId, now - MP_GRACE_MS).run();
   const cnt = await db.prepare('SELECT COUNT(*) AS c FROM mp_members WHERE room_id = ?').bind(roomId).first();
   await db.prepare('UPDATE mp_rooms SET player_count = ? WHERE id = ?').bind((cnt && cnt.c) || 0, roomId).run();
   const room = await db.prepare('SELECT player_count FROM mp_rooms WHERE id = ?').bind(roomId).first();
@@ -399,8 +573,14 @@ async function maybeStartRoom(db, roomId, now) {
   }
 }
 
+// Live rooms are disabled until scores are verified server-side. Set ENABLE_MP=1 to expose them again.
+function mpEnabled(env) {
+  return !!(env && env.ENABLE_MP === '1');
+}
+
 async function handleMpJoin(request, env) {
   if (!originOk(request)) return err('BAD_ORIGIN', 403);
+  if (!mpEnabled(env)) return err('MP_DISABLED', 503);
   let body;
   try {
     const text = await request.text();
@@ -410,10 +590,8 @@ async function handleMpJoin(request, env) {
     return err('BAD_JSON', 400);
   }
   const { pid, country: clientCountry, code: joinCode } = body || {};
-  if (typeof pid !== 'string' || !/^[0-9a-f-]{36}$/i.test(pid)) return err('BAD_PID', 400);
-  const cfCountry = (request.cf && request.cf.country) || null;
-  const country = cfCountry || (typeof clientCountry === 'string' ? clientCountry.toUpperCase() : null);
-  const countryClean = typeof country === 'string' && COUNTRY_CODES.has(country.toUpperCase()) ? country.toUpperCase() : null;
+  if (typeof pid !== 'string' || !LOOSE_PID_RE.test(pid)) return err('BAD_PID', 400);
+  const countryClean = countryFromRequest(request) || cleanClientCountry(clientCountry);
 
   const db = env.DB;
   await ensureSchema(db);
@@ -459,6 +637,7 @@ async function handleMpJoin(request, env) {
 }
 
 async function handleMpRoom(request, env) {
+  if (!mpEnabled(env)) return err('MP_DISABLED', 503);
   const url = new URL(request.url);
   const roomId = url.searchParams.get('roomId');
   const pid = url.searchParams.get('pid');
@@ -489,6 +668,7 @@ async function handleMpRoom(request, env) {
 
 async function handleMpUpdate(request, env) {
   if (!originOk(request)) return err('BAD_ORIGIN', 403);
+  if (!mpEnabled(env)) return err('MP_DISABLED', 503);
   let body;
   try {
     const text = await request.text();
@@ -498,12 +678,16 @@ async function handleMpUpdate(request, env) {
     return err('BAD_JSON', 400);
   }
   const { roomId, pid, score, depth, chain, alive, row, col } = body || {};
-  if (!roomId || !pid) return err('BAD_PARAMS', 400);
+  if (!roomId || typeof pid !== 'string' || !LOOSE_PID_RE.test(pid)) return err('BAD_PARAMS', 400);
   const db = env.DB;
   await ensureSchema(db);
   const now = Date.now();
-  await db.prepare('UPDATE mp_members SET score = ?, depth = ?, chain = ?, alive = ?, row = ?, col = ?, last_seen = ? WHERE room_id = ? AND pid = ?')
-    .bind(Number(score) || 0, Number(depth) || 0, Number(chain) || 0, alive ? 1 : 0, Number(row) || 0, Number(col) || 0, now, roomId, pid).run();
+  const result = await db
+    .prepare('UPDATE mp_members SET score = ?, depth = ?, chain = ?, alive = ?, row = ?, col = ?, last_seen = ? WHERE room_id = ? AND pid = ?')
+    .bind(Number(score) || 0, Number(depth) || 0, Number(chain) || 0, alive ? 1 : 0, Number(row) || 0, Number(col) || 0, now, roomId, pid)
+    .run();
+  const changes = (result && result.meta && result.meta.changes) || 0;
+  if (!changes) return err('NOT_MEMBER', 403);
   await pruneMembers(db, roomId, now);
   await recordRoomResult(db, roomId);
   return json({ ok: true });
@@ -514,7 +698,7 @@ async function handleMpRanking(request, env) {
   await ensureSchema(db);
   const rows = await db.prepare('SELECT country, score_sum, wins FROM mp_country_stats ORDER BY score_sum DESC, wins DESC').all();
   const countries = (rows.results || []).map((r) => ({ c: r.country, sum: r.score_sum, wins: r.wins }));
-  return json({ ok: true, countries });
+  return json({ ok: true, countries, enabled: mpEnabled(env) });
 }
 
 export default {
@@ -526,9 +710,18 @@ export default {
     if (url.pathname === '/api/daily' && request.method === 'GET') {
       return handleDaily(request, env);
     }
+    if (url.pathname === '/api/config' && request.method === 'GET') {
+      return handleConfig(request, env);
+    }
+    if (url.pathname === '/api/event' && request.method === 'POST') {
+      return handleEvent(request, env);
+    }
+    if (url.pathname === '/api/health' && request.method === 'GET') {
+      return handleHealth(request, env);
+    }
     if (url.pathname === '/api/country' && request.method === 'GET') {
-      const c = (request.cf && request.cf.country) || null;
-      return json({ ok: true, country: c });
+      const c = countryFromRequest(request);
+      return json({ ok: true, country: c, source: c ? 'edge' : null });
     }
     if (url.pathname === '/api/mp/join' && request.method === 'POST') {
       return handleMpJoin(request, env);

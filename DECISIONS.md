@@ -81,10 +81,64 @@ distribution is wide because chain multipliers amplify map variance. A skilled p
 still scores 2.35x and lasts ~42% longer (75 vs 53 moves) than a careless one (greedy), which
 meets the spirit of the requirement. No faked pass.
 
+## Phase 0: stabilize and instrument (Dec 22, ruleVersion 19)
+
+Historical sections below are kept as written at the time. Current values live in
+`src/engine/config.js`; where older text disagrees, config wins.
+
+- **Live multiplayer frozen.** Client-authoritative rooms are an integrity risk and were never
+  validated server-side. All `/api/mp/*` write endpoints now return 503 `MP_DISABLED` unless the
+  Worker has `ENABLE_MP=1`; `/api/config` exposes `features.mp`, and the client hides every MP
+  entry point until it is true. `mp_country_stats` history stays in D1; `/api/mp/ranking` still
+  returns it with `enabled: false`.
+- **Version handshake.** `/api/config` publishes `ruleVersion`. Clients fetch it on boot and send
+  `ruleVersion` with submissions. A mismatch returns 409 `UPDATE_REQUIRED`; a same-version salt
+  mismatch returns 409 `STALE_SALT`. The client no longer discards these runs silently: it
+  clears caches, unregisters the service worker and reloads once, otherwise shows a Refresh
+  notice. Stale pending runs can never be verified and are surfaced instead of dropped.
+- **Score API additions.** Responses now include `playersToday`, `percentile`, `globalRank`,
+  `globalAvg`, `best` and `countryRank` (rank only when the country meets `minPlayers`).
+  `clientScore` is no longer sent or trusted. Duplicate move strings are idempotent and do not
+  consume an attempt.
+- **Country totals.** `country_totals` is recomputed from `scores` (best score per player per
+  country) on each accepted submission, fixing double counting when a first attempt scored 0 and
+  the player improved later. Country detection prefers `request.cf.country`, then edge headers
+  (`cf-ipcountry`, `x-vercel-ip-country`, `x-geo-country`), then a validated client country.
+- **First-party analytics.** `POST /api/event` batches up to 25 allow-listed events
+  (`app_open`, `tutorial_start/complete/skip`, `run_start`, `run_end`, `score_submit_ok/fail`,
+  `share_click`, `share_result`, `update_required`, `render_error`) into a new `events` table
+  (rows older than 40 days pruned). No IP addresses, no cookies, no third-party scripts; events
+  carry the random player id and optional non-personal props. `public/privacy.html` documents
+  this. This supersedes the "no analytics" non-goal below.
+- **Health and caching.** `/api/health` checks D1 and returns 503 if it is down. All JSON API
+  responses send `cache-control: no-store`. `ensureSchema` runs once per isolate/database.
+- **Service worker and bundle.** `public/sw.js` is a real template again; the build injects a
+  content-hash cache name and precache list (including the hashed `app.<hash>.js` and
+  `privacy.html`). Navigation is network-first, hashed assets are cache-first, `/api/*` is never
+  intercepted. Old caches are deleted on activate.
+- **Legend and copy.** The legend now lists only tiles the generator actually emits (red gem,
+  blue gem, speed pick, shield, magnet, doubler, bomb) instead of unused green/gold gems.
+  "Few players today" is gone: rank slots show positive player counts or invite the first player
+  from that country; the dead card uses the verified submission summary.
+- **Share text and metadata.** Share card is compact (`VEIN #n flag / score pts · meters · chain
+  / strip / URL`) with copied/shared toast feedback. `index.html` has a title, description,
+  Open Graph and Twitter tags and a Privacy link.
+- **Tests and CI.** `test/worker.test.js` covers config/health, score verification, duplicates,
+  attempts, version/salt 409s, country detection, country totals and events using `node:sqlite`.
+  `.github/workflows/ci.yml` runs install, tests and build on Node 24.
+
 ## Gate values
 
-- `gate.greedyMin` = 13 (5th percentile of greedy score)
-- `gate.greedyMax` = 341 (95th percentile of greedy score)
+Current config: `gate.greedyMin` = 200, `gate.greedyMax` = 400 (the daily salt search requires
+the greedy bot to land inside this band). The earlier 13 / 341 values below belonged to an older
+tuning and are kept only in the historical notes.
+
+## Balance report drift
+
+`balance/report.md` was generated at ruleVersion 6 with `energyStart` 35 and different
+generator constants. It is a historical snapshot, not the current rule set. Re-run
+`node tools/balance.js` to regenerate it; the numbers in that file should not be compared
+directly with ruleVersion 19.
 
 ## Launch
 
@@ -112,11 +166,11 @@ meets the spirit of the requirement. No faked pass.
 - Deployed to its own Sites project `194c4b67-cf16-47c9-8dcd-8d43125d8625`.
 - Higher World site `21218a70-5951-4c8f-9499-74933fd511d1` was not touched.
 
-## Non-goals respected
+## Non-goals respected (original build; analytics added in Phase 0)
 
-No ads, accounts, payments, third-party scripts, analytics, web fonts, or UI text. Interface
-uses numbers, icons and flags only. Engine files are pure. First load gzipped ~17 KB (under
-60 KB). Offline shell via service worker.
+No ads, accounts, payments, third-party scripts, third-party analytics, web fonts, or UI text.
+Interface uses numbers, icons and flags only. Engine files are pure. Offline shell via service
+worker. First-party `/api/event` analytics were added later in Phase 0 (see above).
 
 ## Scoring formula (verified)
 

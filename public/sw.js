@@ -1,37 +1,60 @@
-const CACHE = 'vein-v1-67a30028';
-const PRECACHE = ["/","/index.html","/app.js","/manifest.webmanifest","/icons/icon-192.png","/icons/icon-512.png"];
+// Service worker template. scripts/build.mjs replaces the cache name and precache list below.
+const CACHE = '__CACHE__';
+const PRECACHE = __PRECACHE__;
+
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(PRECACHE)).then(() => self.skipWaiting()));
-});
-self.addEventListener('activate', (e) => {
   e.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))),
-    ).then(() => self.clients.claim()),
+    caches
+      .open(CACHE)
+      .then((c) => c.addAll(PRECACHE))
+      .then(() => self.skipWaiting()),
   );
 });
+
+self.addEventListener('activate', (e) => {
+  e.waitUntil(
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim()),
+  );
+});
+
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  // never cache API responses
-  if (url.pathname.startsWith('/api/')) {
-    e.respondWith(fetch(req));
-    return;
-  }
-  e.respondWith(
-    caches.match(req).then((cached) => {
-      if (cached) return cached;
-      return fetch(req)
+  // API responses are never cached or intercepted here.
+  if (url.pathname.startsWith('/api/')) return;
+
+  // Network-first for page loads so a new deploy is picked up on the next refresh.
+  if (req.mode === 'navigate') {
+    e.respondWith(
+      fetch(req)
         .then((res) => {
-          if (res.ok && res.type === 'basic') {
+          if (res && res.ok && res.type === 'basic') {
             const copy = res.clone();
-            caches.open(CACHE).then((c) => c.put(req, copy));
+            caches.open(CACHE).then((c) => c.put('/index.html', copy));
           }
           return res;
         })
-        .catch(() => cached);
+        .catch(async () => (await caches.match(req)) || (await caches.match('/index.html')) || (await caches.match('/'))),
+    );
+    return;
+  }
+
+  // Cache-first for hashed bundles, flags and icons; runtime cache on miss.
+  e.respondWith(
+    caches.match(req).then((cached) => {
+      if (cached) return cached;
+      return fetch(req).then((res) => {
+        if (res && res.ok && res.type === 'basic') {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(req, copy));
+        }
+        return res;
+      });
     }),
   );
 });
