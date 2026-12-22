@@ -23,3 +23,20 @@ export function dailyMap(date) {
   const salt = dailySalt(date);
   return { salt, seed: dailySeed(date, salt) };
 }
+
+const TWISTS = ['gem rush', 'lava rising', 'rock storm', 'power hour'];
+export function dailyTwist(date) {
+  // day index from date string
+  let idx = 0;
+  try {
+    const d = new Date(date + 'T00:00:00Z');
+    idx = Math.floor(d.getTime() / 86400000);
+  } catch {
+    idx = 0;
+  }
+  // ensure not same as previous day
+  let t = idx % TWISTS.length;
+  const prev = (idx - 1) % TWISTS.length;
+  if (t === prev) t = (t + 1) % TWISTS.length;
+  return TWISTS[t];
+}

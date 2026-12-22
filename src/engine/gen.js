@@ -24,6 +24,13 @@ export function kindOf(t) {
   return 'gem';
 }
 
+function zoneIndex(row) {
+  const zones = CONFIG.zones || [];
+  let z = 0;
+  for (let i = zones.length - 1; i >= 0; i--) if (row >= zones[i].fromRow) { z = i; break; }
+  return z;
+}
+
 const ROWS = CONFIG.chunkRows;
 const COLS = CONFIG.cols;
 const SIZE = ROWS * COLS;
@@ -76,8 +83,14 @@ function buildChunk(seed, k) {
   }
 
   // 2. Gems, 3. Rock. Row 0 is empty. Rows 1..safeRows hold only dirt and gems.
+  const twist = Math.floor(h01(seed, 'twist', 0, 0) * (CONFIG.twists ? CONFIG.twists.length : 4));
+  const gemRush = twist === 0;
+  const rockStorm = twist === 2;
+  const powerHour = twist === 3;
+
   for (let rr = 0; rr < ROWS; rr++) {
     const row = k * ROWS + rr;
+    const zone = zoneIndex(row);
     for (let col = 0; col < COLS; col++) {
       const idx = rr * COLS + col;
       if (row === 0) {
@@ -87,26 +100,38 @@ function buildChunk(seed, k) {
       let t = T.DIRT;
       const vc = vein[idx];
       const gemProb = row <= 10 ? 1.0 : CONFIG.veinGem;
-      const scatterProb = row <= 10 ? 0.5 : CONFIG.scatterGem;
+      const scatterProb = (row <= 10 ? 0.5 : CONFIG.scatterGem) * (gemRush ? 1.4 : 1);
       if (vc >= 0) {
         if (h01(seed, 'g', row, col) < gemProb) t = T.GEM0 + vc;
       } else if (h01(seed, 's', row, col) < scatterProb) {
         t = T.GEM0 + Math.floor(h01(seed, 'sc', row, col) * 2);
       }
       if (!isGem(t) && row > CONFIG.safeRows) {
-        const p = Math.min(CONFIG.rock.max, CONFIG.rock.base + CONFIG.rock.perRow * row);
-        if (h01(seed, 'r', row, col) < p) t = T.ROCK;
+        const rockBase = CONFIG.rock.base + zone * 0.03 + (rockStorm ? 0.08 : 0);
+        const p = Math.min(CONFIG.rock.max, rockBase + CONFIG.rock.perRow * row);
+        if (h01(seed, 'r', row, col) < p) {
+          t = (zone >= 1 && h01(seed, 'hr', row, col) < 0.35) ? T.HARDROCK : T.ROCK;
+        }
       }
       // v22: geode treasure — rare bonus, chance grows with depth beyond row 20
       const geodeProb = row > 20 ? Math.min(0.25, CONFIG.geodeChance * (row - 20)) : 0;
       if (t === T.DIRT && geodeProb > 0 && h01(seed, 'ge', row, col) < geodeProb) {
         t = T.GEODE;
       }
+      // v23: items — more often deeper
+      if (t === T.DIRT && row > 10) {
+        const itemProb = 0.015 + zone * 0.012;
+        if (h01(seed, 'it', row, col) < itemProb) {
+          const r = h01(seed, 'itk', row, col);
+          t = r < 0.25 ? T.SHIELD : r < 0.5 ? T.MAGNET : r < 0.75 ? T.DOUBLER : T.BOMB;
+        }
+      }
       base[idx] = t;
     }
   }
   const rb = rng(seed, 'b', k);
-  for (let i = 0; i < CONFIG.batteriesPerChunk; i++) {
+  const battCount = powerHour ? CONFIG.batteriesPerChunk + 1 : CONFIG.batteriesPerChunk;
+  for (let i = 0; i < battCount; i++) {
     const row = k === 0 ? 4 + Math.floor(rb() * 11) : k * ROWS + 2 + Math.floor(rb() * 13);
     const col = Math.floor(rb() * COLS);
     if (row > CONFIG.safeRows && row > 0) base[(row - k * ROWS) * COLS + col] = T.BATTERY;
@@ -124,7 +149,8 @@ function buildChunk(seed, k) {
   // 5. Lava. A candidate must be plain dirt. Final lava has no candidate above
   // or to the left, so two lava tiles are never adjacent.
   const final = base.slice();
-  const startRow = CONFIG.lava.startRow;
+  const lavaRising = twist === 1;
+  const startRow = lavaRising ? 4 : CONFIG.lava.startRow;
   const cand = (row, col) => {
     if (row < startRow || col < 1 || col > COLS - 2) return false;
     let bt;

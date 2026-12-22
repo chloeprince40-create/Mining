@@ -1,5 +1,5 @@
 import { CONFIG } from '../engine/config.js';
-import { dailySalt, dailySeed } from '../engine/daily.js';
+import { dailySalt, dailySeed, dailyTwist } from '../engine/daily.js';
 import { createState, step, simulate, encodeMoves, decodeMoves, hasLegalMove } from '../engine/engine.js';
 import { getTile, T, kindOf } from '../engine/gen.js';
 import { COUNTRY_BY_CODE } from '../engine/countries.js';
@@ -457,6 +457,10 @@ function refreshHome() {
   ui.setStreak(S.streak.n);
   const mineEl = $('homeMine');
   if (mineEl) mineEl.textContent = i18n.t('home.mine', { n: dayNumber(date) });
+  const twistEl = $('homeTwist');
+  if (twistEl) twistEl.textContent = 'Twist: ' + dailyTwist(date);
+  const tb = $('twistBadge');
+  if (tb) { tb.textContent = dailyTwist(date); tb.style.display = 'block'; }
   const playBtn = $('playBtn');
   if (playBtn) {
     if (used >= CONFIG.maxAttempts) {
@@ -949,6 +953,16 @@ function applyMove(dir, auto = false) {
       audio.soundChainBreak();
       haptic(game.state.chains.length >= 2 ? [20, 30, 20] : 5);
     }
+    if (e.type === 'zone') {
+      try { ui.toast(e.name); } catch {}
+      renderer.notifyFloat(e.name, game.state.row, game.state.col, '#ffde5c', 1200);
+    }
+    if (e.type === 'shield') { try { ui.toast('Shield +1'); } catch {} }
+    if (e.type === 'magnet') { try { ui.toast('Magnet'); } catch {} }
+    if (e.type === 'doubler') { try { ui.toast('Doubler x2'); } catch {} }
+    if (e.type === 'bomb') { try { ui.toast('Bomb ready'); } catch {} }
+    if (e.type === 'speedPick') { try { ui.toast('Speed pick'); } catch {} }
+    if (e.type === 'shieldBlock') { try { ui.toast('Shield blocked'); } catch {} }
     if (e.type === 'blocked') {
       // tiny shake
       renderer.notifyShake();
@@ -991,6 +1005,10 @@ function applyMove(dir, auto = false) {
     chainColor: game.state.chain.color,
     depth: game.state.depth * CONFIG.metersPerRow,
   });
+  if (!game.tutorial) {
+    const tp0 = $('tutorialPrompt');
+    if (tp0) tp0.style.display = 'none';
+  }
   // record move
   game.moves.push(dir);
   if (game.multiplayer && mpRoomId) {
@@ -1579,10 +1597,12 @@ function updateTutorialPrompt() {
   if (!el || !game || !game.tutorial) return;
   const idx = Math.min(TUTORIAL_PROMPTS.length - 1, game.tutorialStep || 0);
   el.textContent = i18n.t(TUTORIAL_PROMPTS[idx]);
-  // keep the prompt compact and above the HUD, never over tiles
-  el.style.top = 'auto';
-  el.style.bottom = '100px';
+  // keep the prompt in the message band above the HUD, never over tiles
+  el.style.bottom = 'auto';
+  el.style.top = (window.innerHeight - 110) + 'px';
   el.style.display = 'block';
+  const cs = document.querySelector('.chainStrip');
+  if (cs) cs.style.display = 'none';
 }
 
 function updateTutorialHand() {

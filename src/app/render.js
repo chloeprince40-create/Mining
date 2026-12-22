@@ -539,7 +539,8 @@ export class Renderer {
     if (this.game && this.game.state) {
       const T = this.T;
       const minerY = this.playerVisual.row * T + T / 2;
-      const desired = Math.max(64, this.cssH * 0.58);
+      const reserve = 104; // message band + HUD
+      const desired = Math.max(64, (this.cssH - reserve) * 0.58);
       const target = Math.max(minerY - desired, -T * 1.5);
       this.camTarget = target;
       if (this.lastFrame === now) {
@@ -615,7 +616,7 @@ export class Renderer {
       ctx.fillRect(0, Math.max(0, topH - T * 0.6), W, T * 0.6);
     }
     const firstRow = Math.ceil((camY + 130) / T);
-    const lastRow = firstRow + Math.ceil((H - 72) / T) + 2;
+    const lastRow = firstRow + Math.ceil((H - 130 - 104) / T);
     const lavaBase = Math.floor(now / 300) % 6;
 
     // previous tunnel faint line

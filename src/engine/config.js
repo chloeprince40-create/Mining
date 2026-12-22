@@ -1,5 +1,5 @@
 export const CONFIG = {
-  ruleVersion: 22,
+  ruleVersion: 23,
   cols: 7,
   startCol: 3,
   chunkRows: 16,
@@ -24,9 +24,13 @@ export const CONFIG = {
   shrinkK: 5,
   minPlayers: 5,
   launchDate: '2026-12-20',
-  // Kept only so old clients / tests reading these fields do not crash.
-  // The daily rules no longer emit random events, boosts or cave-ins.
-  zones: [{ name: 'Shallow', fromRow: 0 }],
+  zones: [
+    { name: 'Packed Dirt', fromRow: 0 },
+    { name: 'Crystal Cavern', fromRow: 12 },
+    { name: 'Lava Field', fromRow: 28 },
+    { name: 'Deep Squeeze', fromRow: 48 },
+  ],
+  twists: ['gem rush', 'lava rising', 'rock storm', 'power hour'],
   gate: { greedyMin: 250, greedyMax: 4000 },
   // v22: mini-goals give players short-term objectives per mine
   goals: { maxPerRun: 3, requiredForNextMine: 1 },

@@ -114,9 +114,9 @@ export function step(state, dir) {
   }
 
   // Rocks take 2-4 hits. Each hit costs energy; the miner stays put until it breaks.
-  if (tile === T.ROCK) {
+  if (tile === T.ROCK || tile === T.HARDROCK) {
     let hits = state.rockHits.get(key) || 0;
-    const hp = rockHpAt(state.seed, nr, nc);
+    const hp = rockHpAt(state.seed, nr, nc) + (tile === T.HARDROCK ? 2 : 0);
     state.energy -= CONFIG.cost.rock;
     hits++;
     events.push({ type: 'rockHit', hits, hp });
@@ -134,11 +134,24 @@ export function step(state, dir) {
     state.score += 50;
     events.push({ type: 'geode', bonus: 50 });
   }
+  // v23: items
+  if (tile === T.SHIELD) { state.shield = (state.shield || 0) + 1; events.push({ type: 'shield' }); }
+  if (tile === T.MAGNET) { state.magnet = (state.magnet || 0) + 1; events.push({ type: 'magnet' }); }
+  if (tile === T.DOUBLER) { state.doublerCharges = (state.doublerCharges || 0) + 3; events.push({ type: 'doubler' }); }
+  if (tile === T.BOMB) { state.bombReady = true; events.push({ type: 'bomb' }); }
+  if (tile === T.SPEEDPICK) { state.speedPick = (state.speedPick || 0) + 1; events.push({ type: 'speedPick' }); }
 
   state.row = nr;
   state.col = nc;
   const prevDepth = state.depth;
   if (nr > state.depth) state.depth = nr;
+  if (state.zone === undefined) state.zone = 0;
+  const newZone = zoneFor(state.depth);
+  if (newZone !== state.zone) {
+    state.zone = newZone;
+    const zname = (CONFIG.zones[newZone] || {}).name || '';
+    events.push({ type: 'zone', zone: newZone, name: zname });
+  }
   state.moves.push(dir);
   // Depth milestone bonus: gives a reason to keep digging deeper.
   const milestoneStep = 10; // rows (50m)
@@ -166,13 +179,23 @@ export function step(state, dir) {
       state.chain.len = 1;
     }
     const len = state.chain.len;
-    const pts = len * multFor(len);
+    let pts = len * multFor(len);
+    if (state.doublerCharges && state.doublerCharges > 0) {
+      pts *= 2;
+      state.doublerCharges--;
+      events.push({ type: 'doubled' });
+    }
     state.score += pts;
     if (len > state.longest) state.longest = len;
     events.push({ type: 'gem', color: c, len, pts });
   } else if (tile === T.LAVA) {
-    closeChain(state, events);
-    events.push({ type: 'lava' });
+    if (state.shield && state.shield > 0) {
+      state.shield--;
+      events.push({ type: 'shieldBlock' });
+    } else {
+      closeChain(state, events);
+      events.push({ type: 'lava' });
+    }
   } else if (tile === T.BATTERY) {
     state.energy = Math.min(CONFIG.energyMax, state.energy + CONFIG.batteryGain);
     events.push({ type: 'battery' });
