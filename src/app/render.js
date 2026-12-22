@@ -318,66 +318,125 @@ export class Renderer {
       x.fillText(bd.sym, T / 2, T / 2 + 1);
       this.sprites[bd.key] = c;
     }
-    // lava: unmistakable molten pool (bright orange/yellow core, dark crust islands)
-    for (let f = 0; f < 2; f++) {
+    // lava: molten pool built from layered glow blobs, dark crust plates,
+    // glowing cracks and popping bubbles. 6 frames drift slowly.
+    const lavaFrames = 6;
+    for (let f = 0; f < lavaFrames; f++) {
       const c = off(T, T);
       const x = c.getContext('2d');
-      // hot base
-      const base = x.createLinearGradient(0, 0, 0, T);
-      base.addColorStop(0, f ? '#ff7a1a' : '#ff5a1f');
-      base.addColorStop(0.5, f ? '#ffb020' : '#ff8a1c');
-      base.addColorStop(1, f ? '#d83a00' : '#c92f00');
-      rr(x, 4, 1, 1, T - 2, T - 2);
-      x.fillStyle = base;
-      x.fill();
-      // molten glow
-      const bloom = x.createRadialGradient(T * 0.5, T * 0.55, 2, T * 0.5, T * 0.55, T * 0.75);
-      bloom.addColorStop(0, f ? 'rgba(255,245,170,0.95)' : 'rgba(255,220,120,0.9)');
-      bloom.addColorStop(0.35, f ? 'rgba(255,160,40,0.55)' : 'rgba(255,120,30,0.5)');
-      bloom.addColorStop(1, 'rgba(120,20,0,0)');
-      x.fillStyle = bloom;
-      x.fillRect(1, 1, T - 2, T - 2);
-      // crust islands
-      x.fillStyle = 'rgba(45,12,6,0.78)';
-      const crusts = [
-        [0.12, 0.14, 0.32, 0.22],
-        [0.58, 0.1, 0.28, 0.2],
-        [0.18, 0.62, 0.26, 0.24],
-        [0.62, 0.58, 0.24, 0.28],
+      // dark rock bed underneath the flow
+      const bed = x.createLinearGradient(0, 0, T, T);
+      bed.addColorStop(0, '#1a0402');
+      bed.addColorStop(1, '#0a0101');
+      x.fillStyle = bed;
+      x.fillRect(0, 0, T, T);
+      // swirling molten blobs
+      const blobs = [
+        { cx: 0.35, cy: 0.4, r: 0.45, color: '#b22222' },
+        { cx: 0.65, cy: 0.6, r: 0.4, color: '#ff6a00' },
+        { cx: 0.5, cy: 0.25, r: 0.35, color: '#ff8c00' },
+        { cx: 0.25, cy: 0.7, r: 0.3, color: '#ffc300' },
       ];
-      for (let i = 0; i < crusts.length; i++) {
-        const [cxp, cyp, cw, ch] = crusts[i];
-        const wob = f ? 0.02 : -0.02;
-        rr(x, 3, T * (cxp + wob * (i % 2)), T * (cyp - wob * ((i + 1) % 2)), T * cw, T * ch);
+      x.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < blobs.length; i++) {
+        const b = blobs[i];
+        const t = (f / lavaFrames) * Math.PI * 2 + i * 1.1;
+        const bx = (b.cx + 0.08 * Math.cos(t)) * T;
+        const by = (b.cy + 0.08 * Math.sin(t)) * T;
+        const br = b.r * T;
+        const g = x.createRadialGradient(bx, by, 0, bx, by, br);
+        g.addColorStop(0, b.color);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        x.fillStyle = g;
+        x.fillRect(0, 0, T, T);
+      }
+      // hot yellow-white core drifting slowly
+      const a = (f / lavaFrames) * Math.PI * 2;
+      const hx = (0.5 + 0.12 * Math.cos(a)) * T;
+      const hy = (0.5 + 0.12 * Math.sin(a)) * T;
+      const core = x.createRadialGradient(hx, hy, 0, hx, hy, T * 0.32);
+      core.addColorStop(0, 'rgba(255,255,230,0.95)');
+      core.addColorStop(0.4, 'rgba(255,200,60,0.85)');
+      core.addColorStop(1, 'rgba(255,120,0,0)');
+      x.fillStyle = core;
+      x.fillRect(0, 0, T, T);
+      x.globalCompositeOperation = 'source-over';
+      // cooled crust plates (irregular polygons, slowly drifting)
+      const plates = [
+        { cx: 0.18, cy: 0.2, size: 0.22, rot: 0.3 },
+        { cx: 0.78, cy: 0.25, size: 0.2, rot: -0.5 },
+        { cx: 0.25, cy: 0.75, size: 0.24, rot: 0.8 },
+        { cx: 0.72, cy: 0.72, size: 0.2, rot: -0.2 },
+        { cx: 0.5, cy: 0.5, size: 0.18, rot: 1 },
+      ];
+      for (let i = 0; i < plates.length; i++) {
+        const pl = plates[i];
+        const drift = (f / lavaFrames) * Math.PI * 2;
+        const px = (pl.cx + 0.04 * Math.cos(drift + i)) * T;
+        const py = (pl.cy + 0.04 * Math.sin(drift + i)) * T;
+        const pr = pl.size * T;
+        x.fillStyle = '#1a0a06';
+        x.beginPath();
+        const nv = 7;
+        for (let v = 0; v < nv; v++) {
+          const ang = (v / nv) * Math.PI * 2 + pl.rot;
+          const rad = pr * (0.7 + 0.3 * Math.sin(v * 2.1 + i));
+          const vx = px + Math.cos(ang) * rad;
+          const vy = py + Math.sin(ang) * rad;
+          if (v === 0) x.moveTo(vx, vy);
+          else x.lineTo(vx, vy);
+        }
+        x.closePath();
         x.fill();
       }
-      // hot cracks
-      x.strokeStyle = f ? '#fff1a8' : '#ffd36a';
-      x.lineWidth = 2;
-      x.lineCap = 'round';
-      x.beginPath();
-      x.moveTo(T * 0.18, T * 0.42);
-      if (x.quadraticCurveTo) x.quadraticCurveTo(T * 0.45, T * (f ? 0.36 : 0.48), T * 0.78, T * 0.3);
-      else { x.lineTo(T * 0.45, T * (f ? 0.36 : 0.48)); x.lineTo(T * 0.78, T * 0.3); }
-      x.stroke();
-      x.beginPath();
-      x.moveTo(T * 0.48, T * 0.18);
-      if (x.quadraticCurveTo) x.quadraticCurveTo(T * 0.52, T * 0.52, T * 0.42, T * 0.82);
-      else { x.lineTo(T * 0.52, T * 0.52); x.lineTo(T * 0.42, T * 0.82); }
-      x.stroke();
-      // bubbles
-      const bubbles = f ? [[0.3,0.5],[0.72,0.42],[0.56,0.74]] : [[0.36,0.44],[0.68,0.5],[0.5,0.7]];
-      for (const [bxp, byp] of bubbles) {
-        x.fillStyle = 'rgba(255,245,190,0.95)';
-        x.beginPath(); x.arc(T * bxp, T * byp, T * 0.055, 0, Math.PI * 2); x.fill();
-        x.fillStyle = '#ff7a1a';
-        x.beginPath(); x.arc(T * bxp, T * byp, T * 0.028, 0, Math.PI * 2); x.fill();
+      // glowing cracks between the crust
+      x.strokeStyle = '#ff9f1c';
+      x.lineWidth = 1.6;
+      x.shadowColor = '#ff6a00';
+      x.shadowBlur = T * 0.18;
+      const cracks = [
+        [0.1, 0.3, 0.45, 0.5],
+        [0.45, 0.5, 0.85, 0.25],
+        [0.2, 0.6, 0.5, 0.55],
+        [0.5, 0.55, 0.8, 0.75],
+        [0.3, 0.15, 0.5, 0.5],
+      ];
+      for (const cr of cracks) {
+        x.beginPath();
+        x.moveTo(cr[0] * T, cr[1] * T);
+        x.lineTo(cr[2] * T, cr[3] * T);
+        x.stroke();
       }
-      // danger border
-      rr(x, 4, 1, 1, T - 2, T - 2);
-      x.strokeStyle = 'rgba(255,190,90,0.75)';
-      x.lineWidth = 1.5;
-      x.stroke();
+      x.shadowBlur = 0;
+      // bubbles swelling and popping
+      const bubbles = [
+        { cx: 0.3, cy: 0.35, phase: 0 },
+        { cx: 0.62, cy: 0.45, phase: 1.2 },
+        { cx: 0.45, cy: 0.72, phase: 2.4 },
+        { cx: 0.78, cy: 0.68, phase: 3.6 },
+      ];
+      for (const bb of bubbles) {
+        const pz = (f / lavaFrames) * Math.PI * 2 + bb.phase;
+        const grow = 0.5 + 0.5 * Math.sin(pz);
+        if (grow < 0.15) continue;
+        const br = 1.2 + 2.6 * grow;
+        const bx = bb.cx * T;
+        const by = bb.cy * T;
+        const bg = x.createRadialGradient(bx, by, 0, bx, by, br * 1.6);
+        bg.addColorStop(0, 'rgba(255,250,200,0.95)');
+        bg.addColorStop(0.5, 'rgba(255,180,60,0.9)');
+        bg.addColorStop(1, 'rgba(255,100,0,0)');
+        x.fillStyle = bg;
+        x.beginPath();
+        x.arc(bx, by, br, 0, Math.PI * 2);
+        x.fill();
+      }
+      // warm rim so the tile feels hot, with no hard outline
+      const rim = x.createRadialGradient(T / 2, T / 2, T * 0.35, T / 2, T / 2, T * 0.72);
+      rim.addColorStop(0, 'rgba(0,0,0,0)');
+      rim.addColorStop(1, 'rgba(255,100,0,0.18)');
+      x.fillStyle = rim;
+      x.fillRect(0, 0, T, T);
       this.sprites['lava' + f] = c;
     }
   }
@@ -588,7 +647,7 @@ export class Renderer {
     }
     const firstRow = Math.ceil((camY + 130) / T);
     const lastRow = firstRow + Math.ceil(H / T) + 2;
-    const lavaFrame = Math.floor(now / 400) % 2;
+    const lavaBase = Math.floor(now / 300) % 6;
 
     // previous tunnel faint line
     if (game.prevTunnel && game.prevTunnel.length) {
@@ -618,7 +677,10 @@ export class Renderer {
         else if (tile === 1) sprite = this.sprites['dirt' + (((row * 7 + col) % 4) + 4) % 4];
         else if (tile === 2) sprite = this.sprites['rock' + (((row + col) % 2) + 2) % 2];
         else if (tile === 7) sprite = this.sprites.hardRock;
-        else if (tile === 3) sprite = this.sprites['lava' + lavaFrame];
+        else if (tile === 3) {
+          const lf = (lavaBase + (row * 3 + col * 2)) % 6;
+          sprite = this.sprites['lava' + lf] || this.sprites.lava0;
+        }
         else if (tile === 4) sprite = this.sprites.battery;
         else if (tile === 5 || tile === 6) sprite = this.sprites['gem' + (tile - 5)];
         else if (tile === 8) sprite = this.sprites.speedPick;
