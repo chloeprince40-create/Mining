@@ -22,6 +22,7 @@ export class Renderer {
     this.reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.particles = [];
     this.maxParticles = 80;
+    this.dust = null;
     this.sprites = {};
     this.lastFrame = 0;
     this.camInitialized = false;
@@ -571,6 +572,20 @@ export class Renderer {
     bg.addColorStop(1, '#0e0906');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
+    // drifting dust motes
+    if (!this.dust) {
+      this.dust = [];
+      for (let i = 0; i < 45; i++) this.dust.push({ x: Math.random() * W, y: Math.random() * H, r: Math.random() * 1.6 + 0.4, vx: (Math.random() - 0.5) * 0.15, vy: Math.random() * 0.25 + 0.05 });
+    }
+    for (const d of this.dust) {
+      d.x += d.vx; d.y += d.vy;
+      if (d.x < 0) d.x = W; if (d.x > W) d.x = 0;
+      if (d.y > H) { d.y = 0; d.x = Math.random() * W; }
+      ctx.globalAlpha = 0.35;
+      ctx.fillStyle = '#ffe9b0';
+      ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
 
     // shake offset
     let sx = 0,
@@ -666,6 +681,14 @@ export class Renderer {
           sprite = this.sprites.empty;
         }
         if (!sprite) sprite = this.sprites.empty;
+        // soft shadow under tile objects
+        if (tile !== 0 && tile !== 1 && !(state.mined && state.mined.has(row * 7 + col))) {
+          ctx.fillStyle = 'rgba(0,0,0,0.28)';
+          ctx.beginPath();
+          if (ctx.ellipse) ctx.ellipse(x + T / 2, y + T * 0.85, T * 0.32, T * 0.1, 0, 0, Math.PI * 2);
+          else ctx.arc(x + T / 2, y + T * 0.85, T * 0.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
         if (sprite) ctx.drawImage(sprite, x, y, T, T);
         if (tile === 3 && !(state.mined && state.mined.has(row * 7 + col))) {
           ctx.save();
@@ -1032,6 +1055,15 @@ export class Renderer {
     const bob = falling ? 0 : Math.sin(now / 220) * (T * 0.035);
     const squash = digging ? 1 + Math.sin(digT * Math.PI) * 0.06 : 1;
     const bodyY = py + bob;
+    // shield ring
+    if (game && game.state && (game.state.shield || 0) > 0) {
+      ctx.strokeStyle = 'rgba(120,220,255,0.9)';
+      ctx.lineWidth = Math.max(2, T * 0.06);
+      ctx.beginPath();
+      if (ctx.ellipse) ctx.ellipse(px, bodyY, m * 0.95, m * 0.95, 0, 0, Math.PI * 2);
+      else ctx.arc(px, bodyY, m * 0.95, 0, Math.PI * 2);
+      ctx.stroke();
+    }
     // ground shadow
     ctx.fillStyle = 'rgba(0,0,0,0.28)';
     ctx.beginPath();
@@ -1272,6 +1304,13 @@ export class Renderer {
       }
     }
 
+
+    // Vignette for depth.
+    const vig = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75);
+    vig.addColorStop(0, 'rgba(0,0,0,0)');
+    vig.addColorStop(1, 'rgba(0,0,0,0.45)');
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, W, H);
 
     // Rising lava threat: glowing level at the bottom of the mine.
     const lavaH = Math.max(18, H * 0.12);
