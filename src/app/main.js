@@ -2229,6 +2229,28 @@ function boot() {
   bindClick('countryBack', goHome);
   applyButtonLabels();
 
+  // The Bank button and the daily goal must come back on every path into the mine,
+  // including a reload in the middle of a run.
+  function showBankAndGoal() {
+    const btn = $('bankBtn');
+    if (btn) {
+      const bonus = Math.round((((game && game.state && game.state.chain) || {}).value || 0) * 1.0);
+      btn.style.display = 'block';
+      btn.innerHTML = bonus > 0
+        ? ('Bank +' + bonus + '<br><span style="font-size:11px;opacity:.85">take the bonus now</span>')
+        : ('Bank +0<br><span style="font-size:11px;opacity:.8">dig gems, then bank</span>');
+      btn.style.opacity = bonus > 0 ? '1' : '0.55';
+      btn.disabled = false;
+      if (bonus > 0) delete btn.dataset.empty; else btn.dataset.empty = '1';
+    }
+    if (!S.dailyGoal || S.dailyGoal.date !== todayUtc()) S.dailyGoal = { banked: 0, items: 0, date: todayUtc() };
+    const gb = $('goalBar');
+    if (gb) {
+      gb.style.display = 'block';
+      gb.textContent = 'Goal: bank 3 gems (' + (S.dailyGoal.banked || 0) + '/3), use 1 item (' + (S.dailyGoal.items || 0) + '/1)';
+    }
+  }
+
   // resume run
   if (resumeRunIfAny() && S.run) {
     // reconstruct game
@@ -2278,6 +2300,7 @@ function boot() {
         chainColor: game.state.chain.color,
         depth: game.state.depth * CONFIG.metersPerRow,
       });
+      showBankAndGoal();
       const glr = $('goalLine');
       if (glr) { glr.style.display = ''; glr.textContent = i18n.t('goal'); }
       const day = S.days[date];
