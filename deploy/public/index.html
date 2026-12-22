@@ -10,6 +10,9 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icons/icon-192.png">
 <link rel="canonical" href="https://vein-7uzt2z.freebuff.site/">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
 <title>VEIN — The Daily Mine</title>
 <meta name="description" content="VEIN is a free daily mining puzzle. One mine a day, three tries. Dig left, right or down, chain matching gems, manage your energy, and see how you rank against your country. No download, plays in your browser.">
 <meta name="keywords" content="daily puzzle, browser game, mining game, free puzzle game, logic puzzle, wordle alternative, daily mine, gem chain, VEIN">
@@ -41,74 +44,104 @@
 }
 </script>
 <style>
-:root{--bg:#1a1410;--panel:#2a211a;--accent:#E4572E;--gold:#F5C518;--blue:#2E86DE;--green:#2ECC71;--text:#f2e9dc}
+:root{
+  --bg:#1a1410;--bg2:#120d0a;--panel:#2a211a;--panel2:#34281f;
+  --accent:#E4572E;--gold:#F5C518;--gold2:#ffde5c;--blue:#2E86DE;--green:#2ECC71;
+  --text:#f6efe5;--muted:#cdbba7;--line:#5a4a3e;
+  --shadow:0 10px 28px rgba(0,0,0,.38);
+  --radius:18px;
+}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none}
-html,body{height:100%;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow:hidden}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:'Nunito',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow:hidden}
 #app{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center}
 canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
-.screen{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:env(safe-area-inset-top,0px) 16px env(safe-area-inset-bottom,0px) 16px;z-index:10;overflow:auto}
-.screen.home{justify-content:flex-start;padding-top:8px;gap:8px}
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:calc(env(safe-area-inset-top,0px) + 10px) 16px calc(env(safe-area-inset-bottom,0px) + 12px) 16px;z-index:10;overflow:auto}
+.screen.home{justify-content:flex-start;padding-top:calc(env(safe-area-inset-top,0px) + 18px);gap:10px}
 .screen.active{display:flex}
 .screen.play{background:transparent;pointer-events:none;justify-content:flex-start;padding-top:0}
 .screen.home,.screen.dead,.screen.country,.screen.picker,.screen.howto{background:var(--bg)}
-.hud{position:fixed;bottom:8px;left:50%;transform:translateX(-50%);width:100%;max-width:480px;display:flex;align-items:center;justify-content:space-between;padding:10px 14px;gap:12px;z-index:5;pointer-events:none;background:rgba(20,14,10,0.78);border-radius:12px;backdrop-filter:blur(4px)}
+/* HUD */
+.hud{position:fixed;bottom:10px;left:50%;transform:translateX(-50%);width:min(480px,calc(100% - 16px));display:flex;align-items:center;justify-content:space-between;padding:10px 14px;gap:10px;z-index:5;pointer-events:none;background:rgba(20,14,10,0.82);border:1px solid rgba(90,74,62,.9);border-radius:16px;backdrop-filter:blur(6px);box-shadow:var(--shadow)}
 .hud .left,.hud .right{display:flex;align-items:center;gap:8px;pointer-events:auto}
-.hud .mid{font-size:32px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:1px}
-.energyWrap{width:90px;height:12px;background:#3a2a1e;border-radius:6px;overflow:hidden;border:1px solid #5a4a3e}
-.energyBar{height:100%;background:linear-gradient(90deg,#2ECC71,#F5C518,#E4572E);width:0%;transition:width .1s linear}
+.hud .mid{font-family:'Fredoka',sans-serif;font-size:34px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:1px;text-shadow:0 2px 0 rgba(0,0,0,.35)}
+.energyWrap{width:96px;height:14px;background:#2d1f16;border-radius:999px;overflow:hidden;border:1px solid #6a5645;box-shadow:inset 0 2px 4px rgba(0,0,0,.5)}
+.energyBar{height:100%;background:linear-gradient(90deg,#2ECC71 0%,#b7d84a 45%,#F5C518 70%,#E4572E 100%);width:0%;transition:width .12s linear;box-shadow:0 0 8px rgba(245,197,24,.35)}
 .energyBar.low{animation:pulse 0.6s ease-in-out infinite}
-@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
-.energyNum{font-size:18px;font-weight:600;margin-left:4px}
-.chainBarWrap{position:fixed;bottom:58px;left:50%;transform:translateX(-50%);width:100%;max-width:480px;padding:0 14px;z-index:5;pointer-events:none;display:flex;align-items:center;gap:10px;justify-content:center}
+@keyframes pulse{0%,100%{opacity:1;filter:brightness(1)}50%{opacity:.45;filter:brightness(1.3)}}
+.energyNum{font-size:18px;font-weight:800;min-width:18px;font-variant-numeric:tabular-nums}
+.chainBarWrap{position:fixed;bottom:70px;left:50%;transform:translateX(-50%);width:min(480px,calc(100% - 16px));padding:0 14px;z-index:5;pointer-events:none;display:flex;align-items:center;gap:10px;justify-content:center}
 #chainGems{display:flex;gap:2px;align-items:center;min-width:20px}
 #chainText{font-size:16px;font-weight:700;color:var(--gold);text-align:center}
 #chainHint{font-size:16px;opacity:.7;margin-left:6px}
-#roomStrip{position:fixed;bottom:96px;left:50%;transform:translateX(-50%);max-width:480px;width:100%;padding:0 14px;z-index:5;display:none;gap:6px;overflow-x:auto;white-space:nowrap;pointer-events:auto;justify-content:flex-start}
+#roomStrip{position:fixed;bottom:108px;left:50%;transform:translateX(-50%);max-width:480px;width:100%;padding:0 14px;z-index:5;display:none;gap:6px;overflow-x:auto;white-space:nowrap;pointer-events:auto;justify-content:flex-start}
 .roomChip{display:inline-flex;align-items:center;gap:3px;padding:2px 6px;border-radius:8px;background:rgba(20,14,10,0.78);font-size:12px;flex-shrink:0;border:1px solid #5a4a3e}
 .roomChip.me{outline:1px solid var(--gold)}
-.btn{background:var(--panel);color:var(--text);border:1px solid #5a4a3e;border-radius:14px;padding:12px 16px;font-size:16px;cursor:pointer;min-width:52px;display:inline-flex;align-items:center;justify-content:center;gap:6px;box-shadow:0 4px 12px rgba(0,0,0,0.35)}
-.btn:active{transform:scale(.96)}
-.btn:disabled{opacity:.6;cursor:default}
-.btnBig{font-size:20px;padding:16px 32px;border-radius:20px}
-.btnPrimary{background:var(--gold);color:#1a120e;border-color:#c9a000;font-weight:800}
-.btnLang{font-size:14px;padding:10px 12px;opacity:.9}
-.row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
-.dots{display:flex;gap:6px}
-.dot{width:10px;height:10px;border-radius:50%;background:#3a2a1e;border:1px solid #5a4a3e}
-.dot.used{background:var(--gold)}
-#toast{position:fixed;bottom:20%;left:50%;transform:translateX(-50%);background:#2a211a;padding:10px 18px;border-radius:10px;opacity:0;transition:opacity .2s;z-index:30;pointer-events:none}
-#toast.show{opacity:1}
-#hand{position:fixed;width:32px;height:32px;border-radius:50%;background:rgba(245,197,24,.5);pointer-events:none;opacity:0;transition:opacity .2s;z-index:20;transform:translate(-50%,-50%)}
-#hand.show{opacity:1}
-.replay{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:15;display:none}
-.replay.active{display:block}
-#deadScore{font-size:56px;font-weight:800;line-height:1}
-#deadDepth{font-size:18px;opacity:.8}
-#deadTries{font-size:14px;opacity:.75;min-height:18px}
-#deadChainStrip{display:flex;flex-wrap:wrap;gap:2px;justify-content:center;min-height:20px}
-.countryRow{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:8px;background:var(--panel);width:100%;max-width:360px;min-height:44px}
-.countryRow.me{outline:2px solid var(--gold)}
-.countryRow span{flex:1;text-align:center}
-#pickerGrid{display:grid;grid-template-columns:repeat(auto-fill,44px);gap:6px;max-width:100%;max-height:60vh;overflow:auto;justify-content:center;padding:4px}
-.flagBtn{font-size:22px;padding:6px;border-radius:8px;background:var(--panel);border:1px solid #5a4a3e;cursor:pointer}
-#countdown{font-size:16px;opacity:.7}
-.streak{font-size:16px}
-.best{font-size:16px;opacity:.8}
-.homeTop{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:center}
-.homeMid{display:flex;flex-direction:column;align-items:center;gap:8px}
-.card{background:var(--panel);border:1px solid #5a4a3e;border-radius:16px;padding:14px 16px;max-width:360px;width:100%;display:flex;flex-direction:column;gap:8px}
-.card .line{display:flex;align-items:center;gap:8px;font-size:18px}
-.card .line svg{flex-shrink:0}
-.legendRow{display:flex;align-items:center;gap:10px;padding:4px 0;font-size:14px;line-height:1.3}
-#tutorialPrompt{position:fixed;bottom:auto;height:auto;pointer-events:none;left:50%;transform:translateX(-50%);max-width:360px;width:calc(100% - 32px);z-index:6;background:rgba(20,14,10,0.85);border:1px solid #5a4a3e;border-radius:12px;padding:8px 12px;text-align:center;font-size:16px;display:none}
-.title{font-size:32px;font-weight:800;letter-spacing:2px}
-.subtitle{font-size:16px;opacity:.8;text-align:center;max-width:360px}
+
+/* Buttons */
+.btn{background:linear-gradient(180deg,#3a2d23,#261d17);color:var(--text);border:1px solid #6a5645;border-radius:14px;padding:12px 16px;font-size:16px;font-weight:700;font-family:'Nunito',system-ui,sans-serif;cursor:pointer;min-width:52px;display:inline-flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 4px 0 #16110d,0 8px 16px rgba(0,0,0,.25);transition:transform .06s ease,filter .12s ease}
+.btn:hover{filter:brightness(1.08)}
+.btn:active{transform:translateY(2px);box-shadow:0 2px 0 #16110d,0 4px 8px rgba(0,0,0,.25)}
+.btn:disabled{opacity:.6;cursor:default;filter:saturate(.5)}
+.btnBig{font-size:22px;padding:16px 34px;border-radius:20px;min-width:220px}
+.btnPrimary{background:linear-gradient(180deg,#ffe06a 0%,#F5C518 45%,#e0ac00 100%);color:#2a1a05;border-color:#ffe88a;text-shadow:0 1px 0 rgba(255,255,255,.35);box-shadow:0 5px 0 #a07800,0 10px 22px rgba(245,197,24,.25)}
+.btnPrimary:active{box-shadow:0 2px 0 #a07800,0 5px 10px rgba(245,197,24,.2)}
+.btnLang{font-size:14px;padding:10px 12px;opacity:.95;min-width:48px}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+
+/* Dots */
+.dots{display:flex;gap:8px}
+.dot{width:12px;height:12px;border-radius:50%;background:#2d2118;border:2px solid #6a5645;box-shadow:inset 0 2px 3px rgba(0,0,0,.5)}
+.dot.used{background:radial-gradient(circle at 30% 30%,#ffe88a,var(--gold));border-color:#ffe06a;box-shadow:0 0 8px rgba(245,197,24,.45)}
+
+/* Home hero */
+.hero{display:flex;flex-direction:column;align-items:center;gap:6px;margin-top:6px}
+.logo{font-family:'Fredoka',sans-serif;font-size:56px;font-weight:700;letter-spacing:4px;line-height:1;color:#f7e7c6;text-shadow:0 4px 0 #5a3a1a,0 8px 18px rgba(0,0,0,.45);position:relative}
+.logoGem{color:var(--gold);text-shadow:0 0 18px rgba(245,197,24,.55),0 4px 0 #8a6200}
+.subtitle{font-size:17px;color:var(--muted);text-align:center;max-width:340px;line-height:1.35;font-weight:700}
+.mineBadge{display:inline-flex;align-items:center;gap:8px;background:rgba(245,197,24,.12);border:1px solid rgba(245,197,24,.35);color:var(--gold2);padding:6px 14px;border-radius:999px;font-size:14px;font-weight:800;letter-spacing:.3px}
+.homeTop{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center}
+.statPill{display:inline-flex;align-items:center;gap:6px;background:rgba(42,33,26,.9);border:1px solid #5a4a3e;padding:6px 10px;border-radius:999px;font-size:14px;font-weight:800;color:var(--text)}
+.homeMid{display:flex;flex-direction:column;align-items:center;gap:10px;margin:4px 0}
+.homeArt{width:min(320px,86vw);height:120px;position:relative;margin:2px 0 0}
+.homeArt svg{width:100%;height:100%;display:block;filter:drop-shadow(0 10px 18px rgba(0,0,0,.35))}
+
+/* Cards */
+.card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid #6a5645;border-radius:var(--radius);padding:18px 18px;max-width:380px;width:min(380px,100%);display:flex;flex-direction:column;gap:10px;box-shadow:var(--shadow)}
+.card .line{display:flex;align-items:flex-start;gap:10px;font-size:16px;line-height:1.35;color:#f3e8d8}
+.card .line svg{flex-shrink:0;margin-top:2px}
+.legendRow{display:flex;align-items:center;gap:10px;padding:6px 0;font-size:14px;line-height:1.25;color:#efe3d2}
+.legendSym{width:34px;height:34px;flex-shrink:0;border-radius:8px}
+#tutorialPrompt{position:fixed;bottom:auto;height:auto;pointer-events:none;left:50%;transform:translateX(-50%);max-width:360px;width:calc(100% - 32px);z-index:6;background:rgba(20,14,10,0.92);border:1px solid #7a6248;border-radius:14px;padding:10px 14px;text-align:center;font-size:17px;font-weight:700;line-height:1.35;box-shadow:var(--shadow);display:none}
+.title{font-family:'Fredoka',sans-serif;font-size:34px;font-weight:700;letter-spacing:1px}
 .overlayNotice{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.65);z-index:65;padding:16px}
 .overlayNotice.active{display:flex}
-.homeFooter{display:flex;gap:16px;align-items:center;justify-content:center;margin-top:2px}
-.homeFooter a{font-size:12px;opacity:.65;color:var(--text);text-decoration:underline}
+.homeFooter{display:flex;gap:16px;align-items:center;justify-content:center;margin-top:4px}
+.homeFooter a{font-size:13px;color:var(--muted);text-decoration:underline;font-weight:700}
 .privacyLink{margin-top:2px;font-size:12px;opacity:.65;color:var(--text);text-decoration:underline;pointer-events:auto}
-.chainStrip { position: fixed; top: 4px; left: 50%; transform: translateX(-50%); z-index: 5; padding: 6px 12px; background: rgba(10,10,14,0.92); border: 1px solid rgba(255,255,255,0.22); border-radius: 8px; font-size: 13px; font-weight: 700; color: #fff; pointer-events: none; display: none; max-width: 96vw; text-align: center; line-height: 1.25; white-space: normal; word-wrap: break-word; }
+.chainStrip { position: fixed; top: 6px; left: 50%; transform: translateX(-50%); z-index: 5; padding: 8px 14px; background: rgba(20,14,10,0.9); border: 1px solid rgba(245,197,24,0.35); border-radius: 999x; font-size: 14px; font-weight: 800; color: #fff; pointer-events: none; display: none; max-width: 96vw; text-align: center; line-height: 1.25; white-space: normal; word-wrap: break-word; box-shadow:0 6px 16px rgba(0,0,0,.35); }
+
+/* Dead screen */
+#deadScore{font-family:'Fredoka',sans-serif;font-size:72px;font-weight:700;line-height:1;color:var(--gold2);text-shadow:0 4px 0 #7a5a00,0 10px 20px rgba(0,0,0,.35)}
+#deadDepth{font-size:18px;color:var(--muted);font-weight:700}
+#deadTries{font-size:14px;color:var(--muted);min-height:18px;font-weight:700}
+#deadChainStrip{display:flex;flex-wrap:wrap;gap:2px;justify-content:center;min-height:20px}
+#deadMsg{font-size:16px;color:#f0dfc7;font-weight:700}
+.deadLabel{font-size:14px;color:var(--muted);font-weight:800;text-transform:uppercase;letter-spacing:1px}
+
+/* Country / picker */
+.countryRow{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:12px;background:linear-gradient(180deg,#34281f,#2a211a);border:1px solid #5a4a3e;width:100%;max-width:360px;min-height:48px;box-shadow:0 4px 10px rgba(0,0,0,.2)}
+.countryRow.me{outline:2px solid var(--gold);box-shadow:0 0 0 2px rgba(245,197,24,.2),0 4px 10px rgba(0,0,0,.2)}
+.countryRow span{flex:1;text-align:center}
+#pickerGrid{display:grid;grid-template-columns:repeat(auto-fill,44px);gap:8px;max-width:100%;max-height:60vh;overflow:auto;justify-content:center;padding:4px}
+.flagBtn{font-size:22px;padding:8px;border-radius:10px;background:var(--panel);border:1px solid #5a4a3e;cursor:pointer}
+#countdown{font-size:15px;color:var(--muted);font-weight:700}
+.streak{font-size:16px}
+.best{font-size:16px;color:var(--muted);font-weight:700}
+@media (max-width:420px){
+  .logo{font-size:48px}
+  .btnBig{min-width:200px;font-size:20px}
+  .card{padding:16px}
+}
 </style>
 </head>
 <body>
@@ -117,15 +150,16 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
   <canvas id="canvas"></canvas>
   <div class="hud">
     <div class="left">
+      <span style="font-size:16px" aria-hidden="true">⚡</span>
       <span id="energyNum" class="energyNum">0</span>
       <div class="energyWrap"><div id="energyBar" class="energyBar"></div></div>
     </div>
     <div class="mid" id="score">0</div>
     <div class="right">
-      <span id="depthNum" style="font-size:14px;opacity:.85;margin-right:6px"></span>
+      <span id="depthNum" style="font-size:14px;color:var(--muted);font-weight:800;margin-right:4px"></span>
       <span id="flag"></span>
       <span id="rank"></span>
-      <button id="soundBtn" class="btn" style="min-width:40px;padding:6px 10px;font-size:16px">🔊</button>
+      <button id="soundBtn" class="btn" style="min-width:42px;padding:8px 10px;font-size:16px">🔊</button>
     </div>
   </div>
   <div id="roomStrip"></div>
@@ -134,22 +168,89 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
 
   <!-- Home -->
   <div id="home" class="screen home active">
-    <div class="title">VEIN</div>
-    <div class="subtitle" data-i18n="home.tagline">One mine a day. Three tries.</div>
-    <div class="subtitle" data-i18n="home.hint">Dig left, right or down. Chain matching gems.</div>
-    <div class="homeTop">
-      <span id="homeFlag"></span>
-      <span id="homeRank"></span>
-      <span id="streak" class="streak"></span>
-      <span id="best" class="best"></span>
+    <div class="hero">
+      <div class="mineBadge" id="homeMine">Mine #1</div>
+      <div class="logo">VE<span class="logoGem">I</span>N</div>
+      <div class="subtitle" data-i18n="home.hint">Dig smart. Chain gems. Beat your country.</div>
     </div>
-    <div id="record" class="subtitle" style="display:none"></div>
+
+    <div class="homeArt" aria-hidden="true">
+      <svg viewBox="0 0 320 120" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="dirtG" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#7a5638"/><stop offset="100%" stop-color="#4a3220"/></linearGradient>
+          <linearGradient id="rockG" x1="0" x2="1" y1="0" y2="1"><stop offset="0%" stop-color="#8a8a8a"/><stop offset="100%" stop-color="#4a4a4a"/></linearGradient>
+        </defs>
+        <!-- ground blocks -->
+        <g transform="translate(20,20)">
+          <rect x="0" y="40" width="40" height="40" rx="5" fill="url(#dirtG)" stroke="#2a1a10" stroke-width="2"/>
+          <rect x="40" y="40" width="40" height="40" rx="5" fill="url(#dirtG)" stroke="#2a1a10" stroke-width="2"/>
+          <rect x="80" y="40" width="40" height="40" rx="5" fill="#1a120e" stroke="#3a2a1e" stroke-width="2"/>
+          <rect x="120" y="40" width="40" height="40" rx="5" fill="url(#dirtG)" stroke="#2a1a10" stroke-width="2"/>
+          <rect x="160" y="40" width="40" height="40" rx="5" fill="url(#dirtG)" stroke="#2a1a10" stroke-width="2"/>
+          <rect x="200" y="40" width="40" height="40" rx="5" fill="url(#dirtG)" stroke="#2a1a10" stroke-width="2"/>
+          <rect x="240" y="40" width="40" height="40" rx="5" fill="url(#dirtG)" stroke="#2a1a10" stroke-width="2"/>
+          <!-- second row -->
+          <rect x="0" y="80" width="40" height="40" rx="5" fill="url(#dirtG)" stroke="#2a1a10" stroke-width="2"/>
+          <rect x="40" y="80" width="40" height="40" rx="5" fill="url(#dirtG)" stroke="#2a1a10" stroke-width="2"/>
+          <rect x="80" y="80" width="40" height="40" rx="5" fill="url(#dirtG)" stroke="#2a1a10" stroke-width="2"/>
+          <rect x="120" y="80" width="40" height="40" rx="5" fill="#1a120e" stroke="#3a2a1e" stroke-width="2"/>
+          <rect x="160" y="80" width="40" height="40" rx="5" fill="url(#rockG)" stroke="#2a2a2a" stroke-width="2"/>
+          <rect x="200" y="80" width="40" height="40" rx="5" fill="url(#dirtG)" stroke="#2a1a10" stroke-width="2"/>
+          <rect x="240" y="80" width="40" height="40" rx="5" fill="url(#dirtG)" stroke="#2a1a10" stroke-width="2"/>
+          <!-- red gem -->
+          <g transform="translate(140,60)">
+            <polygon points="0,-14 12,-4 8,12 -8,12 -12,-4" fill="#E4572E" stroke="#ffd0c2" stroke-width="1.5"/>
+            <polygon points="0,-10 6,-3 4,7 -4,7 -6,-3" fill="#ff7a5c" opacity=".8"/>
+            <circle cx="-3" cy="-4" r="2" fill="#fff" opacity=".7"/>
+          </g>
+          <!-- blue gem -->
+          <g transform="translate(100,100)">
+            <circle r="13" fill="#2E86DE" stroke="#cfe8ff" stroke-width="1.5"/>
+            <circle r="8" fill="#5aa8f2" opacity=".7"/>
+            <circle cx="-4" cy="-4" r="2.5" fill="#fff" opacity=".75"/>
+          </g>
+          <!-- miner -->
+          <g transform="translate(100,58)">
+            <ellipse cx="0" cy="28" rx="14" ry="4" fill="rgba(0,0,0,.35)"/>
+            <rect x="-8" y="14" width="7" height="8" rx="2" fill="#1a120e"/>
+            <rect x="1" y="14" width="7" height="8" rx="2" fill="#1a120e"/>
+            <rect x="-10" y="0" width="20" height="16" rx="5" fill="#2f568f" stroke="#162a4a" stroke-width="1.5"/>
+            <rect x="-10" y="10" width="20" height="4" rx="1" fill="#7a4a22"/>
+            <rect x="-2" y="10" width="4" height="4" rx="1" fill="#F5C518"/>
+            <circle cx="0" cy="-10" r="9" fill="#f2d6b3" stroke="#1a120e" stroke-width="1.2"/>
+            <circle cx="-3" cy="-11" r="1.5" fill="#1a120e"/><circle cx="3" cy="-11" r="1.5" fill="#1a120e"/>
+            <path d="M-3 -6 Q0 -4 3 -6" fill="none" stroke="#1a120e" stroke-width="1.2" stroke-linecap="round"/>
+            <!-- pickaxe - moved down and separated to avoid face overlap -->
+            <g transform="translate(0 25) rotate(-30)">
+              <rect x="6" y="-10" width="3" height="26" rx="1.2" fill="#8a6238"/>
+              <path d="M6 -12 L18 -12 L20 -7 L11 -5 Z" fill="#cfcfcf" stroke="#555" stroke-width="1"/>
+            </g>
+          </g>
+          <!-- sparkles -->
+          <g fill="#F5C518">
+            <path d="M228 28 l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/>
+            <path d="M52 18 l1.5 4 4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5z" opacity=".8"/>
+          </g>
+        </g>
+      </svg>
+    </div>
+
+    <div class="homeTop">
+      <span id="homeFlag" class="statPill"></span>
+      <span id="homeRank" class="statPill"></span>
+      <span id="streak" class="statPill streak"></span>
+      <span id="best" class="statPill best"></span>
+    </div>
+
+    <div id="record" class="subtitle" style="display:none;font-size:14px"></div>
+
     <div class="homeMid">
       <button id="playBtn" class="btn btnBig btnPrimary"></button>
       <div id="attempts" class="dots"></div>
       <div id="countdown"></div>
       <div class="subtitle" data-i18n="home.tries" style="font-size:14px">3 tries a day · best score counts</div>
     </div>
+
     <div class="row">
       <button id="legendBtn" class="btn"></button>
       <button id="practiceBtn" class="btn"></button>
@@ -173,55 +274,57 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
   <div id="howto" class="screen howto">
     <div class="title" data-i18n="howto.title">How to play</div>
     <div class="card">
-      <div class="line" data-i18n="howto.1"></div>
-      <div class="line" data-i18n="howto.2"></div>
-      <div class="line" data-i18n="howto.3"></div>
-      <div class="line" data-i18n="howto.4"></div>
-      <div class="line" data-i18n="howto.5"></div>
-      <div class="line" data-i18n="howto.6"></div>
-      <div class="line" data-i18n="howto.7"></div>
-      <div class="line" data-i18n="howto.8"></div>
+      <div class="line"><span>🎯</span><span data-i18n="howto.1"></span></div>
+      <div class="line"><span>�️</span><span data-i18n="howto.2"></span></div>
+      <div class="line"><span>⚡</span><span data-i18n="howto.3"></span></div>
+      <div class="line"><span>💎</span><span data-i18n="howto.4"></span></div>
+      <div class="line"><span>💥</span><span data-i18n="howto.5"></span></div>
+      <div class="line"><span>🪨</span><span data-i18n="howto.6"></span></div>
+      <div class="line"><span>💫</span><span data-i18n="howto.7"></span></div>
+      <div class="line"><span>📅</span><span data-i18n="howto.8"></span></div>
     </div>
     <button id="howtoBack" class="btn"></button>
   </div>
 
   <!-- Legend -->
   <div id="legendOverlay" class="screen" style="z-index:40">
-    <div class="card" style="align-items:stretch;text-align:left;gap:6px;max-height:90vh;overflow:auto;width:100%;max-width:360px">
-      <div class="title" data-i18n="legend.title" style="font-size:20px">Legend</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px 8px;font-size:13px;line-height:1.2">
+    <div class="card" style="align-items:stretch;text-align:left;gap:6px;max-height:90vh;overflow:auto;width:min(400px,100%)">
+      <div class="title" data-i18n="legend.title" style="font-size:24px;text-align:center">Legend</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;font-size:13px;line-height:1.2">
         <div class="legendRow"><canvas class="legendSym" data-kind="outline"></canvas><span data-i18n="legend.dig"></span></div>
         <div class="legendRow"><canvas class="legendSym" data-kind="dirt"></canvas><span data-i18n="legend.dirt"></span></div>
+        <div class="legendRow"><canvas class="legendSym" data-kind="gem0"></canvas><span data-i18n="legend.gem0"></span></div>
+        <div class="legendRow"><canvas class="legendSym" data-kind="gem1"></canvas><span data-i18n="legend.gem1"></span></div>
         <div class="legendRow"><canvas class="legendSym" data-kind="rock"></canvas><span data-i18n="legend.rock"></span></div>
         <div class="legendRow"><canvas class="legendSym" data-kind="lava"></canvas><span data-i18n="legend.lava"></span></div>
         <div class="legendRow"><canvas class="legendSym" data-kind="battery"></canvas><span data-i18n="legend.battery"></span></div>
-        <div class="legendRow"><canvas class="legendSym" data-kind="gem0"></canvas><span data-i18n="legend.gem0"></span></div>
-        <div class="legendRow"><canvas class="legendSym" data-kind="gem1"></canvas><span data-i18n="legend.gem1"></span></div>
       </div>
-      <div style="font-size:13px;opacity:.8;margin-top:4px" data-i18n="legend.note"></div>
-      <button id="legendClose" class="btn" style="margin-top:6px"></button>
+      <div style="font-size:13px;color:var(--muted);margin-top:6px;line-height:1.4" data-i18n="legend.note"></div>
+      <button id="legendClose" class="btn" style="margin-top:8px"></button>
     </div>
   </div>
 
   <!-- Play (canvas only) -->
   <div id="play" class="screen play"></div>
 
-  <button id="legendRunBtn" class="btn" style="position:fixed;bottom:42px;left:8px;z-index:6;padding:6px 10px;font-size:14px;min-width:36px">?</button>
+  <button id="legendRunBtn" class="btn" style="position:fixed;bottom:54px;left:10px;z-index:6;padding:8px 12px;font-size:14px;min-width:40px;opacity:.9">?</button>
 
   <!-- Dead -->
   <div id="dead" class="screen dead">
     <div id="replay" class="replay"></div>
-    <div class="card" style="align-items:center;text-align:center">
-      <div style="font-size:16px;opacity:.7" data-i18n="dead.title">Run over</div>
-      <div id="deadMsg" style="font-size:16px;opacity:.9"></div>
+    <div class="card" style="align-items:center;text-align:center;gap:8px">
+      <div class="deadLabel" data-i18n="dead.title">Run over</div>
+      <div id="deadMsg"></div>
       <div id="deadScore">0</div>
       <div id="deadDepth"></div>
-      <div id="deadLongest" style="font-size:16px"></div>
-      <div id="deadBreakdown" style="font-size:14px;opacity:.85"></div>
+      <div style="display:flex;gap:14px;justify-content:center;flex-wrap:wrap">
+        <div id="deadLongest" style="font-size:15px;font-weight:700"></div>
+        <div id="deadBreakdown" style="font-size:15px;color:var(--muted);font-weight:700"></div>
+      </div>
       <div id="deadChainStrip"></div>
-      <div id="deadRank" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:center"></div>
+      <div id="deadRank" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:center;font-weight:700"></div>
       <div id="deadTries"></div>
-      <div class="row" style="margin-top:6px">
+      <div class="row" style="margin-top:8px">
         <button id="shareBtn" class="btn btnPrimary"></button>
         <button id="againBtn" class="btn"></button>
         <button id="countriesBtn" class="btn"></button>
@@ -278,22 +381,8 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
   </div>
 </div>
 <div id="toast"></div>
-<div id="scoreHint" style="position:fixed;inset:0;display:none;align-items:flex-end;justify-content:center;padding-bottom:74px;z-index:25;pointer-events:none">
-  <div style="background:#140e0a;border:1px solid #5a4a3e;border-radius:16px;padding:16px 20px;max-width:340px;text-align:center">
-    <div style="display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:8px">
-      <svg width="28" height="28" viewBox="0 0 12 12"><polygon points="6,1 11,11 1,11" fill="#E4572E" stroke="#fff" stroke-width="1"/></svg>
-      <svg width="28" height="28" viewBox="0 0 12 12"><polygon points="6,1 11,11 1,11" fill="#E4572E" stroke="#fff" stroke-width="1"/></svg>
-      <svg width="28" height="28" viewBox="0 0 12 12"><polygon points="6,1 11,11 1,11" fill="#E4572E" stroke="#fff" stroke-width="1"/></svg>
-      <span style="font-size:22px;color:#F5C518;margin-left:4px">→</span>
-      <span style="font-size:18px;font-weight:800;color:#F5C518">×2</span>
-    </div>
-    <div style="display:flex;align-items:center;justify-content:center;gap:6px;opacity:0.5;text-decoration:line-through">
-      <svg width="28" height="28" viewBox="0 0 12 12"><polygon points="6,1 11,11 1,11" fill="#E4572E" stroke="#fff" stroke-width="1"/></svg>
-      <svg width="28" height="28" viewBox="0 0 12 12"><circle cx="6" cy="6" r="5" fill="#2E86DE" stroke="#fff" stroke-width="1"/></svg>
-    </div>
-  </div>
-</div>
+<div id="scoreHint" style="position:fixed;inset:0;display:flex;align-items:flex-end;justify-content:center;padding-bottom:74px;z-index:25;pointer-events:none"></div>
 <div id="hand"></div>
-<script type="module">import('/app.38e5c90dd1.js').catch(e=>console.error('app load failed',e));</script>
+<script type="module">import('/app.a3ca24738c.js').catch(e=>console.error('app load failed',e));</script>
 </body>
 </html>

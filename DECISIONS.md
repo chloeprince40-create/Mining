@@ -354,3 +354,10 @@ Known run (tutorial seed `vein1|tutorial|0`, moves down,down,down,right,down):
 - Tutorial rewritten around the six-symbol rules; it never uses daily tries.
 - SEO/growth: canonical + JSON-LD with `inLanguage` for EN/ES/PT-BR/FR, static `/how-to-play.html` rules page, `robots.txt`, `sitemap.xml`, footer links.
 - Old clients on ruleVersion 19 are asked to refresh via the 409 handshake / update notice; this is expected when Phase 1 is deployed.
+
+## v22: geode treasures and mini-goals (ruleVersion 22)
+
+- ruleVersion bumped 21 -> 22 because v22 changed tile generation (rare geode tiles) and added per-run mini-goals, so old clients must refresh.
+- Geode tiles: rare treasure placed only below row 20, 1% chance per row deepened (capped at 0.25); geode pays +50 points when mined.
+- Mini-goals config: { collected, maxPerRun: 3, requiredForNextMine: 1 }.
+- Golden chunk hashes and the greedy gate were recalibrated for the new generation and scoring (gate 250-4000 over the sampled salts).

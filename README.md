@@ -4,9 +4,9 @@ VEIN is a free one-thumb browser game for phones. You dig down a daily mine, col
 
 Live: https://vein-7uzt2z.freebuff.site · How to play: https://vein-7uzt2z.freebuff.site/how-to-play.html · Privacy: https://vein-7uzt2z.freebuff.site/privacy.html
 
-## Current rules (ruleVersion 20)
+## Current rules (ruleVersion 22)
 
-One mine a day, three tries, three moves: left, right or down. Six tile types only:
+One mine a day, three tries, three moves: left, right or down. Tile types in the daily ranked ruleset:
 
 | Tile | Effect |
 |---|---|
@@ -16,8 +16,9 @@ One mine a day, three tries, three moves: left, right or down. Six tile types on
 | Battery | 1 energy, restores +15 energy (max 60) |
 | Red gem | 1 energy, builds the red chain |
 | Blue gem | 1 energy, builds the blue chain |
+| Geode (rows below 20) | rare bonus treasure, +50 points, 1% chance per row deepened |
 
-A chain of 5 matching gems pays x2 points; a chain of 10 pays x3. Starting energy is 50. There are no random events, boosts, cave-ins or hard rock in the daily ranked ruleset. The game is localized in English, Spanish, Portuguese (Brazil) and French.
+A chain of 5 matching gems pays x2 points; a chain of 10 pays x3. Starting energy is 50. There are no random events, boosts, cave-ins or hard rock in the daily ranked ruleset. The v22 mini-goals give short-term objectives per mine (max 3 per run). The game is localized in English, Spanish, Portuguese (Brazil) and French.
 
 ## Install and run locally
 
@@ -72,7 +73,7 @@ Deploy `dist/manifest.json` with the Sites tooling. `CONFIG.ruleVersion` in `src
 node tools/balance.js
 ```
 
-Runs the bots on 1000 seeds and writes `balance/report.md`. Current config gate values are `gate.greedyMin` = 300 and `gate.greedyMax` = 900 (see `src/engine/config.js`), re-tuned for ruleVersion 20 after removing cave-ins; `dailySalt` searches salts 0..31 for a daily seed inside that window. `balance/report.md` is a historical ruleVersion 6 snapshot (energyStart 35); see `DECISIONS.md` for why its numbers are not the current tuning.
+Runs the bots on 1000 seeds and writes `balance/report.md`. Current config gate values are `gate.greedyMin` = 250 and `gate.greedyMax` = 4000 (see `src/engine/config.js`), recalibrated for ruleVersion 22 (geode tiles and depth milestones changed greedy scores); `dailySalt` searches salts 0..31 for a daily seed inside that window. `balance/report.md` is a historical ruleVersion 6 snapshot (energyStart 35); see `DECISIONS.md` for why its numbers are not the current tuning.
 
 Note: `tools/bot.js` approximates a rock as a single pass costing two hits plus the step, so its planner numbers are directional only. The runtime gate uses `src/engine/greedy.js`, which simulates real engine states.
 
