@@ -1,6 +1,6 @@
 import { CONFIG } from '../engine/config.js';
 import { dailySalt, dailySeed, dailyTwist } from '../engine/daily.js';
-import { createState, step, simulate, encodeMoves, decodeMoves, hasLegalMove, bank } from '../engine/engine.js';
+import { createState, step, simulate, encodeMoves, decodeMoves, hasLegalMove, bank, closeChain } from '../engine/engine.js';
 import { getTile, T, kindOf } from '../engine/gen.js';
 import { COUNTRY_BY_CODE } from '../engine/countries.js';
 import * as store from './store.js';
@@ -613,6 +613,7 @@ function startRun(practice) {
   if (lrb0) lrb0.style.display = '';
   const bankBtn0 = $('bankBtn');
   if (bankBtn0) bankBtn0.style.display = '';
+  if (bankBtn0) bankBtn0.textContent = 'Bank';
   const tp2 = $('tutorialPrompt');
   if (tp2) tp2.style.display = 'none';
   const ts = $('tutorialSkip');
@@ -922,7 +923,7 @@ function applyMove(dir, auto = false) {
     game.state.caveIn = false;
     if (!game.state.over) {
       if (game.state.chain.len > 0) {
-        bank(game.state);
+        closeChain(game.state, []);
       }
       game.state.over = true;
       game.state.caveIn = false;
@@ -1032,6 +1033,11 @@ function applyMove(dir, auto = false) {
     const tp0 = $('tutorialPrompt');
     if (tp0) tp0.style.display = 'none';
   }
+  const bankBtnHud = $('bankBtn');
+  if (bankBtnHud) {
+    const bonus = Math.round((game.state.chain.value || 0) * 0.5);
+    bankBtnHud.textContent = bonus > 0 ? ('Bank +' + bonus) : 'Bank';
+  }
   // record move
   game.moves.push(dir);
   if (game.multiplayer && mpRoomId) {
@@ -1078,7 +1084,7 @@ function applyMove(dir, auto = false) {
   persist();
   // check end: energy depleted OR no legal move remains
   if (!game.state.over && !hasLegalMove(game.state)) {
-    if (game.state.chain.len > 0) bank(game.state);
+    if (game.state.chain.len > 0) closeChain(game.state, []);
     game.state.over = true;
   }
   if (game.state.over && !ev.some((e) => e.type === 'caveIn')) {
@@ -1693,7 +1699,7 @@ function startTutorial() {
     if (sh) sh.style.display = 'flex';
   }
   game.tutorialStep = 0;
-  game.tutorialSeq = [2, 1, 0, 2, 2, 1, 2, 2, 2, 2];
+  game.tutorialSeq = [2, 2, 2, 2, 2];
   game.tutorialExpected = game.tutorialSeq[0];
   updateTutorialHand();
   updateTutorialPrompt();

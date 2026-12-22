@@ -71,7 +71,7 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
 #chainText{font-size:16px;font-weight:700;color:var(--gold);text-align:center}
 #chainHint{font-size:16px;opacity:.7;margin-left:6px}
 #roomStrip{position:fixed;bottom:108px;left:50%;transform:translateX(-50%);max-width:480px;width:100%;padding:0 14px;z-index:5;display:none;gap:6px;overflow-x:auto;white-space:nowrap;pointer-events:auto;justify-content:flex-start}
-.roomChip{display:inline-flex;align-items:center;gap:3px;padding:2px 6px;border-radius:8px;background:rgba(20,14,10,0.78);font-size:12px;flex-shrink:0;border:1px solid #5a4a3e}
+.roomChip{display:inline-flex;align-items:center;gap:3px;padding:2px 6px;border-radius:8px;background:rgba(20,14,10,0.78);font-size:16px;flex-shrink:0;border:1px solid #5a4a3e}
 .roomChip.me{outline:1px solid var(--gold)}
 
 /* Buttons */
@@ -82,7 +82,7 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
 .btnBig{font-size:22px;padding:16px 34px;border-radius:20px;min-width:220px}
 .btnPrimary{background:linear-gradient(180deg,#ffe06a 0%,#F5C518 45%,#e0ac00 100%);color:#2a1a05;border-color:#ffe88a;text-shadow:0 1px 0 rgba(255,255,255,.35);box-shadow:0 5px 0 #a07800,0 10px 22px rgba(245,197,24,.25)}
 .btnPrimary:active{box-shadow:0 2px 0 #a07800,0 5px 10px rgba(245,197,24,.2)}
-.btnLang{font-size:14px;padding:10px 12px;opacity:.95;min-width:48px}
+.btnLang{font-size:16px;padding:10px 12px;opacity:.95;min-width:48px}
 .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
 
 /* Dots */
@@ -95,9 +95,9 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
 .logo{font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;font-size:56px;font-weight:700;letter-spacing:4px;line-height:1;color:#f7e7c6;text-shadow:0 4px 0 #5a3a1a,0 8px 18px rgba(0,0,0,.45);position:relative}
 .logoGem{color:var(--gold);text-shadow:0 0 18px rgba(245,197,24,.55),0 4px 0 #8a6200}
 .subtitle{font-size:17px;color:var(--muted);text-align:center;max-width:340px;line-height:1.35;font-weight:700}
-.mineBadge{display:inline-flex;align-items:center;gap:8px;background:rgba(245,197,24,.12);border:1px solid rgba(245,197,24,.35);color:var(--gold2);padding:6px 14px;border-radius:999px;font-size:14px;font-weight:800;letter-spacing:.3px}
+.mineBadge{display:inline-flex;align-items:center;gap:8px;background:rgba(245,197,24,.12);border:1px solid rgba(245,197,24,.35);color:var(--gold2);padding:6px 14px;border-radius:999px;font-size:16px;font-weight:800;letter-spacing:.3px}
 .homeTop{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center}
-.statPill{display:inline-flex;align-items:center;gap:6px;background:rgba(42,33,26,.9);border:1px solid #5a4a3e;padding:6px 10px;border-radius:999px;font-size:14px;font-weight:800;color:var(--text)}
+.statPill{display:inline-flex;align-items:center;gap:6px;background:rgba(42,33,26,.9);border:1px solid #5a4a3e;padding:6px 10px;border-radius:999px;font-size:16px;font-weight:800;color:var(--text)}
 .homeMid{display:flex;flex-direction:column;align-items:center;gap:10px;margin:4px 0}
 .homeArt{width:min(320px,86vw);height:120px;position:relative;margin:2px 0 0}
 .homeArt svg{width:100%;height:100%;display:block;filter:drop-shadow(0 10px 18px rgba(0,0,0,.35))}
@@ -106,24 +106,24 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
 .card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid #6a5645;border-radius:var(--radius);padding:18px 18px;max-width:380px;width:min(380px,100%);display:flex;flex-direction:column;gap:10px;box-shadow:var(--shadow)}
 .card .line{display:flex;align-items:flex-start;gap:10px;font-size:16px;line-height:1.35;color:#f3e8d8}
 .card .line svg{flex-shrink:0;margin-top:2px}
-.legendRow{display:flex;align-items:center;gap:10px;padding:6px 0;font-size:14px;line-height:1.25;color:#efe3d2}
+.legendRow{display:flex;align-items:center;gap:10px;padding:6px 0;font-size:16px;line-height:1.25;color:#efe3d2}
 .legendSym{width:34px;height:34px;flex-shrink:0;border-radius:8px}
-#tutorialPrompt{position:fixed;bottom:auto;height:auto;pointer-events:none;left:50%;transform:translateX(-50%);max-width:90vw;width:min(360px,calc(100% - 24px));z-index:6;background:rgba(20,14,10,0.92);border:1px solid #7a6248;border-radius:14px;padding:8px 12px;text-align:center;font-size:14px;font-weight:700;line-height:1.25;box-shadow:var(--shadow);display:none}
+#tutorialPrompt{position:fixed;bottom:auto;height:auto;pointer-events:none;left:50%;transform:translateX(-50%);max-width:90vw;width:min(360px,calc(100% - 24px));z-index:6;background:rgba(20,14,10,0.92);border:1px solid #7a6248;border-radius:14px;padding:8px 12px;text-align:center;font-size:16px;font-weight:700;line-height:1.25;box-shadow:var(--shadow);display:none}
 .title{font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;font-size:34px;font-weight:700;letter-spacing:1px}
 .overlayNotice{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.65);z-index:65;padding:16px}
 .overlayNotice.active{display:flex}
 .homeFooter{display:flex;gap:16px;align-items:center;justify-content:center;margin-top:4px}
-.homeFooter a{font-size:13px;color:var(--muted);text-decoration:underline;font-weight:700}
-.privacyLink{margin-top:2px;font-size:12px;opacity:.65;color:var(--text);text-decoration:underline;pointer-events:auto}
+.homeFooter a{font-size:16px;color:var(--muted);text-decoration:underline;font-weight:700}
+.privacyLink{margin-top:2px;font-size:16px;opacity:.65;color:var(--text);text-decoration:underline;pointer-events:auto}
 .chainStrip { position: fixed; bottom: 64px; left: 50%; transform: translateX(-50%); z-index: 5; padding: 6px 10px; background: rgba(20,14,10,0.9); border: 1px solid rgba(245,197,24,0.35); border-radius: 999px; font-size: 13px; font-weight: 800; color: #fff; pointer-events: none; display: none; max-width: 90vw; text-align: center; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow:0 6px 16px rgba(0,0,0,.35); }
 
 /* Dead screen */
 #deadScore{font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;font-size:72px;font-weight:700;line-height:1;color:var(--gold2);text-shadow:0 4px 0 #7a5a00,0 10px 20px rgba(0,0,0,.35)}
 #deadDepth{font-size:18px;color:var(--muted);font-weight:700}
-#deadTries{font-size:14px;color:var(--muted);min-height:18px;font-weight:700}
+#deadTries{font-size:16px;color:var(--muted);min-height:18px;font-weight:700}
 #deadChainStrip{display:flex;flex-wrap:wrap;gap:2px;justify-content:center;min-height:20px}
 #deadMsg{font-size:16px;color:#f0dfc7;font-weight:700}
-.deadLabel{font-size:14px;color:var(--muted);font-weight:800;text-transform:uppercase;letter-spacing:1px}
+.deadLabel{font-size:16px;color:var(--muted);font-weight:800;text-transform:uppercase;letter-spacing:1px}
 
 /* Country / picker */
 .countryRow{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:12px;background:linear-gradient(180deg,#34281f,#2a211a);border:1px solid #5a4a3e;width:100%;max-width:360px;min-height:48px;box-shadow:0 4px 10px rgba(0,0,0,.2)}
@@ -131,7 +131,7 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
 .countryRow span{flex:1;text-align:center}
 #pickerGrid{display:grid;grid-template-columns:repeat(auto-fill,44px);gap:8px;max-width:100%;max-height:60vh;overflow:auto;justify-content:center;padding:4px}
 .flagBtn{font-size:22px;padding:8px;border-radius:10px;background:var(--panel);border:1px solid #5a4a3e;cursor:pointer}
-#countdown{font-size:15px;color:var(--muted);font-weight:700}
+#countdown{font-size:16px;color:var(--muted);font-weight:700}
 .streak{font-size:16px}
 .best{font-size:16px;color:var(--muted);font-weight:700}
 @media (max-width:420px){
@@ -144,7 +144,7 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
 <body>
 <div id="app">
   <div id="chainStrip" class="chainStrip" aria-live="polite"></div>
-  <div id="twistBadge" style="position:fixed;top:6px;left:50%;transform:translateX(-50%);z-index:5;padding:4px 8px;background:rgba(228,87,46,.18);border:1px solid rgba(228,87,46,.35);border-radius:999px;font-size:11px;font-weight:800;color:#ff9a7a;pointer-events:none;display:none"></div>
+  <div id="twistBadge" style="position:fixed;top:6px;left:50%;transform:translateX(-50%);z-index:5;padding:4px 8px;background:rgba(228,87,46,.18);border:1px solid rgba(228,87,46,.35);border-radius:999px;font-size:16px;font-weight:800;color:#ff9a7a;pointer-events:none;display:none"></div>
   <canvas id="canvas"></canvas>
   <div class="hud">
     <div class="left">
@@ -154,7 +154,7 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
     </div>
     <div class="mid" id="score">0</div>
     <div class="right">
-      <span id="depthNum" style="font-size:14px;color:var(--muted);font-weight:800;margin-right:4px"></span>
+      <span id="depthNum" style="font-size:16px;color:var(--muted);font-weight:800;margin-right:4px"></span>
       <span id="flag"></span>
       <span id="rank"></span>
       <button id="soundBtn" class="btn" style="min-width:42px;padding:8px 10px;font-size:16px"></button>
@@ -241,13 +241,13 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
       <span id="best" class="statPill best"></span>
     </div>
 
-    <div id="record" class="subtitle" style="display:none;font-size:14px"></div>
+    <div id="record" class="subtitle" style="display:none;font-size:16px"></div>
 
     <div class="homeMid">
       <button id="playBtn" class="btn btnBig btnPrimary"></button>
       <div id="attempts" class="dots"></div>
       <div id="countdown"></div>
-      <div class="subtitle" data-i18n="home.tries" style="font-size:14px">3 tries a day · best score counts</div>
+      <div class="subtitle" data-i18n="home.tries" style="font-size:16px">3 tries a day · best score counts</div>
     </div>
 
     <div class="row">
@@ -289,7 +289,7 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
   <div id="legendOverlay" class="screen" style="z-index:40">
     <div class="card" style="align-items:stretch;text-align:left;gap:6px;max-height:90vh;overflow:auto;width:min(400px,100%)">
       <div class="title" data-i18n="legend.title" style="font-size:24px;text-align:center">Legend</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;font-size:13px;line-height:1.2">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;font-size:16px;line-height:1.2">
         <div class="legendRow"><canvas class="legendSym" data-kind="outline"></canvas><span data-i18n="legend.dig"></span></div>
         <div class="legendRow"><canvas class="legendSym" data-kind="dirt"></canvas><span data-i18n="legend.dirt"></span></div>
         <div class="legendRow"><canvas class="legendSym" data-kind="gem0"></canvas><span data-i18n="legend.gem0"></span></div>
@@ -298,7 +298,7 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
         <div class="legendRow"><canvas class="legendSym" data-kind="lava"></canvas><span data-i18n="legend.lava"></span></div>
         <div class="legendRow"><canvas class="legendSym" data-kind="battery"></canvas><span data-i18n="legend.battery"></span></div>
       </div>
-      <div style="font-size:13px;color:var(--muted);margin-top:6px;line-height:1.4" data-i18n="legend.note"></div>
+      <div style="font-size:16px;color:var(--muted);margin-top:6px;line-height:1.4" data-i18n="legend.note"></div>
       <button id="legendClose" class="btn" style="margin-top:8px"></button>
     </div>
   </div>
@@ -306,8 +306,8 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
   <!-- Play (canvas only) -->
   <div id="play" class="screen play"></div>
 
-  <button id="legendRunBtn" class="btn" style="position:fixed;bottom:54px;left:10px;z-index:6;padding:8px 12px;font-size:14px;min-width:40px;opacity:.9">?</button>
-  <button id="bankBtn" class="btn btnPrimary" style="position:fixed;bottom:54px;right:10px;z-index:6;padding:8px 14px;font-size:14px;min-width:64px;opacity:.95;display:none">Bank</button>
+  <button id="legendRunBtn" class="btn" style="position:fixed;bottom:54px;left:10px;z-index:6;padding:8px 12px;font-size:16px;min-width:40px;opacity:.9">?</button>
+  <button id="bankBtn" class="btn btnPrimary" style="position:fixed;bottom:54px;right:10px;z-index:6;padding:12px 18px;font-size:18px;min-width:96px;opacity:.95;display:none">Bank</button>
 
   <!-- Dead -->
   <div id="dead" class="screen dead">
@@ -318,8 +318,8 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
       <div id="deadScore">0</div>
       <div id="deadDepth"></div>
       <div style="display:flex;gap:14px;justify-content:center;flex-wrap:wrap">
-        <div id="deadLongest" style="font-size:15px;font-weight:700"></div>
-        <div id="deadBreakdown" style="font-size:15px;color:var(--muted);font-weight:700"></div>
+        <div id="deadLongest" style="font-size:16px;font-weight:700"></div>
+        <div id="deadBreakdown" style="font-size:16px;color:var(--muted);font-weight:700"></div>
       </div>
       <div id="deadChainStrip"></div>
       <div id="deadRank" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:center;font-weight:700"></div>
@@ -366,7 +366,7 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
   <div class="card" style="align-items:center;text-align:center;gap:12px;max-width:320px">
     <div style="font-size:18px;font-weight:700">Join with code</div>
     <input id="joinCodeInput" type="text" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" style="font-size:32px;letter-spacing:6px;text-align:center;text-transform:uppercase;width:160px;padding:8px;border-radius:10px;border:1px solid #5a4a3e;background:var(--panel);color:var(--text)">
-    <div id="joinCodeMsg" style="font-size:14px;opacity:.8;min-height:16px"></div>
+    <div id="joinCodeMsg" style="font-size:16px;opacity:.8;min-height:16px"></div>
     <div class="row">
       <button id="joinCodeSubmit" class="btn">Join</button>
       <button id="joinCodeCancel" class="btn">Cancel</button>
@@ -376,7 +376,7 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
 <div id="updateNotice" class="overlayNotice" role="alert">
   <div class="card" style="max-width:320px;align-items:center;text-align:center;gap:12px">
     <div style="font-size:18px;font-weight:700" data-i18n="update.title">New version available</div>
-    <div style="font-size:15px;opacity:.85" data-i18n="update.body">VEIN was updated. Refresh to load the new mine and keep your streak.</div>
+    <div style="font-size:16px;opacity:.85" data-i18n="update.body">VEIN was updated. Refresh to load the new mine and keep your streak.</div>
     <button id="updateReloadBtn" class="btn btnBig" data-i18n="update.btn" style="font-size:18px;padding:12px 24px">Refresh</button>
   </div>
 </div>

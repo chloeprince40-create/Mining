@@ -61,7 +61,7 @@ export function createState(seedStr, tileAt = getTile) {
   };
 }
 
-function closeChain(state, events) {
+export function closeChain(state, events) {
   if (state.chain.len > 0) {
     state.chains.push({ color: state.chain.color, len: state.chain.len });
     events.push({ type: 'chainBreak', len: state.chain.len });
@@ -75,9 +75,10 @@ export function bank(state) {
   const events = [];
   if (state.over) return events;
   if (state.chain && state.chain.len > 0) {
-    state.score += state.chain.value || 0;
+    const bonus = Math.round((state.chain.value || 0) * 0.5);
+    state.score += bonus;
     state.chains.push({ color: state.chain.color, len: state.chain.len });
-    events.push({ type: 'bank', len: state.chain.len, pts: state.chain.value || 0 });
+    events.push({ type: 'bank', len: state.chain.len, pts: bonus, bonus });
     state.chain.color = -1;
     state.chain.len = 0;
     state.chain.value = 0;
@@ -87,15 +88,7 @@ export function bank(state) {
 
 function endIfDrained(state, events) {
   if (!state.over && state.energy <= 0) {
-    // bank any pending chain on death
-    if (state.chain && state.chain.len > 0) {
-      state.score += state.chain.value || 0;
-      state.chains.push({ color: state.chain.color, len: state.chain.len });
-      events.push({ type: 'bank', len: state.chain.len, pts: state.chain.value || 0, auto: true });
-      state.chain.color = -1;
-      state.chain.len = 0;
-      state.chain.value = 0;
-    }
+    closeChain(state, events);
     state.over = true;
     events.push({ type: 'end' });
     return true;
@@ -186,52 +179,43 @@ export function step(state, dir) {
     events.push({ type: 'milestone', depth: state.depth, bonus });
   }
 
-  // 3. Energy cost.
-  const cost = CONFIG.cost[kindOf(tile)] || 1;
+  // 3. Energy cost. Rocks in the top zone cost 1 energy per hit.
+  let cost = CONFIG.cost[kindOf(tile)] || 1;
+  if ((tile === T.ROCK || tile === T.HARDROCK) && zoneFor(nr) === 0) cost = 1;
   state.energy -= cost;
   events.push({ type: 'move', dir, row: nr, col: nc, tile });
 
   // 4. Effects.
   if (isGem(tile)) {
     const c = gemColor(tile);
-    const len0 = state.chain.color === c ? state.chain.len + 1 : 1;
-    let pts = len0 * multFor(len0);
+    if (state.chain.color === c) {
+      state.chain.len++;
+    } else {
+      closeChain(state, events);
+      state.chain.color = c;
+      state.chain.len = 1;
+    }
+    const len = state.chain.len;
+    let pts = len * multFor(len);
     if (state.doublerCharges && state.doublerCharges > 0) {
       pts *= 2;
       state.doublerCharges--;
       events.push({ type: 'doubled' });
     }
-    if (state.chain.color === c) {
-      state.chain.len = len0;
-      state.chain.value = (state.chain.value || 0) + pts;
-    } else {
-      // bank the previous chain before starting a new color
-      if (state.chain.len > 0) {
-        state.score += state.chain.value || 0;
-        state.chains.push({ color: state.chain.color, len: state.chain.len });
-        events.push({ type: 'bank', len: state.chain.len, pts: state.chain.value || 0, auto: true });
-      }
-      state.chain.color = c;
-      state.chain.len = 1;
-      state.chain.value = pts;
-    }
-    if (state.chain.len > state.longest) state.longest = state.chain.len;
-    events.push({ type: 'gem', color: c, len: state.chain.len, pts });
+    state.score += pts;
+    state.chain.value = (state.chain.value || 0) + pts;
+    if (len > state.longest) state.longest = len;
+    events.push({ type: 'gem', color: c, len, pts });
   } else if (tile === T.LAVA) {
     if (state.shield && state.shield > 0) {
       state.shield--;
       events.push({ type: 'shieldBlock' });
     } else {
-      // unbaked chain is lost on lava
-      if (state.chain.len > 0) {
-        events.push({ type: 'chainBreak', len: state.chain.len, lost: true });
-      }
-      state.chain.color = -1;
-      state.chain.len = 0;
-      state.chain.value = 0;
+      closeChain(state, events);
       events.push({ type: 'lava' });
     }
   } else if (tile === T.BATTERY) {
+
     state.energy = Math.min(CONFIG.energyMax, state.energy + CONFIG.batteryGain);
     events.push({ type: 'battery' });
   }
@@ -299,12 +283,13 @@ export function hasLegalMove(state) {
       tile = state.tileAt(state.seed, nr, nc);
     }
     let cost = CONFIG.cost[kindOf(tile)] || 1;
-    if (tile === T.ROCK) {
+    if (tile === T.ROCK || tile === T.HARDROCK) {
       // A rock hit costs energy and leaves the miner in place until the rock breaks.
       const hits = (state.rockHits && state.rockHits.get(key)) || 0;
-      const hp = rockHpAt(state.seed, nr, nc);
+      const hp = rockHpAt(state.seed, nr, nc) + (tile === T.HARDROCK ? 2 : 0);
+      const hitCost = zoneFor(nr) === 0 ? 1 : CONFIG.cost.rock;
       const last = hits + 1 >= hp;
-      const total = last ? cost + CONFIG.cost.empty : cost;
+      const total = last ? hitCost + CONFIG.cost.empty : hitCost;
       if (last ? state.energy - total >= 0 : state.energy - total > 0) return true;
       continue;
     }

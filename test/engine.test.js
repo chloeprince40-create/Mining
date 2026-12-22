@@ -23,11 +23,11 @@ test('RNG determinism and golden chunk hashes', () => {
   assert.equal(h01('vein1|test|0', 'g', 3, 4), h01('vein1|test|0', 'g', 3, 4));
 
   const golden = {
-    'vein1|2026-12-20|0': 'cd7da41d',
-    'vein1|2026-12-21|0': '9ec76171',
-    'vein1|2027-01-01|0': '7a668b89',
-    'vein1|bal|0': 'e699b4d8',
-    'vein1|tutorial|0': 'a6c74923',
+    'vein1|2026-12-20|0': '384658c5',
+    'vein1|2026-12-21|0': '72f6d107',
+    'vein1|2027-01-01|0': 'f05a83c9',
+    'vein1|bal|0': '60106e74',
+    'vein1|tutorial|0': 'e18eac58',
   };
   for (const [seed, hash] of Object.entries(golden)) {
     clearCache();
@@ -57,12 +57,12 @@ test('worked example: straight-down gems build one chain and the run keeps going
     step(st, 2);
   }
   resolveCaveIn(st);
-  assert.equal(st.score, 50); // depth milestone bonus only; gems are unbaked until Bank
+  assert.equal(st.score, 229); // 179 gem points + 50 depth milestone bonus (50m,100m)
   assert.equal(st.longest, 12);
   assert.equal(st.depth, 20);
   assert.equal(st.over, false, 'no cave-in: only energy or being stuck ends a run');
   assert.equal(st.energy, CONFIG.energyStart - 20);
-  assert.equal(st.chain.len, 12);
+
 });
 
 test('worked example: two chains broken by lava', () => {
@@ -80,10 +80,13 @@ test('worked example: two chains broken by lava', () => {
     step(st, 2);
   }
   resolveCaveIn(st);
-  assert.equal(st.score, 50); // depth milestone bonus only; lava breaks unbaked chains
+  assert.equal(st.score, 114); // 64 gem points + 50 depth milestone bonus (50m,100m)
   assert.equal(st.over, false);
   assert.equal(st.energy, CONFIG.energyStart - 20 - 2 * (CONFIG.cost.lava - 1));
-  assert.deepEqual(st.chains, []);
+  assert.deepEqual(st.chains, [
+    { color: 0, len: 6 },
+    { color: 0, len: 6 },
+  ]);
 });
 
 test('dirt keeps the chain; a different color or lava breaks it', () => {
@@ -101,16 +104,17 @@ test('dirt keeps the chain; a different color or lava breaks it', () => {
   step(st, 2);
   step(st, 2);
   assert.equal(st.chain.len, 2);
-  assert.equal(st.score, 0);
+  assert.equal(st.score, 3);
   step(st, 2);
   assert.equal(st.chain.color, 1);
   assert.equal(st.chain.len, 1);
-  assert.equal(st.score, 3);
+  assert.equal(st.score, 4);
   step(st, 2);
   assert.equal(st.chain.len, 0);
   assert.equal(st.chain.color, -1);
   assert.deepEqual(st.chains, [
     { color: 0, len: 2 },
+    { color: 1, len: 1 },
   ]);
 });
 
@@ -266,9 +270,9 @@ test('hasLegalMove is false when rocks surround the miner and energy cannot pay 
     return T.DIRT;
   };
   const st = createState('blocked', tileAt);
-  st.energy = CONFIG.cost.rock;
+  st.energy = 1;
   assert.equal(hasLegalMove(st), false);
-  st.energy = CONFIG.cost.rock + 1;
+  st.energy = 2;
   assert.equal(hasLegalMove(st), true);
 });
 

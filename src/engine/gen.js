@@ -132,7 +132,7 @@ function buildChunk(seed, k) {
   const rb = rng(seed, 'b', k);
   const battCount = powerHour ? CONFIG.batteriesPerChunk + 1 : CONFIG.batteriesPerChunk;
   for (let i = 0; i < battCount; i++) {
-    const row = k === 0 ? 4 + Math.floor(rb() * 11) : k * ROWS + 2 + Math.floor(rb() * 13);
+    const row = k === 0 ? 4 + Math.floor(rb() * 4) : k * ROWS + 2 + Math.floor(rb() * 13);
     const col = Math.floor(rb() * COLS);
     if (row > CONFIG.safeRows && row > 0) base[(row - k * ROWS) * COLS + col] = T.BATTERY;
   }
