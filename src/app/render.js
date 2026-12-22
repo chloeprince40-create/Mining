@@ -307,18 +307,108 @@ export class Renderer {
     for (const bd of boostDefs) {
       const c = off(T, T);
       const x = c.getContext('2d');
-      x.fillStyle = bd.color;
+      const cx = T / 2, cy = T / 2, r = T * 0.4;
+      // base disc with lamp-lit gradient
+      const bg = x.createRadialGradient(cx - r * 0.3, cy - r * 0.3, r * 0.1, cx, cy, r);
+      bg.addColorStop(0, bd.color);
+      bg.addColorStop(1, '#111');
+      x.fillStyle = bg;
       x.beginPath();
-      x.arc(T / 2, T / 2, T * 0.38, 0, Math.PI * 2);
+      x.arc(cx, cy, r, 0, Math.PI * 2);
       x.fill();
-      x.strokeStyle = '#111';
+      x.strokeStyle = 'rgba(255,255,255,0.7)';
       x.lineWidth = 1.5;
       x.stroke();
+      x.strokeStyle = 'rgba(0,0,0,0.5)';
+      x.lineWidth = 2;
+      x.beginPath();
+      x.arc(cx, cy, r - 1, 0, Math.PI * 2);
+      x.stroke();
+      // vector icon
       x.fillStyle = '#fff';
-      x.font = 'bold ' + Math.floor(T * 0.4) + 'px system-ui';
-      x.textAlign = 'center';
-      x.textBaseline = 'middle';
-      x.fillText(bd.sym, T / 2, T / 2 + 1);
+      x.strokeStyle = '#fff';
+      x.lineWidth = Math.max(1.5, T * 0.06);
+      x.lineCap = 'round';
+      x.lineJoin = 'round';
+      if (bd.key === 'speedPick') {
+        x.beginPath();
+        x.moveTo(cx - T * 0.05, cy - T * 0.28);
+        x.lineTo(cx + T * 0.18, cy - T * 0.05);
+        x.lineTo(cx - T * 0.02, cy - T * 0.05);
+        x.lineTo(cx + T * 0.08, cy + T * 0.3);
+        x.lineTo(cx - T * 0.18, cy + T * 0.05);
+        x.lineTo(cx + T * 0.02, cy + T * 0.05);
+        x.closePath();
+        x.fill();
+      } else if (bd.key === 'shield') {
+        x.beginPath();
+        x.moveTo(cx, cy - T * 0.3);
+        x.quadraticCurveTo(cx + T * 0.3, cy - T * 0.22, cx + T * 0.3, cy + T * 0.05);
+        x.quadraticCurveTo(cx + T * 0.3, cy + T * 0.28, cx, cy + T * 0.36);
+        x.quadraticCurveTo(cx - T * 0.3, cy + T * 0.28, cx - T * 0.3, cy + T * 0.05);
+        x.quadraticCurveTo(cx - T * 0.3, cy - T * 0.22, cx, cy - T * 0.3);
+        x.closePath();
+        x.stroke();
+        x.beginPath();
+        x.moveTo(cx - T * 0.12, cy);
+        x.lineTo(cx - T * 0.02, cy + T * 0.12);
+        x.lineTo(cx + T * 0.16, cy - T * 0.1);
+        x.stroke();
+      } else if (bd.key === 'magnet') {
+        x.beginPath();
+        x.moveTo(cx - T * 0.22, cy - T * 0.28);
+        x.lineTo(cx - T * 0.22, cy + T * 0.05);
+        x.quadraticCurveTo(cx - T * 0.22, cy + T * 0.28, cx, cy + T * 0.28);
+        x.quadraticCurveTo(cx + T * 0.22, cy + T * 0.28, cx + T * 0.22, cy + T * 0.05);
+        x.lineTo(cx + T * 0.22, cy - T * 0.28);
+        x.stroke();
+        // red/blue tips
+        x.fillStyle = '#ff6b5b';
+        x.fillRect(cx - T * 0.28, cy - T * 0.32, T * 0.12, T * 0.12);
+        x.fillStyle = '#4fd1c5';
+        x.fillRect(cx + T * 0.16, cy - T * 0.32, T * 0.12, T * 0.12);
+      } else if (bd.key === 'doubler') {
+        x.font = 'bold ' + Math.floor(T * 0.34) + 'px system-ui';
+        x.textAlign = 'center';
+        x.textBaseline = 'middle';
+        x.fillText('2×', cx, cy + 1);
+      } else if (bd.key === 'bomb') {
+        x.fillStyle = '#fff';
+        x.beginPath();
+        x.arc(cx, cy + T * 0.05, T * 0.22, 0, Math.PI * 2);
+        x.fill();
+        x.fillStyle = '#111';
+        x.beginPath();
+        x.arc(cx, cy + T * 0.05, T * 0.22, 0, Math.PI * 2);
+        x.stroke();
+        // fuse
+        x.strokeStyle = '#f5c518';
+        x.lineWidth = Math.max(2, T * 0.08);
+        x.beginPath();
+        x.moveTo(cx, cy - T * 0.17);
+        x.quadraticCurveTo(cx + T * 0.12, cy - T * 0.32, cx + T * 0.05, cy - T * 0.38);
+        x.stroke();
+        x.fillStyle = '#ff6b5b';
+        x.beginPath();
+        x.arc(cx + T * 0.05, cy - T * 0.4, T * 0.06, 0, Math.PI * 2);
+        x.fill();
+      } else if (bd.key === 'geode') {
+        x.fillStyle = '#fff';
+        x.beginPath();
+        const r2 = T * 0.28;
+        for (let k = 0; k < 8; k++) {
+          const a = (Math.PI / 4) * k - Math.PI / 2;
+          const rr = k % 2 === 0 ? r2 : r2 * 0.6;
+          const px = cx + rr * Math.cos(a);
+          const py = cy + rr * Math.sin(a);
+          if (k === 0) x.moveTo(px, py); else x.lineTo(px, py);
+        }
+        x.closePath();
+        x.fill();
+        x.strokeStyle = '#111';
+        x.lineWidth = 1.5;
+        x.stroke();
+      }
       this.sprites[bd.key] = c;
     }
     // falling rock: cracked boulder lodged in the roof, with dust and a shadow.

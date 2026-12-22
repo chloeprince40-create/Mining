@@ -16,7 +16,7 @@ class El {
 const ctx = {
   clearRect() {}, createLinearGradient() { return { addColorStop() {} }; }, fillRect() {},
   save() {}, restore() {}, rotate() {}, translate() {}, scale() {}, beginPath() {}, arc() {},
-  ellipse() {}, fill() {}, stroke() {}, moveTo() {}, lineTo() {}, closePath() {}, roundRect() {},
+  ellipse() {}, fill() {}, stroke() {}, moveTo() {}, lineTo() {}, quadraticCurveTo() {}, closePath() {}, roundRect() {},
   fillText() {}, strokeRect() {}, strokeText() {}, setTransform() {}, drawImage() {},
   createRadialGradient() { return { addColorStop() {} }; },
   canvas: null,

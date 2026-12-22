@@ -19,6 +19,7 @@ class Ctx {
   fill() {}
   stroke() {}
   moveTo() {}
+  quadraticCurveTo() {}
   lineTo() {}
   closePath() {}
   roundRect() {}
