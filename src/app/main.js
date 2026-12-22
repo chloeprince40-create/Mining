@@ -1699,7 +1699,7 @@ function startTutorial() {
     if (sh) sh.style.display = 'flex';
   }
   game.tutorialStep = 0;
-  game.tutorialSeq = [2, 2];
+  game.tutorialSeq = [2];
   game.tutorialExpected = game.tutorialSeq[0];
   updateTutorialHand();
   updateTutorialPrompt();

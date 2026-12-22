@@ -35,7 +35,7 @@ export class Renderer {
     const w = window.innerWidth;
     const h = window.innerHeight;
     this.T = Math.floor(Math.min(w, 560) / 7);
-    if (this.T < 56) this.T = 56;
+    if (this.T < 64) this.T = 64;
     this.cssW = this.T * 7;
     this.cssH = h - 30;
     this.canvas.style.width = this.cssW + 'px';
