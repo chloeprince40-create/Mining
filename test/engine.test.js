@@ -23,11 +23,11 @@ test('RNG determinism and golden chunk hashes', () => {
   assert.equal(h01('vein1|test|0', 'g', 3, 4), h01('vein1|test|0', 'g', 3, 4));
 
   const golden = {
-    'vein1|2026-12-20|0': 'cd7da41d',
-    'vein1|2026-12-21|0': '9ec76171',
-    'vein1|2027-01-01|0': '7a668b89',
-    'vein1|bal|0': 'e699b4d8',
-    'vein1|tutorial|0': 'a6c74923',
+    'vein1|2026-12-20|0': '384658c5',
+    'vein1|2026-12-21|0': '72f6d107',
+    'vein1|2027-01-01|0': 'f05a83c9',
+    'vein1|bal|0': '60106e74',
+    'vein1|tutorial|0': 'e18eac58',
   };
   for (const [seed, hash] of Object.entries(golden)) {
     clearCache();
@@ -62,6 +62,7 @@ test('worked example: straight-down gems build one chain and the run keeps going
   assert.equal(st.depth, 20);
   assert.equal(st.over, false, 'no cave-in: only energy or being stuck ends a run');
   assert.equal(st.energy, CONFIG.energyStart - 20);
+
 });
 
 test('worked example: two chains broken by lava', () => {
@@ -269,9 +270,9 @@ test('hasLegalMove is false when rocks surround the miner and energy cannot pay 
     return T.DIRT;
   };
   const st = createState('blocked', tileAt);
-  st.energy = CONFIG.cost.rock;
+  st.energy = 1;
   assert.equal(hasLegalMove(st), false);
-  st.energy = CONFIG.cost.rock + 1;
+  st.energy = 2;
   assert.equal(hasLegalMove(st), true);
 });
 

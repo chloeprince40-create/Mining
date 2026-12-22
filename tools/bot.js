@@ -1,7 +1,7 @@
 // Bots for balance testing. The greedy bot lives in src/engine/greedy.js so the
 // runtime quality gate and the server use the same code.
 import { CONFIG } from '../src/engine/config.js';
-import { createState, step, multFor } from '../src/engine/engine.js';
+import { createState, step, multFor, bank } from '../src/engine/engine.js';
 import { T, isGem, gemColor, kindOf, getTile } from '../src/engine/gen.js';
 import { greedyRun, greedyMove } from '../src/engine/greedy.js';
 
@@ -12,8 +12,10 @@ const PLANNER_DEPTH = 7;
 
 // Energy a full passage through a tile costs. Rocks take two hits and then the
 // miner steps into the empty cell, so both hits plus the step are charged.
-function passCost(tile) {
-  if (tile === T.ROCK) return CONFIG.cost.rock * 2 + CONFIG.cost.empty;
+function passCost(tile, row = 0) {
+  const rockCost = (row < 12) ? 1 : CONFIG.cost.rock;
+  if (tile === T.ROCK) return rockCost * 2 + CONFIG.cost.empty;
+  if (tile === T.HARDROCK) return CONFIG.cost.rock * 2 + CONFIG.cost.empty;
   return CONFIG.cost[kindOf(tile)] || 1;
 }
 
@@ -68,7 +70,7 @@ function searchValue(seed, row, col, energy, cc, cl, mined, depthLeft, rootRow, 
         else nhi |= bit;
       }
     }
-    let ne = energy - passCost(tile);
+    let ne = energy - passCost(tile, nr);
     let ncc = cc;
     let ncl = cl;
     let gain = 0;
@@ -131,7 +133,7 @@ export function plannerMove(state) {
         else hi |= bit;
       }
     }
-    let ne = state.energy - passCost(tile);
+    let ne = state.energy - passCost(tile, nr);
     let ncc = state.chain.color;
     let ncl = state.chain.len;
     let gain = 0;
@@ -166,7 +168,17 @@ export function plannerMove(state) {
 
 export function plannerRun(seed) {
   const state = createState(seed);
-  while (!state.over) step(state, plannerMove(state));
+  while (!state.over) {
+    if (state.chain && state.chain.len >= 10) bank(state);
+    const dir = plannerMove(state);
+    let nr = state.row, nc = state.col;
+    if (dir === 0) nc--; else if (dir === 1) nc++; else nr++;
+    const key = nr * CONFIG.cols + nc;
+    const mined = state.mined && state.mined.has(key);
+    const tile = mined ? 0 : getTile(state.seed, nr, nc);
+    if (tile === T.LAVA && state.chain && state.chain.len > 0) bank(state);
+    step(state, dir);
+  }
   return state;
 }
 
