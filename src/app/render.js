@@ -590,60 +590,29 @@ export class Renderer {
     }
     const state = game.state;
     const camY = this.camY;
-    // cave texture in the empty space above the shaft top
+    // subtle rock layers above the shaft top (quiet, integrated; depth is in HUD)
     if (camY < 0) {
       const topH = Math.min(H, -camY);
-      // base rock
       const g = ctx.createLinearGradient(0, 0, 0, topH);
-      g.addColorStop(0, '#1a120e');
-      g.addColorStop(1, '#2b1d14');
+      g.addColorStop(0, '#15100d');
+      g.addColorStop(1, '#241a14');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, W, topH);
-      // layered strata
-      for (let y = 0; y < topH; y += Math.max(6, T / 5)) {
-        ctx.strokeStyle = 'rgba(90,70,50,0.45)';
-        ctx.lineWidth = 1;
+      // subtle horizontal layers
+      ctx.strokeStyle = 'rgba(90,70,50,0.18)';
+      ctx.lineWidth = 1;
+      for (let y = 0; y < topH; y += Math.max(10, T / 3)) {
         ctx.beginPath();
-        ctx.moveTo(0, y + (y % 7));
-        ctx.lineTo(W, y + (y % 7));
+        ctx.moveTo(0, y + (y % 5));
+        ctx.lineTo(W, y + (y % 5));
         ctx.stroke();
       }
-      // stone blocks
-      ctx.fillStyle = 'rgba(80,55,40,0.55)';
-      for (let i = 0; i < 24; i++) {
-        const x = (i * 41) % (W - 12);
-        const y = (i * 29) % (topH - 8);
-        const bw = 8 + (i % 4) * 4;
-        const bh = 6 + (i % 3) * 3;
-        ctx.fillRect(x, y, bw, bh);
-        ctx.strokeStyle = 'rgba(40,25,18,0.6)';
-        ctx.strokeRect(x, y, bw, bh);
-      }
-      // stalactites hanging from the ceiling
-      ctx.fillStyle = 'rgba(60,40,30,0.85)';
-      for (let i = 0; i < 8; i++) {
-        const x = (i * 67 + 13) % (W - 6);
-        const len = 6 + (i % 4) * 4;
-        ctx.beginPath();
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x + 3, len);
-        ctx.lineTo(x + 6, 0);
-        ctx.closePath();
-        ctx.fill();
-      }
-      // rubble at the bottom edge
-      ctx.fillStyle = 'rgba(90,60,40,0.7)';
-      for (let i = 0; i < 16; i++) {
-        const x = (i * 23) % W;
-        const y = topH - 2 - (i % 3);
-        ctx.fillRect(x, y, 3, 2);
-      }
-      if (topH > 14 && game && game.state) {
-        ctx.fillStyle = 'rgba(255,255,255,0.7)';
-        ctx.font = 'bold ' + Math.max(10, Math.floor(T * 0.35)) + 'px system-ui';
-        ctx.textAlign = 'center';
-        ctx.fillText((game.state.depth * CONFIG.metersPerRow) + ' m', W / 2, Math.max(12, topH / 2 + 4));
-      }
+      // soft bottom edge fade into the mine
+      const fade = ctx.createLinearGradient(0, Math.max(0, topH - T * 0.6), 0, topH);
+      fade.addColorStop(0, 'rgba(0,0,0,0)');
+      fade.addColorStop(1, 'rgba(10,8,6,0.55)');
+      ctx.fillStyle = fade;
+      ctx.fillRect(0, Math.max(0, topH - T * 0.6), W, T * 0.6);
     }
     const firstRow = Math.ceil((camY + 130) / T);
     const lastRow = firstRow + Math.ceil(H / T) + 2;
@@ -1136,29 +1105,44 @@ export class Renderer {
 
     // low-energy pulse indicator handled by DOM; nothing here.
 
-    // Surface ceiling: only show when near the mine entrance (not pinned weirdly when deep)
+    // Compact surface edge: dark rock ceiling with wooden mine entrance beam + lamp.
+    // Scrolls away as the miner digs down.
     if (camY < T * 2.5) {
       const surfY = -camY; // world row 0 top
-      // sky/ground band above mine
-      const skyH = Math.max(0, surfY);
-      if (skyH > 0) {
-        const sky = ctx.createLinearGradient(0, 0, 0, skyH);
-        sky.addColorStop(0, '#6b8fb3');
-        sky.addColorStop(1, '#3f5f7a');
-        ctx.fillStyle = sky;
-        ctx.fillRect(0, 0, W, skyH);
+      const edgeH = Math.max(0, Math.min(surfY, T * 1.1));
+      if (edgeH > 0) {
+        // dark rock ceiling
+        const rock = ctx.createLinearGradient(0, 0, 0, edgeH);
+        rock.addColorStop(0, '#1a1410');
+        rock.addColorStop(1, '#2a1e16');
+        ctx.fillStyle = rock;
+        ctx.fillRect(0, 0, W, edgeH);
+        // subtle rock texture
+        ctx.fillStyle = 'rgba(0,0,0,0.25)';
+        for (let i = 0; i < 18; i++) {
+          const x = (i * 37 + 11) % W;
+          const y = (i * 23 + 5) % Math.max(4, edgeH - 2);
+          ctx.fillRect(x, y, 2, 2);
+        }
+        // wooden mine entrance beam
+        const beamY = Math.max(4, edgeH - 8);
+        ctx.fillStyle = '#6b4a2a';
+        ctx.fillRect(0, beamY, W, 6);
+        ctx.fillStyle = '#4a3218';
+        ctx.fillRect(0, beamY + 5, W, 2);
+        // small lamp on the beam
+        const lampX = W / 2;
+        const lampY = beamY - 2;
+        ctx.fillStyle = '#f5e6c8';
+        ctx.beginPath();
+        ctx.arc(lampX, lampY, 4, 0, Math.PI * 2);
+        ctx.fill();
+        const glow = ctx.createRadialGradient(lampX, lampY, 0, lampX, lampY, T * 0.9);
+        glow.addColorStop(0, 'rgba(245,197,24,0.35)');
+        glow.addColorStop(1, 'rgba(245,197,24,0)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(lampX - T, lampY - T, T * 2, T * 2);
       }
-      // grass/ground strip
-      ctx.fillStyle = '#5a7a32';
-      ctx.fillRect(0, surfY - 8, W, 10);
-      ctx.fillStyle = '#3f5a22';
-      ctx.fillRect(0, surfY - 2, W, 4);
-      // small sign
-      ctx.fillStyle = 'rgba(0,0,0,0.25)';
-      ctx.font = 'bold ' + Math.max(10, Math.floor(T*0.28)) + 'px system-ui';
-      ctx.textAlign = 'center';
-      ctx.fillStyle = 'rgba(255,255,255,0.75)';
-      ctx.fillText('▼ MINE', W/2, Math.max(12, surfY - 14));
     }
 
     // falling rocks (cave-in): heavy angular dark-grey chunk

@@ -10,9 +10,6 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icons/icon-192.png">
 <link rel="canonical" href="https://vein-7uzt2z.freebuff.site/">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
 <title>VEIN — The Daily Mine</title>
 <meta name="description" content="VEIN is a free daily mining puzzle. One mine a day, three tries. Dig left, right or down, chain matching gems, manage your energy, and see how you rank against your country. No download, plays in your browser.">
 <meta name="keywords" content="daily puzzle, browser game, mining game, free puzzle game, logic puzzle, wordle alternative, daily mine, gem chain, VEIN">
@@ -52,7 +49,7 @@
   --radius:18px;
 }
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none}
-html,body{height:100%;background:var(--bg);color:var(--text);font-family:'Nunito',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow:hidden}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;overflow:hidden}
 #app{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center}
 canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
 .screen{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:calc(env(safe-area-inset-top,0px) + 10px) 16px calc(env(safe-area-inset-bottom,0px) + 12px) 16px;z-index:10;overflow:auto}
@@ -63,7 +60,7 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
 /* HUD */
 .hud{position:fixed;bottom:10px;left:50%;transform:translateX(-50%);width:min(480px,calc(100% - 16px));display:flex;align-items:center;justify-content:space-between;padding:10px 14px;gap:10px;z-index:5;pointer-events:none;background:rgba(20,14,10,0.82);border:1px solid rgba(90,74,62,.9);border-radius:16px;backdrop-filter:blur(6px);box-shadow:var(--shadow)}
 .hud .left,.hud .right{display:flex;align-items:center;gap:8px;pointer-events:auto}
-.hud .mid{font-family:'Fredoka',sans-serif;font-size:34px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:1px;text-shadow:0 2px 0 rgba(0,0,0,.35)}
+.hud .mid{font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;font-size:34px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:1px;text-shadow:0 2px 0 rgba(0,0,0,.35)}
 .energyWrap{width:96px;height:14px;background:#2d1f16;border-radius:999px;overflow:hidden;border:1px solid #6a5645;box-shadow:inset 0 2px 4px rgba(0,0,0,.5)}
 .energyBar{height:100%;background:linear-gradient(90deg,#2ECC71 0%,#b7d84a 45%,#F5C518 70%,#E4572E 100%);width:0%;transition:width .12s linear;box-shadow:0 0 8px rgba(245,197,24,.35)}
 .energyBar.low{animation:pulse 0.6s ease-in-out infinite}
@@ -78,7 +75,7 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
 .roomChip.me{outline:1px solid var(--gold)}
 
 /* Buttons */
-.btn{background:linear-gradient(180deg,#3a2d23,#261d17);color:var(--text);border:1px solid #6a5645;border-radius:14px;padding:12px 16px;font-size:16px;font-weight:700;font-family:'Nunito',system-ui,sans-serif;cursor:pointer;min-width:52px;display:inline-flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 4px 0 #16110d,0 8px 16px rgba(0,0,0,.25);transition:transform .06s ease,filter .12s ease}
+.btn{background:linear-gradient(180deg,#3a2d23,#261d17);color:var(--text);border:1px solid #6a5645;border-radius:14px;padding:12px 16px;font-size:16px;font-weight:700;font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;cursor:pointer;min-width:52px;display:inline-flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 4px 0 #16110d,0 8px 16px rgba(0,0,0,.25);transition:transform .06s ease,filter .12s ease}
 .btn:hover{filter:brightness(1.08)}
 .btn:active{transform:translateY(2px);box-shadow:0 2px 0 #16110d,0 4px 8px rgba(0,0,0,.25)}
 .btn:disabled{opacity:.6;cursor:default;filter:saturate(.5)}
@@ -95,7 +92,7 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
 
 /* Home hero */
 .hero{display:flex;flex-direction:column;align-items:center;gap:6px;margin-top:6px}
-.logo{font-family:'Fredoka',sans-serif;font-size:56px;font-weight:700;letter-spacing:4px;line-height:1;color:#f7e7c6;text-shadow:0 4px 0 #5a3a1a,0 8px 18px rgba(0,0,0,.45);position:relative}
+.logo{font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;font-size:56px;font-weight:700;letter-spacing:4px;line-height:1;color:#f7e7c6;text-shadow:0 4px 0 #5a3a1a,0 8px 18px rgba(0,0,0,.45);position:relative}
 .logoGem{color:var(--gold);text-shadow:0 0 18px rgba(245,197,24,.55),0 4px 0 #8a6200}
 .subtitle{font-size:17px;color:var(--muted);text-align:center;max-width:340px;line-height:1.35;font-weight:700}
 .mineBadge{display:inline-flex;align-items:center;gap:8px;background:rgba(245,197,24,.12);border:1px solid rgba(245,197,24,.35);color:var(--gold2);padding:6px 14px;border-radius:999px;font-size:14px;font-weight:800;letter-spacing:.3px}
@@ -112,16 +109,16 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
 .legendRow{display:flex;align-items:center;gap:10px;padding:6px 0;font-size:14px;line-height:1.25;color:#efe3d2}
 .legendSym{width:34px;height:34px;flex-shrink:0;border-radius:8px}
 #tutorialPrompt{position:fixed;bottom:auto;height:auto;pointer-events:none;left:50%;transform:translateX(-50%);max-width:360px;width:calc(100% - 32px);z-index:6;background:rgba(20,14,10,0.92);border:1px solid #7a6248;border-radius:14px;padding:10px 14px;text-align:center;font-size:17px;font-weight:700;line-height:1.35;box-shadow:var(--shadow);display:none}
-.title{font-family:'Fredoka',sans-serif;font-size:34px;font-weight:700;letter-spacing:1px}
+.title{font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;font-size:34px;font-weight:700;letter-spacing:1px}
 .overlayNotice{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.65);z-index:65;padding:16px}
 .overlayNotice.active{display:flex}
 .homeFooter{display:flex;gap:16px;align-items:center;justify-content:center;margin-top:4px}
 .homeFooter a{font-size:13px;color:var(--muted);text-decoration:underline;font-weight:700}
 .privacyLink{margin-top:2px;font-size:12px;opacity:.65;color:var(--text);text-decoration:underline;pointer-events:auto}
-.chainStrip { position: fixed; top: 6px; left: 50%; transform: translateX(-50%); z-index: 5; padding: 8px 14px; background: rgba(20,14,10,0.9); border: 1px solid rgba(245,197,24,0.35); border-radius: 999x; font-size: 14px; font-weight: 800; color: #fff; pointer-events: none; display: none; max-width: 96vw; text-align: center; line-height: 1.25; white-space: normal; word-wrap: break-word; box-shadow:0 6px 16px rgba(0,0,0,.35); }
+.chainStrip { position: fixed; top: 6px; left: 50%; transform: translateX(-50%); z-index: 5; padding: 8px 14px; background: rgba(20,14,10,0.9); border: 1px solid rgba(245,197,24,0.35); border-radius: 999px; font-size: 14px; font-weight: 800; color: #fff; pointer-events: none; display: none; max-width: 96vw; text-align: center; line-height: 1.25; white-space: normal; word-wrap: break-word; box-shadow:0 6px 16px rgba(0,0,0,.35); }
 
 /* Dead screen */
-#deadScore{font-family:'Fredoka',sans-serif;font-size:72px;font-weight:700;line-height:1;color:var(--gold2);text-shadow:0 4px 0 #7a5a00,0 10px 20px rgba(0,0,0,.35)}
+#deadScore{font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;font-size:72px;font-weight:700;line-height:1;color:var(--gold2);text-shadow:0 4px 0 #7a5a00,0 10px 20px rgba(0,0,0,.35)}
 #deadDepth{font-size:18px;color:var(--muted);font-weight:700}
 #deadTries{font-size:14px;color:var(--muted);min-height:18px;font-weight:700}
 #deadChainStrip{display:flex;flex-wrap:wrap;gap:2px;justify-content:center;min-height:20px}
@@ -150,7 +147,7 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
   <canvas id="canvas"></canvas>
   <div class="hud">
     <div class="left">
-      <span style="font-size:16px" aria-hidden="true">⚡</span>
+      <span style="display:inline-flex;align-items:center" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z"/></svg></span>
       <span id="energyNum" class="energyNum">0</span>
       <div class="energyWrap"><div id="energyBar" class="energyBar"></div></div>
     </div>
@@ -159,7 +156,7 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
       <span id="depthNum" style="font-size:14px;color:var(--muted);font-weight:800;margin-right:4px"></span>
       <span id="flag"></span>
       <span id="rank"></span>
-      <button id="soundBtn" class="btn" style="min-width:42px;padding:8px 10px;font-size:16px">🔊</button>
+      <button id="soundBtn" class="btn" style="min-width:42px;padding:8px 10px;font-size:16px"></button>
     </div>
   </div>
   <div id="roomStrip"></div>
@@ -276,8 +273,8 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
     <div class="card">
       <div class="line"><span>🎯</span><span data-i18n="howto.1"></span></div>
       <div class="line"><span>�️</span><span data-i18n="howto.2"></span></div>
-      <div class="line"><span>⚡</span><span data-i18n="howto.3"></span></div>
-      <div class="line"><span>💎</span><span data-i18n="howto.4"></span></div>
+      <div class="line"><span style="display:inline-flex;align-items:center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z"/></svg></span><span data-i18n="howto.3"></span></div>
+      <div class="line"><span style="display:inline-flex;align-items:center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12,3 20,12 12,21 4,12"/></svg></span><span data-i18n="howto.4"></span></div>
       <div class="line"><span>💥</span><span data-i18n="howto.5"></span></div>
       <div class="line"><span>🪨</span><span data-i18n="howto.6"></span></div>
       <div class="line"><span>💫</span><span data-i18n="howto.7"></span></div>
@@ -383,6 +380,6 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
 <div id="toast"></div>
 <div id="scoreHint" style="position:fixed;inset:0;display:flex;align-items:flex-end;justify-content:center;padding-bottom:74px;z-index:25;pointer-events:none"></div>
 <div id="hand"></div>
-<script type="module">import('/app.174f4d020d.js').catch(e=>console.error('app load failed',e));</script>
+<script type="module">import('/app.dce6b9d5ef.js').catch(e=>console.error('app load failed',e));</script>
 </body>
 </html>
