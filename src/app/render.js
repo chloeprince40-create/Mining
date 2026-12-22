@@ -436,7 +436,8 @@ export class Renderer {
       start = lastStart + 140;
     }
     const dist = Math.max(1, toRow - fromRow + 1);
-    const dur = Math.max(650, dist * 90);
+    // Miner-column falls (from the ceiling) resolve after the same duration plus a small buffer.
+    const dur = Math.max(650, dist * 90) + (fromRow < 0 ? 100 : 0);
     this.rockFalls.push({ fromRow, toRow, col, start, dur, landed: false });
   }
 
@@ -625,7 +626,7 @@ export class Renderer {
           sprite = this.sprites.empty;
         }
         if (!sprite) sprite = this.sprites.empty;
-        ctx.drawImage(sprite, x, y, T, T);
+        if (sprite) ctx.drawImage(sprite, x, y, T, T);
         // crack overlay: only tiles 2 moves (or fewer) from falling are marked
         const crack = (state.cracks || []).find((c) => c.row === row && c.col === col);
         // never draw cracks on the surface row or before 2 rows deep
@@ -740,6 +741,7 @@ export class Renderer {
       const x = sx + (tx - sx) * e;
       const y = sy + (ty - sy) * e;
       const spr = this.sprites['gem' + g.color];
+      if (!spr) continue;
       const size = T * (1 - 0.6 * e);
       ctx.drawImage(spr, x - size / 2, y - size / 2, size, size);
     }

@@ -167,6 +167,8 @@ export function __setGame(g) { game = g; }
 export function __setMode(m) { mode = m; }
 export function __resetMoveQueue() { moveQueue = []; }
 export function __getMoveQueue() { return moveQueue; }
+export function __applyMove(dir, auto) { return applyMove(dir, auto); }
+export function __onRunEnd() { return onRunEnd(); }
 if (typeof globalThis !== 'undefined') {
   globalThis.startLoop = startLoop;
   globalThis.__setRenderer = __setRenderer;
@@ -174,6 +176,8 @@ if (typeof globalThis !== 'undefined') {
   globalThis.__setMode = __setMode;
   globalThis.__resetMoveQueue = __resetMoveQueue;
   globalThis.__getMoveQueue = __getMoveQueue;
+  globalThis.__applyMove = __applyMove;
+  globalThis.__onRunEnd = __onRunEnd;
 }
 
 function stopLoop() {
@@ -759,7 +763,7 @@ function applyMove(dir, auto = false) {
   for (const e of ev) {
     if (e.type === 'move' && e.tile === 1) audio.soundDirt();
     if (e.type === 'move' && (e.tile === 2 || e.tile === 7)) audio.soundRock();
-    if (e.type === 'move' && e.tile >= 5 && e.tile <= 8) {
+    if (e.type === 'move' && (e.tile === 5 || e.tile === 6)) {
       audio.soundGem(e.tile - 5, game.state.chain.len);
       renderer.notifyGem(e.row, e.col, e.tile - 5, game.state.chain.len);
       haptic(10);
@@ -811,9 +815,19 @@ function applyMove(dir, auto = false) {
   // schedule a delayed death check when a rock falls in the miner's column
   const hadCaveIn = ev.some((e) => e.type === 'caveIn');
   if (hadCaveIn && game.state.pendingCaveIns && game.state.pendingCaveIns.length) {
-    const rockEv = ev.find((e) => e.type === 'rockFall');
-    const toRow = rockEv ? rockEv.toRow : game.state.row;
+    // Use the pending cave-in for the miner's own column, not another column's rockFall event.
+    const pending = game.state.pendingCaveIns.find((p) => p && p.col === game.state.col && p.row === game.state.row)
+      || game.state.pendingCaveIns[game.state.pendingCaveIns.length - 1];
+    const toRow = pending && Number.isInteger(pending.row) ? pending.row : game.state.row;
     const dur = Math.max(650, (toRow + 2) * 90) + 100;
+    game._caveInFall = { start: performance.now(), dur, row: toRow, col: pending ? pending.col : game.state.col };
+    // Align the visual fall duration with this resolve timer for the miner's column.
+    try {
+      const rf = (renderer.rockFalls || []).slice().reverse().find((r) => r.col === (pending ? pending.col : game.state.col) && r.toRow === toRow);
+      if (rf) rf.dur = dur;
+    } catch {}
+    // Make the visual fall last the same time as this resolve timer.
+    // (notifyRockFall already ran during event handling; keep its duration aligned.)
     game._rockTimers = game._rockTimers || [];
     const t = setTimeout(() => {
       if (!game || mode !== 'play') return;
@@ -914,6 +928,26 @@ function onRunEnd() {
   audio.soundRunEnd();
   haptic(60);
   mode = 'dead';
+  // A finished run must not be resumed from storage on reload.
+  S.run = null;
+  persist();
+  // Clear any pending cave-in and stop the falling-rock pose once the run is over.
+  if (game && game.state) {
+    game.state.pendingCaveIns = [];
+    game.state.caveIn = game.state.caveIn; // keep reason for dead card text
+  }
+  if (game && game._rockTimers) {
+    game._rockTimers.forEach((t) => clearTimeout(t));
+    game._rockTimers = [];
+  }
+  if (renderer) {
+    renderer.moveAnim = null;
+    if (game && game.state) {
+      renderer.playerVisual.row = game.state.row;
+      renderer.playerVisual.col = game.state.col;
+      renderer.playerVisual.t = 1;
+    }
+  }
   // save final attempt state already saved in applyMove
   // update streak for ranked
   if (!game.practice && !game.tutorial) {
@@ -952,10 +986,14 @@ function onRunEnd() {
     renderDeadCard();
   };
   if (game.state.caveIn) {
-    // let the rock fall all the way and land before the death card
-    const dist = Math.max(1, (game.state.row || 0) + 2);
-    const dur = Math.max(650, dist * 90);
-    setTimeout(showDead, dur + 350);
+    // Wait only for the remaining fall time plus a short impact pause, never a second full fall.
+    const fall = game._caveInFall;
+    const now = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+    let remaining = 0;
+    if (fall && Number.isFinite(fall.start) && Number.isFinite(fall.dur)) {
+      remaining = Math.max(0, fall.start + fall.dur - now);
+    }
+    setTimeout(showDead, remaining + 350);
   } else {
     showDead();
   }
@@ -1911,6 +1949,7 @@ function boot() {
         rank: null,
         chainLen: game.state.chain.len,
         chainColor: game.state.chain.color,
+        depth: game.state.depth * CONFIG.metersPerRow,
       });
       const glr = $('goalLine');
       if (glr) { glr.style.display = ''; glr.textContent = 'Score = gem chains. Rank uses score.'; }

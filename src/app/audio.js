@@ -90,7 +90,8 @@ function noise(dur, filterFreq, gain, delay = 0) {
 
 export function soundGem(color, chainLen) {
   const notes = [262, 294, 330, 392, 440, 523, 587, 659, 784, 880];
-  const f = notes[Math.min(9, (chainLen - 1) * 1)];
+  const idx = Math.max(0, Math.min(9, (chainLen || 0) - 1));
+  const f = notes[idx];
   voice('triangle', f, 0.12, 0.25, null);
 }
 
