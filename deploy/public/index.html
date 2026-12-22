@@ -139,6 +139,34 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
   .btnBig{min-width:200px;font-size:20px}
   .card{padding:16px}
 }
+
+/* ---- Premium redesign overrides ---- */
+:root{
+  --bg:#0f0b08;--bg2:#080504;--panel:#1e1611;--panel2:#2a1f17;
+  --accent:#f5c518;--gold:#f5c518;--gold2:#ffe07a;--blue:#4fd1c5;--green:#5ee39a;
+  --danger:#ff6b5b;--text:#f6efe5;--muted:#b9a68f;--line:#4a3a2c;
+  --shadow:0 14px 34px rgba(0,0,0,.5);--radius:16px;
+}
+html,body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+.screen.home,.screen.dead,.screen.country,.screen.picker,.screen.howto{background:radial-gradient(120% 80% at 50% 0%,#2a1e16 0%,var(--bg) 60%)}
+.card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid #5a4533;border-radius:18px;box-shadow:var(--shadow)}
+.btn{background:linear-gradient(180deg,#3a2b20,#221812);border:1px solid #6a5340;border-radius:14px;box-shadow:0 4px 0 #120d09,0 10px 20px rgba(0,0,0,.35);font-weight:800;letter-spacing:.2px}
+.btn:active{transform:translateY(2px);box-shadow:0 2px 0 #120d09,0 5px 10px rgba(0,0,0,.35)}
+.btnPrimary{background:linear-gradient(180deg,#ffe88a 0%,#f5c518 45%,#d9a800 100%);color:#1a1004;border-color:#ffe8a0;box-shadow:0 5px 0 #9a7200,0 12px 24px rgba(245,197,24,.3)}
+.hud{background:rgba(14,10,8,0.9);border:1px solid #5a4533;border-radius:18px;box-shadow:var(--shadow);backdrop-filter:blur(8px)}
+.energyWrap{background:#1a120c;border-color:#5a4533}
+.energyBar{background:linear-gradient(90deg,#5ee39a 0%,#f5c518 60%,#ff6b5b 100%)}
+.chainStrip{background:rgba(14,10,8,0.92);border:1px solid rgba(245,197,24,0.45);border-radius:14px;color:#fff;box-shadow:0 8px 20px rgba(0,0,0,.4)}
+#goalBar{background:rgba(14,10,8,0.92);border:1px solid rgba(79,209,197,0.45);color:#7fe9dd;border-radius:14px}
+#twistBadge{background:rgba(255,107,91,0.16);border:1px solid rgba(255,107,91,0.4);color:#ff9a8f;border-radius:14px}
+.logo{color:#f7e7c6;text-shadow:0 4px 0 #5a3a1a,0 10px 24px rgba(0,0,0,.5)}
+.logoGem{color:var(--gold);text-shadow:0 0 20px rgba(245,197,24,.6),0 4px 0 #8a6200}
+#bankBtn{box-shadow:0 6px 0 #9a7200,0 14px 28px rgba(245,197,24,.35);border-radius:16px}
+#bankBtn span{font-size:11px;opacity:.9}
+#deadScore{color:var(--gold2);text-shadow:0 4px 0 #7a5a00,0 12px 24px rgba(0,0,0,.4)}
+#tutorialPrompt{background:rgba(14,10,8,0.95);border:1px solid #5a4533;border-radius:14px}
+.legendRow{color:#efe3d2}
+
 </style>
 </head>
 <body>
@@ -385,6 +413,6 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
 <div id="toast"></div>
 <div id="scoreHint" style="position:fixed;inset:0;display:flex;align-items:flex-end;justify-content:center;padding-bottom:74px;z-index:25;pointer-events:none"></div>
 <div id="hand"></div>
-<script type="module">import('/app.36bd81f5e3.js').catch(e=>console.error('app load failed',e));</script>
+<script type="module">import('/app.ea635b389a.js').catch(e=>console.error('app load failed',e));</script>
 </body>
 </html>

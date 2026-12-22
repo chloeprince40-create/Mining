@@ -71,8 +71,8 @@ export class Renderer {
       const c = off(T, T);
       const x = c.getContext('2d');
       const dg = x.createLinearGradient(0, 0, T, T);
-      dg.addColorStop(0, '#6b4a30');
-      dg.addColorStop(1, '#4a3220');
+      dg.addColorStop(0, '#5a4a3e');
+      dg.addColorStop(1, '#3a2e24');
       rr(x, 3, 1, 1, T - 2, T - 2);
       x.fillStyle = dg;
       x.fill();
@@ -117,8 +117,8 @@ export class Renderer {
       const c = off(T, T);
       const x = c.getContext('2d');
       const g = x.createLinearGradient(0, 0, T, T);
-      g.addColorStop(0, v ? '#7a7a7a' : '#6e6e6e');
-      g.addColorStop(1, v ? '#4a4a4a' : '#444444');
+      g.addColorStop(0, v ? '#8a8680' : '#7a7670');
+      g.addColorStop(1, v ? '#4e4a46' : '#44403c');
       rr(x, 4, 1, 1, T - 2, T - 2);
       x.fillStyle = g;
       x.fill();
