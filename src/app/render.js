@@ -540,7 +540,7 @@ export class Renderer {
       const T = this.T;
       const minerY = this.playerVisual.row * T + T / 2;
       const desired = Math.max(64, this.cssH * 0.58);
-      const target = minerY - desired;
+      const target = Math.max(minerY - desired, -T * 1.5);
       this.camTarget = target;
       if (this.lastFrame === now) {
         // first frame: snap, no slide
