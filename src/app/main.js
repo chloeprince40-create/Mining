@@ -359,6 +359,11 @@ function goHome() {
   if (ts) ts.style.display = 'none';
   const hand = $('hand');
   if (hand) hand.classList.remove('show');
+  const joinOverlay = $('joinCodeOverlay');
+  if (joinOverlay) joinOverlay.classList.remove('active');
+  const mpWaiting = $('mpWaiting');
+  if (mpWaiting) mpWaiting.classList.remove('active');
+  mpWaitingShown = false;
   mode = 'home';
   game = null;
   if (mpRoomId) cancelMp();
@@ -660,6 +665,8 @@ function cancelMp() {
   if (mpPollTimer) { clearInterval(mpPollTimer); mpPollTimer = null; }
   mpRoomId = null;
   showMpWaiting(false);
+  const joinOverlay = $('joinCodeOverlay');
+  if (joinOverlay) joinOverlay.classList.remove('active');
   const rs = $('roomStrip');
   if (rs) { rs.style.display = 'none'; rs.innerHTML = ''; }
 }
@@ -955,6 +962,12 @@ function applyMove(dir, auto = false) {
       if (dir === 0) cc--; else if (dir === 1) cc++; else rr++;
       renderer.notifyFloat('-2⚡', rr, cc, '#ffcf6a', 700);
       if (e.hp) renderer.notifyFloat(e.hits + '/' + e.hp, rr, cc, '#ffffff', 700);
+    }
+    if (e.type === 'geode') {
+      audio.soundGem(0, 1);
+      renderer.notifyFloat('+50 pts GEODE', game.state.row, game.state.col, '#gold', 900);
+      try { ui.toast('Geode treasure found!'); } catch {}
+      haptic(20);
     }
     if (e.type === 'battery') audio.soundBattery();
     if (e.type === 'milestone') {
@@ -2012,6 +2025,31 @@ function boot() {
       goHome();
     });
   }
+  const joinCodeOverlay = $('joinCodeOverlay');
+  if (joinCodeOverlay) {
+    joinCodeOverlay.addEventListener('click', (e) => {
+      if (e.target === joinCodeOverlay) {
+        joinCodeOverlay.classList.remove('active');
+        goHome();
+      }
+    });
+  }
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      const overlay = $('joinCodeOverlay');
+      if (overlay && overlay.classList.contains('active')) {
+        e.preventDefault();
+        overlay.classList.remove('active');
+        goHome();
+        return;
+      }
+      if (mpWaitingShown) {
+        e.preventDefault();
+        cancelMp();
+        goHome();
+      }
+    }
+  });
   const mpCancelBtn = $('mpCancelBtn');
   if (mpCancelBtn) { mpCancelBtn.addEventListener('click', () => { cancelMp(); goHome(); }); }
   const mpAgainBtn = $('mpAgainBtn');
@@ -2151,6 +2189,17 @@ function boot() {
   if (mode === 'home') goHome();
   else if (mode === 'play' && game && game.state && game.state.over) onRunEnd();
   else if (mode === 'play') startLoop();
+
+  // direct solo link: /?play=1 (bypasses menu/multiplayer screens)
+  let autoPlay = false;
+  try {
+    const qp = new URLSearchParams(location.search);
+    const p = qp.get('play');
+    autoPlay = p === '1' || p === 'true' || p === 'solo';
+  } catch {}
+  if (autoPlay && mode === 'home') {
+    handlePlay();
+  }
 
   // periodic countdown
   setInterval(updateCountdown, 30000);
