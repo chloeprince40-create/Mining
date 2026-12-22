@@ -664,17 +664,18 @@ export class Renderer {
           }
           ctx.save();
           ctx.translate(0, dropY);
+          const cx = x + T * 0.5 + tremble;
           const by = y;
           // boulder: jagged bottom, hanging from the roof
           const bpts = [[-0.44, 0.02], [-0.46, 0.2], [-0.38, 0.32], [-0.26, 0.4], [-0.13, 0.36], [0, 0.47], [0.13, 0.37], [0.27, 0.42], [0.38, 0.31], [0.45, 0.18], [0.44, 0.02]];
-          const g2 = ctx.createLinearGradient(x + T * 0.15, by, x + T * 0.85, by + T * 0.45);
+          const g2 = ctx.createLinearGradient(cx - T * 0.35, by, cx + T * 0.3, by + T * 0.45);
           g2.addColorStop(0, '#9b8d80');
           g2.addColorStop(0.45, '#6f6257');
           g2.addColorStop(1, '#3d352e');
           ctx.fillStyle = g2;
           ctx.beginPath();
           for (let i = 0; i < bpts.length; i++) {
-            const px = x + T * bpts[i][0] + tremble;
+            const px = cx + T * bpts[i][0];
             const py = by + T * bpts[i][1];
             if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
           }
@@ -686,10 +687,10 @@ export class Renderer {
           // lighter stone facet on the upper left
           ctx.fillStyle = 'rgba(196,182,166,0.26)';
           ctx.beginPath();
-          ctx.moveTo(x + T * -0.4 + tremble, by + T * 0.05);
-          ctx.lineTo(x + tremble, by + T * 0.07);
-          ctx.lineTo(x + T * -0.1 + tremble, by + T * 0.33);
-          ctx.lineTo(x + T * -0.34 + tremble, by + T * 0.27);
+          ctx.moveTo(cx - T * 0.4, by + T * 0.05);
+          ctx.lineTo(cx + T * 0.0, by + T * 0.07);
+          ctx.lineTo(cx - T * 0.1, by + T * 0.33);
+          ctx.lineTo(cx - T * 0.34, by + T * 0.27);
           ctx.closePath();
           ctx.fill();
           // cracks
@@ -697,20 +698,20 @@ export class Renderer {
           ctx.lineWidth = Math.max(1, T * 0.03);
           ctx.lineCap = 'round';
           ctx.beginPath();
-          ctx.moveTo(x + T * 0.12 + tremble, by + T * 0.06);
-          ctx.lineTo(x + T * 0.22 + tremble, by + T * 0.26);
-          ctx.lineTo(x + T * 0.1 + tremble, by + T * 0.36);
-          ctx.moveTo(x + T * 0.22 + tremble, by + T * 0.26);
-          ctx.lineTo(x + T * 0.36 + tremble, by + T * 0.22);
-          ctx.moveTo(x + T * 0.62 + tremble, by + T * 0.05);
-          ctx.lineTo(x + T * 0.58 + tremble, by + T * 0.28);
+          ctx.moveTo(cx + T * 0.12, by + T * 0.06);
+          ctx.lineTo(cx + T * 0.22, by + T * 0.26);
+          ctx.lineTo(cx + T * 0.1, by + T * 0.36);
+          ctx.moveTo(cx + T * 0.22, by + T * 0.26);
+          ctx.lineTo(cx + T * 0.36, by + T * 0.22);
+          ctx.moveTo(cx + T * 0.62, by + T * 0.05);
+          ctx.lineTo(cx + T * 0.58, by + T * 0.28);
           ctx.stroke();
           // small chip about to drop
           ctx.fillStyle = '#4a4139';
           ctx.beginPath();
-          ctx.moveTo(x + T * 0.52 + tremble, by + T * 0.4);
-          ctx.lineTo(x + T * 0.6 + tremble, by + T * 0.41);
-          ctx.lineTo(x + T * 0.57 + tremble, by + T * 0.47);
+          ctx.moveTo(cx + T * 0.52, by + T * 0.4);
+          ctx.lineTo(cx + T * 0.6, by + T * 0.41);
+          ctx.lineTo(cx + T * 0.57, by + T * 0.47);
           ctx.closePath();
           ctx.fill();
           ctx.restore();
