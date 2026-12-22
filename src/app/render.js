@@ -1063,11 +1063,29 @@ export class Renderer {
     const py = pr * T + T / 2 - camY;
     const m = T * 0.44;
     const falling = !!(this.game && this.game.state && (this.game.state.caveIn || (this.game.state.pendingCaveIns && this.game.state.pendingCaveIns.length)));
-    const digging = this.playerAnim && now - this.playerAnim.start < 140;
-    const digT = digging ? (now - this.playerAnim.start) / 140 : 0;
+    const digDur = (game && game.state && (game.state.speedPick || 0) > 0) ? 90 : 140;
+    const digging = this.playerAnim && now - this.playerAnim.start < digDur;
+    const digT = digging ? (now - this.playerAnim.start) / digDur : 0;
     const bob = falling ? 0 : Math.sin(now / 220) * (T * 0.035);
     const squash = digging ? 1 + Math.sin(digT * Math.PI) * 0.06 : 1;
     const bodyY = py + bob;
+    // magnet pull curve
+    if (game && game.state && (game.state.magnetMoves || 0) > 0) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,220,80,0.8)';
+      ctx.lineWidth = Math.max(2, T * 0.05);
+      ctx.beginPath();
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        const r = m * 0.7 + Math.sin(a * 3 + now * 0.01) * m * 0.15;
+        const x = px + Math.cos(a) * r;
+        const y = bodyY + Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.stroke();
+      ctx.restore();
+    }
     // shield ring
     if (game && game.state && (game.state.shield || 0) > 0) {
       ctx.strokeStyle = 'rgba(120,220,255,0.9)';
