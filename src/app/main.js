@@ -1579,9 +1579,9 @@ function updateTutorialPrompt() {
   if (!el || !game || !game.tutorial) return;
   const idx = Math.min(TUTORIAL_PROMPTS.length - 1, game.tutorialStep || 0);
   el.textContent = i18n.t(TUTORIAL_PROMPTS[idx]);
-  // place the prompt below the HUD and the chain row
-  const top = 90;
-  el.style.top = top + 'px';
+  // keep the prompt compact and above the HUD, never over tiles
+  el.style.top = 'auto';
+  el.style.bottom = '100px';
   el.style.display = 'block';
 }
 

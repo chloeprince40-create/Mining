@@ -108,14 +108,14 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
 .card .line svg{flex-shrink:0;margin-top:2px}
 .legendRow{display:flex;align-items:center;gap:10px;padding:6px 0;font-size:14px;line-height:1.25;color:#efe3d2}
 .legendSym{width:34px;height:34px;flex-shrink:0;border-radius:8px}
-#tutorialPrompt{position:fixed;bottom:auto;height:auto;pointer-events:none;left:50%;transform:translateX(-50%);max-width:360px;width:calc(100% - 32px);z-index:6;background:rgba(20,14,10,0.92);border:1px solid #7a6248;border-radius:14px;padding:10px 14px;text-align:center;font-size:17px;font-weight:700;line-height:1.35;box-shadow:var(--shadow);display:none}
+#tutorialPrompt{position:fixed;bottom:auto;height:auto;pointer-events:none;left:50%;transform:translateX(-50%);max-width:90vw;width:min(360px,calc(100% - 24px));z-index:6;background:rgba(20,14,10,0.92);border:1px solid #7a6248;border-radius:14px;padding:8px 12px;text-align:center;font-size:14px;font-weight:700;line-height:1.25;box-shadow:var(--shadow);display:none}
 .title{font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;font-size:34px;font-weight:700;letter-spacing:1px}
 .overlayNotice{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.65);z-index:65;padding:16px}
 .overlayNotice.active{display:flex}
 .homeFooter{display:flex;gap:16px;align-items:center;justify-content:center;margin-top:4px}
 .homeFooter a{font-size:13px;color:var(--muted);text-decoration:underline;font-weight:700}
 .privacyLink{margin-top:2px;font-size:12px;opacity:.65;color:var(--text);text-decoration:underline;pointer-events:auto}
-.chainStrip { position: fixed; top: 6px; left: 50%; transform: translateX(-50%); z-index: 5; padding: 8px 14px; background: rgba(20,14,10,0.9); border: 1px solid rgba(245,197,24,0.35); border-radius: 999px; font-size: 14px; font-weight: 800; color: #fff; pointer-events: none; display: none; max-width: 96vw; text-align: center; line-height: 1.25; white-space: normal; word-wrap: break-word; box-shadow:0 6px 16px rgba(0,0,0,.35); }
+.chainStrip { position: fixed; bottom: 72px; left: 50%; transform: translateX(-50%); z-index: 5; padding: 6px 10px; background: rgba(20,14,10,0.9); border: 1px solid rgba(245,197,24,0.35); border-radius: 999px; font-size: 13px; font-weight: 800; color: #fff; pointer-events: none; display: none; max-width: 90vw; text-align: center; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow:0 6px 16px rgba(0,0,0,.35); }
 
 /* Dead screen */
 #deadScore{font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;font-size:72px;font-weight:700;line-height:1;color:var(--gold2);text-shadow:0 4px 0 #7a5a00,0 10px 20px rgba(0,0,0,.35)}
@@ -161,7 +161,7 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
   </div>
   <div id="roomStrip"></div>
   <div id="tutorialPrompt"></div>
-  <button id="tutorialSkip" class="btn" data-i18n="home.skip" style="position:fixed;bottom:140px;right:12px;z-index:7;display:none;font-size:16px;padding:8px 12px">Skip</button>
+  <button id="tutorialSkip" class="btn" data-i18n="home.skip" style="position:fixed;top:10px;right:12px;z-index:7;display:none;font-size:16px;padding:8px 12px">Skip</button>
 
   <!-- Home -->
   <div id="home" class="screen home active">

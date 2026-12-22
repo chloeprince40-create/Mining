@@ -615,7 +615,7 @@ export class Renderer {
       ctx.fillRect(0, Math.max(0, topH - T * 0.6), W, T * 0.6);
     }
     const firstRow = Math.ceil((camY + 130) / T);
-    const lastRow = firstRow + Math.ceil(H / T) + 2;
+    const lastRow = firstRow + Math.ceil((H - 72) / T) + 2;
     const lavaBase = Math.floor(now / 300) % 6;
 
     // previous tunnel faint line
