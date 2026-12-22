@@ -1,5 +1,5 @@
 // Service worker template. scripts/build.mjs replaces the cache name and precache list below.
-const CACHE = "vein-v2-2ecbc55d";
+const CACHE = "vein-v2-262720fc";
 const PRECACHE = ["/","/index.html","/app.a3ca24738c.js","/manifest.webmanifest","/icons/icon-192.png","/icons/icon-512.png","/privacy.html","/how-to-play.html"];
 
 self.addEventListener('install', (e) => {
