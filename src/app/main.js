@@ -975,6 +975,7 @@ function applyMove(dir, auto = false) {
     if (e.type === 'move' && e.tile === 4) audio.soundBattery();
     if (e.type === 'move' && e.tile === 3) {
       audio.soundRockfall();
+      try { renderer.notifyRockDrop(game.state.row, game.state.col); } catch {}
       renderer.notifyShake();
       haptic(40);
       try { ui.toast('Falling rock! -5 energy, chain lost'); } catch {}

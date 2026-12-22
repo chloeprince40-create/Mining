@@ -22,6 +22,7 @@ export class Renderer {
     this.reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.particles = [];
     this.maxParticles = 80;
+    this.rockDrops = [];
     this.dust = null;
     this.sprites = {};
     this.lastFrame = 0;
@@ -409,6 +410,7 @@ export class Renderer {
 
   notifyRockFall(fromRow, toRow, col) {
     const now = performance.now();
+    this.rockDrops = this.rockDrops.filter(d => now - d.start < 260);
     let start = now;
     const recent = this.rockFalls.filter((r) => now - r.start < 200);
     if (recent.length) {
@@ -619,8 +621,22 @@ export class Renderer {
         // and the shadow of where it will land. No glow, no fire colours.
         if (tile === T.ROCKFALL && !(state.mined && state.mined.has(row * 7 + col)) && !(state.rubble && state.rubble.has(row * 7 + col))) {
           ctx.save();
-          const tremble = Math.sin(now / 150 + row * 1.3 + col * 2.1) * Math.max(0.7, T * 0.02);
+          const minerRow = (game && game.state) ? game.state.row : -99;
+          const minerCol = (game && game.state) ? game.state.col : -99;
+          const adjacent = Math.abs(minerRow - row) + Math.abs(minerCol - col) === 1;
+          const trembleAmt = adjacent ? Math.max(1.4, T * 0.04) : Math.max(0.7, T * 0.02);
+          const tremble = Math.sin(now / (adjacent ? 80 : 150) + row * 1.3 + col * 2.1) * trembleAmt;
+          // drop animation
+          let dropY = 0;
+          let puff = 0;
+          const drop = this.rockDrops.find(d => d.row === row && d.col === col);
+          if (drop) {
+            const prog = Math.min(1, (now - drop.start) / 250);
+            dropY = prog * T * 0.9;
+            puff = prog;
+          }
           const bx = x + T / 2 + tremble;
+          const by = y + dropY;
           // shadow on the cell floor: it will land here
           ctx.fillStyle = 'rgba(0,0,0,0.5)';
           ctx.beginPath();
@@ -628,13 +644,15 @@ export class Renderer {
           else ctx.arc(bx, y + T * 0.91, T * 0.16, 0, Math.PI * 2);
           ctx.fill();
           // dust falling from the boulder
-          for (let i = 0; i < 4; i++) {
+          const dustCount = adjacent ? 7 : 4;
+          for (let i = 0; i < dustCount; i++) {
             const phase = ((now / 430) + i * 0.26 + col * 0.13) % 1;
             const dx = bx + Math.sin(i * 2.3 + col) * T * 0.13;
             const dy = y + T * (0.5 + phase * 0.38);
             ctx.fillStyle = 'rgba(216,208,194,' + (0.55 * (1 - phase)).toFixed(3) + ')';
             ctx.fillRect(dx, dy, Math.max(1, T * 0.035), Math.max(1, T * 0.035));
           }
+          ctx.save(); ctx.translate(0, dropY);
           const rw = T * 0.42, rh = T * 0.5;
           const g2 = ctx.createLinearGradient(bx, y, bx, y + rh);
           g2.addColorStop(0, '#7b7065');
@@ -667,6 +685,15 @@ export class Renderer {
           ctx.moveTo(bx - rw * 0.05, y + rh * 0.5);
           ctx.lineTo(bx + rw * 0.45, y + rh * 0.4);
           ctx.stroke();
+          ctx.restore();
+          // dust puff on landing
+          if (puff >= 0.95) {
+            ctx.fillStyle = 'rgba(216,208,194,0.6)';
+            ctx.beginPath();
+            if (ctx.ellipse) ctx.ellipse(bx, y + T * 0.95, T * 0.35, T * 0.12, 0, 0, Math.PI * 2);
+            else ctx.arc(bx, y + T * 0.95, T * 0.2, 0, Math.PI * 2);
+            ctx.fill();
+          }
           // quiet danger pulse on the cell edge (dust red, never fire)
           const pulse = 0.13 + 0.09 * Math.sin(now / 320 + row + col);
           ctx.strokeStyle = 'rgba(214,96,70,' + pulse.toFixed(3) + ')';
