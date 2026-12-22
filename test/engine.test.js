@@ -57,11 +57,12 @@ test('worked example: straight-down gems build one chain and the run keeps going
     step(st, 2);
   }
   resolveCaveIn(st);
-  assert.equal(st.score, 229); // 179 gem points + 50 depth milestone bonus (50m,100m)
+  assert.equal(st.score, 50); // depth milestone bonus only; gems are unbaked until Bank
   assert.equal(st.longest, 12);
   assert.equal(st.depth, 20);
   assert.equal(st.over, false, 'no cave-in: only energy or being stuck ends a run');
   assert.equal(st.energy, CONFIG.energyStart - 20);
+  assert.equal(st.chain.len, 12);
 });
 
 test('worked example: two chains broken by lava', () => {
@@ -79,13 +80,10 @@ test('worked example: two chains broken by lava', () => {
     step(st, 2);
   }
   resolveCaveIn(st);
-  assert.equal(st.score, 114); // 64 gem points + 50 depth milestone bonus (50m,100m)
+  assert.equal(st.score, 50); // depth milestone bonus only; lava breaks unbaked chains
   assert.equal(st.over, false);
   assert.equal(st.energy, CONFIG.energyStart - 20 - 2 * (CONFIG.cost.lava - 1));
-  assert.deepEqual(st.chains, [
-    { color: 0, len: 6 },
-    { color: 0, len: 6 },
-  ]);
+  assert.deepEqual(st.chains, []);
 });
 
 test('dirt keeps the chain; a different color or lava breaks it', () => {
@@ -103,17 +101,16 @@ test('dirt keeps the chain; a different color or lava breaks it', () => {
   step(st, 2);
   step(st, 2);
   assert.equal(st.chain.len, 2);
-  assert.equal(st.score, 3);
+  assert.equal(st.score, 0);
   step(st, 2);
   assert.equal(st.chain.color, 1);
   assert.equal(st.chain.len, 1);
-  assert.equal(st.score, 4);
+  assert.equal(st.score, 3);
   step(st, 2);
   assert.equal(st.chain.len, 0);
   assert.equal(st.chain.color, -1);
   assert.deepEqual(st.chains, [
     { color: 0, len: 2 },
-    { color: 1, len: 1 },
   ]);
 });
 

@@ -1,6 +1,6 @@
 // Deterministic greedy bot. Shared by the runtime daily quality gate and tools.
 import { CONFIG } from './config.js';
-import { createState, step, multFor, rockHpAt } from './engine.js';
+import { createState, step, multFor, rockHpAt, bank } from './engine.js';
 import { T, isGem, gemColor, kindOf, getTile } from './gen.js';
 
 const COLS = CONFIG.cols;
@@ -70,7 +70,15 @@ export function greedyRun(seed) {
   const state = createState(seed);
   let guard = 0;
   while (!state.over && guard < 5000) {
-    step(state, greedyMove(state));
+    if (state.chain && state.chain.len >= 10) bank(state);
+    const dir = greedyMove(state);
+    let nr = state.row, nc = state.col;
+    if (dir === 0) nc--; else if (dir === 1) nc++; else nr++;
+    const key = nr * CONFIG.cols + nc;
+    const mined = state.mined && state.mined.has(key);
+    const tile = mined ? 0 : getTile(state.seed, nr, nc);
+    if (tile === T.LAVA && state.chain && state.chain.len > 0) bank(state);
+    step(state, dir);
     guard++;
   }
   return state;

@@ -1,7 +1,7 @@
 // Bots for balance testing. The greedy bot lives in src/engine/greedy.js so the
 // runtime quality gate and the server use the same code.
 import { CONFIG } from '../src/engine/config.js';
-import { createState, step, multFor } from '../src/engine/engine.js';
+import { createState, step, multFor, bank } from '../src/engine/engine.js';
 import { T, isGem, gemColor, kindOf, getTile } from '../src/engine/gen.js';
 import { greedyRun, greedyMove } from '../src/engine/greedy.js';
 
@@ -166,7 +166,17 @@ export function plannerMove(state) {
 
 export function plannerRun(seed) {
   const state = createState(seed);
-  while (!state.over) step(state, plannerMove(state));
+  while (!state.over) {
+    if (state.chain && state.chain.len >= 10) bank(state);
+    const dir = plannerMove(state);
+    let nr = state.row, nc = state.col;
+    if (dir === 0) nc--; else if (dir === 1) nc++; else nr++;
+    const key = nr * CONFIG.cols + nc;
+    const mined = state.mined && state.mined.has(key);
+    const tile = mined ? 0 : getTile(state.seed, nr, nc);
+    if (tile === T.LAVA && state.chain && state.chain.len > 0) bank(state);
+    step(state, dir);
+  }
   return state;
 }
 

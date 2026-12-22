@@ -42,7 +42,7 @@ export function createState(seedStr, tileAt = getTile) {
     depth: 0,
     energy: CONFIG.energyStart,
     score: 0,
-    chain: { color: -1, len: 0 },
+    chain: { color: -1, len: 0, value: 0 },
     longest: 0,
     moves: [],
     over: false,
@@ -68,11 +68,34 @@ function closeChain(state, events) {
   }
   state.chain.color = -1;
   state.chain.len = 0;
+  state.chain.value = 0;
+}
+
+export function bank(state) {
+  const events = [];
+  if (state.over) return events;
+  if (state.chain && state.chain.len > 0) {
+    state.score += state.chain.value || 0;
+    state.chains.push({ color: state.chain.color, len: state.chain.len });
+    events.push({ type: 'bank', len: state.chain.len, pts: state.chain.value || 0 });
+    state.chain.color = -1;
+    state.chain.len = 0;
+    state.chain.value = 0;
+  }
+  return events;
 }
 
 function endIfDrained(state, events) {
   if (!state.over && state.energy <= 0) {
-    closeChain(state, events);
+    // bank any pending chain on death
+    if (state.chain && state.chain.len > 0) {
+      state.score += state.chain.value || 0;
+      state.chains.push({ color: state.chain.color, len: state.chain.len });
+      events.push({ type: 'bank', len: state.chain.len, pts: state.chain.value || 0, auto: true });
+      state.chain.color = -1;
+      state.chain.len = 0;
+      state.chain.value = 0;
+    }
     state.over = true;
     events.push({ type: 'end' });
     return true;
@@ -171,29 +194,41 @@ export function step(state, dir) {
   // 4. Effects.
   if (isGem(tile)) {
     const c = gemColor(tile);
-    if (state.chain.color === c) {
-      state.chain.len++;
-    } else {
-      closeChain(state, events);
-      state.chain.color = c;
-      state.chain.len = 1;
-    }
-    const len = state.chain.len;
-    let pts = len * multFor(len);
+    const len0 = state.chain.color === c ? state.chain.len + 1 : 1;
+    let pts = len0 * multFor(len0);
     if (state.doublerCharges && state.doublerCharges > 0) {
       pts *= 2;
       state.doublerCharges--;
       events.push({ type: 'doubled' });
     }
-    state.score += pts;
-    if (len > state.longest) state.longest = len;
-    events.push({ type: 'gem', color: c, len, pts });
+    if (state.chain.color === c) {
+      state.chain.len = len0;
+      state.chain.value = (state.chain.value || 0) + pts;
+    } else {
+      // bank the previous chain before starting a new color
+      if (state.chain.len > 0) {
+        state.score += state.chain.value || 0;
+        state.chains.push({ color: state.chain.color, len: state.chain.len });
+        events.push({ type: 'bank', len: state.chain.len, pts: state.chain.value || 0, auto: true });
+      }
+      state.chain.color = c;
+      state.chain.len = 1;
+      state.chain.value = pts;
+    }
+    if (state.chain.len > state.longest) state.longest = state.chain.len;
+    events.push({ type: 'gem', color: c, len: state.chain.len, pts });
   } else if (tile === T.LAVA) {
     if (state.shield && state.shield > 0) {
       state.shield--;
       events.push({ type: 'shieldBlock' });
     } else {
-      closeChain(state, events);
+      // unbaked chain is lost on lava
+      if (state.chain.len > 0) {
+        events.push({ type: 'chainBreak', len: state.chain.len, lost: true });
+      }
+      state.chain.color = -1;
+      state.chain.len = 0;
+      state.chain.value = 0;
       events.push({ type: 'lava' });
     }
   } else if (tile === T.BATTERY) {

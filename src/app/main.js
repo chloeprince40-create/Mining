@@ -1,6 +1,6 @@
 import { CONFIG } from '../engine/config.js';
 import { dailySalt, dailySeed, dailyTwist } from '../engine/daily.js';
-import { createState, step, simulate, encodeMoves, decodeMoves, hasLegalMove } from '../engine/engine.js';
+import { createState, step, simulate, encodeMoves, decodeMoves, hasLegalMove, bank } from '../engine/engine.js';
 import { getTile, T, kindOf } from '../engine/gen.js';
 import { COUNTRY_BY_CODE } from '../engine/countries.js';
 import * as store from './store.js';
@@ -383,6 +383,8 @@ function goHome() {
       ctx.clearRect(0, 0, renderer.canvas.width, renderer.canvas.height);
     } catch {}
   }
+  const bankBtnHome = $('bankBtn');
+  if (bankBtnHome) bankBtnHome.style.display = 'none';
   ui.showScreen('home');
   const rec = S.record || { bestScore: 0, bestDepth: 0, bestChain: 0 };
   const recEl = $('record');
@@ -609,6 +611,8 @@ function startRun(practice) {
   if (gl) { gl.style.display = ''; gl.textContent = i18n.t('goal'); }
   const lrb0 = $('legendRunBtn');
   if (lrb0) lrb0.style.display = '';
+  const bankBtn0 = $('bankBtn');
+  if (bankBtn0) bankBtn0.style.display = '';
   const tp2 = $('tutorialPrompt');
   if (tp2) tp2.style.display = 'none';
   const ts = $('tutorialSkip');
@@ -636,6 +640,27 @@ function startRun(practice) {
     const sh = $('scoreHint');
     if (sh) { sh.style.display = 'flex'; }
   }
+}
+
+function applyBankEvents(ev) {
+  if (!ev || !ev.length) return;
+  for (const e of ev) {
+    if (e.type === 'bank') {
+      try { ui.toast('Banked ' + (e.pts || 0) + ' pts'); } catch {}
+      if (renderer && typeof renderer.notifyScorePop === 'function') renderer.notifyScorePop(e.pts || 0, game.state.row, game.state.col);
+    }
+  }
+  ui.setHud({
+    score: game.state.score,
+    energy: game.state.energy,
+    maxEnergy: CONFIG.energyMax,
+    flag: S.country || '',
+    rank: null,
+    chainLen: game.state.chain.len,
+    chainColor: game.state.chain.color,
+    depth: game.state.depth * CONFIG.metersPerRow,
+  });
+  if (game.state.over) onRunEnd();
 }
 
 function consumeAttemptIfNeeded() {
@@ -897,9 +922,7 @@ function applyMove(dir, auto = false) {
     game.state.caveIn = false;
     if (!game.state.over) {
       if (game.state.chain.len > 0) {
-        game.state.chains.push({ color: game.state.chain.color, len: game.state.chain.len });
-        game.state.chain.color = -1;
-        game.state.chain.len = 0;
+        bank(game.state);
       }
       game.state.over = true;
       game.state.caveIn = false;
@@ -1055,11 +1078,7 @@ function applyMove(dir, auto = false) {
   persist();
   // check end: energy depleted OR no legal move remains
   if (!game.state.over && !hasLegalMove(game.state)) {
-    if (game.state.chain.len > 0) {
-      game.state.chains.push({ color: game.state.chain.color, len: game.state.chain.len });
-      game.state.chain.color = -1;
-      game.state.chain.len = 0;
-    }
+    if (game.state.chain.len > 0) bank(game.state);
     game.state.over = true;
   }
   if (game.state.over && !ev.some((e) => e.type === 'caveIn')) {
@@ -2099,6 +2118,8 @@ function boot() {
   bindClick('legendBtn', showLegend);
   bindClick('legendClose', hideLegend);
   bindClick('legendRunBtn', showLegend);
+  const bankBtn = $('bankBtn');
+  if (bankBtn) bankBtn.addEventListener('click', () => { if (mode === 'play' && game && !game.state.over) { const ev = bank(game.state); applyBankEvents(ev); } });
   bindClick('langBtn', switchLanguage);
   const tutorialSkip = $('tutorialSkip');
   if (tutorialSkip) {
