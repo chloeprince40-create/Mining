@@ -1,5 +1,5 @@
 export const CONFIG = {
-  ruleVersion: 21,
+  ruleVersion: 22,
   cols: 7,
   startCol: 3,
   chunkRows: 16,
@@ -27,7 +27,7 @@ export const CONFIG = {
   // Kept only so old clients / tests reading these fields do not crash.
   // The daily rules no longer emit random events, boosts or cave-ins.
   zones: [{ name: 'Shallow', fromRow: 0 }],
-  gate: { greedyMin: 300, greedyMax: 900 },
+  gate: { greedyMin: 250, greedyMax: 4000 },
   // v22: mini-goals give players short-term objectives per mine
   goals: { maxPerRun: 3, requiredForNextMine: 1 },
   // geode treasure tile: rare bonus reward (1% per row deepened)

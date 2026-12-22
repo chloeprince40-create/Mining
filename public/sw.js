@@ -28,6 +28,13 @@ self.addEventListener('fetch', (e) => {
   // API responses are never cached or intercepted here.
   if (url.pathname.startsWith('/api/')) return;
 
+  // Always check the network for the service worker itself; never serve a
+  // stale sw.js from cache (cache-first would freeze the worker forever).
+  if (url.pathname === '/sw.js') {
+    e.respondWith(fetch(req).catch(() => caches.match(req)));
+    return;
+  }
+
   // Network-first for page loads so a new deploy is picked up on the next refresh.
   if (req.mode === 'navigate') {
     e.respondWith(
