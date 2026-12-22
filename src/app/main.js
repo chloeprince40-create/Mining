@@ -462,7 +462,7 @@ function refreshHome() {
   const twistEl = $('homeTwist');
   if (twistEl) twistEl.textContent = 'Twist: ' + dailyTwist(date);
   const tb = $('twistBadge');
-  if (tb) { tb.textContent = dailyTwist(date); tb.style.display = 'block'; }
+  if (tb) { tb.innerHTML = ui.icon('lava', 14) + ' ' + dailyTwist(date); tb.style.display = 'block'; }
   const playBtn = $('playBtn');
   if (playBtn) {
     if (used >= CONFIG.maxAttempts) {
@@ -954,6 +954,11 @@ function applyMove(dir, auto = false) {
       // pts live on the gem event, not the move event
       // find the miner's current tile for the popup position
       renderer.notifyScorePop(e.pts, game.state.row, game.state.col);
+      if (!S.bankHintShown) {
+        S.bankHintShown = true;
+        persist();
+        setTimeout(() => { try { ui.toast('Press Bank to take the bonus now. Dig more gems first and the bonus grows.'); } catch {} }, 700);
+      }
     }
     if (e.type === 'move' && e.tile === 4) audio.soundBattery();
     if (e.type === 'move' && e.tile === 3) {
@@ -981,18 +986,19 @@ function applyMove(dir, auto = false) {
       try { ui.toast(e.name); } catch {}
       renderer.notifyFloat(e.name, game.state.row, game.state.col, '#ffde5c', 1200);
     }
-    if (e.type === 'shield') { try { ui.toast('Shield +1'); } catch {} }
-    if (e.type === 'magnet') { try { ui.toast('Magnet'); } catch {} }
-    if (e.type === 'doubler') { try { ui.toast('Doubler x2'); } catch {} }
-    if (e.type === 'bomb') { try { ui.toast('Bomb ready'); } catch {} }
-    if (e.type === 'speedPick') { try { ui.toast('Speed pick'); } catch {} }
+    if (e.type === 'shield') { try { ui.toast('Shield: blocks one lava hit'); } catch {} ; try { audio.soundPickup(); } catch {} }
+    if (e.type === 'magnet') { try { ui.toast('Magnet: pulls nearby gems for 5 moves'); } catch {} ; try { audio.soundPickup(); } catch {} }
+    if (e.type === 'doubler') { try { ui.toast('Doubler: next 3 gems score x2'); } catch {} ; try { audio.soundPickup(); } catch {} }
+    if (e.type === 'bomb') { try { ui.toast('Bomb: clears rocks around you'); } catch {} ; try { audio.soundPickup(); } catch {} }
+    if (e.type === 'speedPick') { try { ui.toast('Speed pick: faster swings'); } catch {} ; try { audio.soundPickup(); } catch {} }
     if (e.type === 'shieldBlock') { try { ui.toast('Shield blocked'); } catch {} }
     if (e.type === 'blocked') {
       // tiny shake
       renderer.notifyShake();
     }
     if (e.type === 'rockHit') {
-      audio.soundRock();
+      audio.soundCrack(e.hits);
+      if (e.hits >= e.hp) { try { audio.soundRumble(); } catch {} }
       renderer.notifyShake();
       haptic(15);
       // Show damage feedback at the rock tile (in front of miner)
@@ -1036,7 +1042,14 @@ function applyMove(dir, auto = false) {
   const bankBtnHud = $('bankBtn');
   if (bankBtnHud) {
     const bonus = Math.round((game.state.chain.value || 0) * 1.0);
-    bankBtnHud.textContent = bonus > 0 ? ('Bank +' + bonus) : 'Bank';
+    bankBtnHud.textContent = bonus > 0 ? ('Bank +' + bonus + ' bonus') : 'Bank +0';
+    bankBtnHud.style.opacity = bonus > 0 ? '1' : '0.55';
+    bankBtnHud.disabled = bonus <= 0;
+  }
+  const itemStatus = $('itemStatus');
+  if (itemStatus && game) {
+    const mm = game.state.magnetMoves || 0;
+    itemStatus.textContent = mm > 0 ? ('Magnet ' + mm) : '';
   }
   // record move
   game.moves.push(dir);
@@ -1699,7 +1712,7 @@ function startTutorial() {
     if (sh) sh.style.display = 'flex';
   }
   game.tutorialStep = 0;
-  game.tutorialSeq = [2, 2];
+  game.tutorialSeq = [2];
   game.tutorialExpected = game.tutorialSeq[0];
   updateTutorialHand();
   updateTutorialPrompt();
@@ -2125,7 +2138,18 @@ function boot() {
   bindClick('legendClose', hideLegend);
   bindClick('legendRunBtn', showLegend);
   const bankBtn = $('bankBtn');
-  if (bankBtn) bankBtn.addEventListener('click', () => { if (mode === 'play' && game && !game.state.over) { const ev = bank(game.state); applyBankEvents(ev); } });
+  if (bankBtn) bankBtn.addEventListener('click', () => {
+    if (!(mode === 'play' && game && !game.state.over)) return;
+    if (!game.state.chain || game.state.chain.len <= 0) {
+      try { ui.toast('Dig a gem, then Bank'); } catch {}
+      if (bankBtn) { bankBtn.style.transform = 'scale(1.06)'; setTimeout(() => { bankBtn.style.transform = ''; }, 120); }
+      return;
+    }
+    const ev = bank(game.state);
+    applyBankEvents(ev);
+    try { audio.soundBank(); } catch {}
+    haptic([12, 20, 12]);
+  });
   bindClick('langBtn', switchLanguage);
   const tutorialSkip = $('tutorialSkip');
   if (tutorialSkip) {

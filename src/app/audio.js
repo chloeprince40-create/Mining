@@ -117,6 +117,23 @@ export function soundLava() {
   voice('sawtooth', 220, 0.25, 0.15, 55);
 }
 
+export function soundBank() {
+  voice('square', 659, 0.1, 0.22, null);
+  voice('square', 880, 0.12, 0.2, null, 0.08);
+  voice('triangle', 1047, 0.18, 0.18, null, 0.18);
+}
+
+export function soundPickup() {
+  voice('sine', 784, 0.1, 0.2, null);
+  voice('sine', 988, 0.12, 0.18, null, 0.08);
+}
+
+export function soundCrack(hits) {
+  const f = 220 + (hits || 1) * 90;
+  noise(0.08, f, 0.16);
+  voice('square', f, 0.06, 0.12, f * 0.5);
+}
+
 export function soundBattery() {
   voice('sine', 523, 0.12, 0.2, null);
   voice('sine', 659, 0.12, 0.2, null, 0.1);

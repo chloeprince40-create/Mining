@@ -1,11 +1,11 @@
 export const CONFIG = {
-  ruleVersion: 23,
+  ruleVersion: 24,
   cols: 7,
   startCol: 3,
   chunkRows: 16,
-  energyStart: 60,
+  energyStart: 65,
   energyMax: 60,
-  batteryGain: 20,
+  batteryGain: 22,
   // One simple economy: dirt, gems and batteries cost 1; each rock hit costs 2
   // (rocks take 2-4 hits depending on the rock); lava costs 5 and breaks the chain.
   cost: { empty: 1, dirt: 1, gem: 1, battery: 1, rock: 2, lava: 5 },

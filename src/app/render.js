@@ -35,7 +35,7 @@ export class Renderer {
     const w = window.innerWidth;
     const h = window.innerHeight;
     this.T = Math.floor(Math.min(w, 560) / 7);
-    if (this.T < 56) this.T = 56;
+    if (this.T < 64) this.T = 64;
     this.cssW = this.T * 7;
     this.cssH = h - 30;
     this.canvas.style.width = this.cssW + 'px';
@@ -1246,6 +1246,24 @@ export class Renderer {
       }
     }
 
+
+    // Rising lava threat: glowing level at the bottom of the mine.
+    const lavaH = Math.max(18, H * 0.12);
+    const lavaG = ctx.createLinearGradient(0, H - lavaH, 0, H);
+    lavaG.addColorStop(0, 'rgba(255,90,20,0)');
+    lavaG.addColorStop(0.4, 'rgba(255,70,10,0.18)');
+    lavaG.addColorStop(1, 'rgba(200,40,0,0.45)');
+    ctx.fillStyle = lavaG;
+    ctx.fillRect(0, H - lavaH, W, lavaH);
+    // flicker line
+    ctx.strokeStyle = 'rgba(255,180,80,0.5)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let x = 0; x <= W; x += 6) {
+      const y = H - lavaH + Math.sin((now + x * 7) / 220) * 3;
+      if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
 
     ctx.restore();
   }
