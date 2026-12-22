@@ -58,6 +58,7 @@ export function createState(seedStr, tileAt = getTile) {
     pendingCaveIns: [],
     zone: 0,
     goals: { collected: 0, maxPerRun: CONFIG.goals ? CONFIG.goals.maxPerRun : 3 },
+    magnetMoves: 0,
   };
 }
 
@@ -152,11 +153,12 @@ export function step(state, dir) {
   }
   // v23: items
   if (tile === T.SHIELD) { state.shield = (state.shield || 0) + 1; events.push({ type: 'shield' }); }
-  if (tile === T.MAGNET) { state.magnet = (state.magnet || 0) + 1; events.push({ type: 'magnet' }); }
+  if (tile === T.MAGNET) { state.magnet = (state.magnet || 0) + 1; state.magnetMoves = (state.magnetMoves || 0) + 5; events.push({ type: 'magnet' }); }
   if (tile === T.DOUBLER) { state.doublerCharges = (state.doublerCharges || 0) + 3; events.push({ type: 'doubler' }); }
   if (tile === T.BOMB) { state.bombReady = true; events.push({ type: 'bomb' }); }
   if (tile === T.SPEEDPICK) { state.speedPick = (state.speedPick || 0) + 1; events.push({ type: 'speedPick' }); }
 
+  state.mined.add(key);
   state.row = nr;
   state.col = nc;
   const prevDepth = state.depth;
@@ -220,6 +222,7 @@ export function step(state, dir) {
     events.push({ type: 'battery' });
   }
 
+  if (state.magnetMoves && state.magnetMoves > 0) state.magnetMoves--;
   // 5. End check. The battery effect runs before this check.
   endIfDrained(state, events);
   return events;

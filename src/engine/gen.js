@@ -118,14 +118,16 @@ function buildChunk(seed, k) {
       if (t === T.DIRT && geodeProb > 0 && h01(seed, 'ge', row, col) < geodeProb) {
         t = T.GEODE;
       }
-      // v23: items — more often deeper
-      if (t === T.DIRT && row > 10) {
-        const itemProb = 0.015 + zone * 0.012;
+      // Items: spawn more often and earlier so players actually get them.
+      if (t === T.DIRT && row > CONFIG.safeRows) {
+        const itemProb = 0.06 + zone * 0.03;
         if (h01(seed, 'it', row, col) < itemProb) {
           const r = h01(seed, 'itk', row, col);
-          t = r < 0.25 ? T.SHIELD : r < 0.5 ? T.MAGNET : r < 0.75 ? T.DOUBLER : T.BOMB;
+          t = r < 0.2 ? T.SHIELD : r < 0.4 ? T.MAGNET : r < 0.6 ? T.DOUBLER : r < 0.8 ? T.BOMB : T.SPEEDPICK;
         }
       }
+      // Guarantee one item in the first 6 rows of chunk 0.
+      if (t === T.DIRT && k === 0 && row === 5 && col === 2) t = T.MAGNET;
       base[idx] = t;
     }
   }
