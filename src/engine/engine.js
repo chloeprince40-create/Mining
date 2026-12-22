@@ -261,6 +261,8 @@ export function step(state, dir) {
   // Rock gravity: any rubble without support falls straight down until it lands.
   const gravEvents = applyGravity(state);
   for (const ge of gravEvents) events.push(ge);
+  // The miner never stands on rubble: clear debris from her cell.
+  if (state.rubble) state.rubble.delete(state.row * COLS + state.col);
 
   // 3. Energy cost (speed burst makes the next few digs free).
   let cost = CONFIG.cost[kindOf(tile)];
@@ -375,6 +377,7 @@ export function hasLegalMove(state) {
     else if (d === 1) nc++;
     else nr++;
     if (nc < 0 || nc >= COLS) continue;
+  if (state.narrow > 0 && (nc === 0 || nc === COLS - 1)) continue;
     const key = nr * COLS + nc;
     let tile;
     if (state.rubble && state.rubble.has(key)) {
@@ -384,11 +387,8 @@ export function hasLegalMove(state) {
     } else {
       tile = state.tileAt(state.seed, nr, nc);
     }
-    if (tile === T.ROCK) {
-      const hits = (state.rockHits && state.rockHits.get(key)) || 0;
-      if (hits < 2) continue;
-      tile = T.EMPTY;
-    }
+    // A rock can always be tapped to deal damage, so it counts as a legal move.
+    if (tile === T.ROCK) return true;
     if (tile === T.HARDROCK && state.energy < 10) continue;
     let cost = CONFIG.cost[kindOf(tile)];
     if (state.speed > 0) cost = 0;
@@ -434,6 +434,10 @@ export function applyGravity(state) {
       falls.push({ type: 'rockFall', fromRow: row, toRow: row + 1, col });
       changed = true;
     }
+  }
+  // Never leave rubble on the miner's cell.
+  if (state.rubble && Number.isInteger(state.row) && Number.isInteger(state.col)) {
+    state.rubble.delete(state.row * COLS + state.col);
   }
   return falls;
 }

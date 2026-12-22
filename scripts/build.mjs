@@ -41,6 +41,10 @@ for (const f of ['index.html', 'manifest.webmanifest']) {
 }
 cpSync(join(root, 'public', 'icons'), join(dist, 'public', 'icons'), { recursive: true });
 cpSync(join(root, 'public', 'flags'), join(dist, 'public', 'flags'), { recursive: true });
+// publish source zip if present
+if (existsSync(join(root, 'public', 'vein-source.zip'))) {
+  cpSync(join(root, 'public', 'vein-source.zip'), join(dist, 'public', 'vein-source.zip'));
+}
 
 // generate sw.js with cache name
 const appJs = readFileSync(join(dist, 'public', 'app.js'));

@@ -1,4 +1,4 @@
-const CACHE = 'vein-v1-351392b5';
+const CACHE = 'vein-v1-bfdb3a07';
 const PRECACHE = ["/","/index.html","/app.js","/manifest.webmanifest","/icons/icon-192.png","/icons/icon-512.png"];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(PRECACHE)).then(() => self.skipWaiting()));

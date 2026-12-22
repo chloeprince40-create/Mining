@@ -344,3 +344,26 @@ test('daily salt is deterministic and in range', () => {
   const st = greedyRun(dailySeed('2026-12-20', a));
   assert.ok(st.score >= CONFIG.gate.greedyMin && st.score <= CONFIG.gate.greedyMax);
 });
+
+test('freeze: rocks around the miner are still tappable (hasLegalMove true)', () => {
+  const tileAt = (seed, row, col) => {
+    if (row === 0 && (col === 2 || col === 4)) return T.ROCK;
+    if (row === 1 && col === 3) return T.ROCK;
+    return T.DIRT;
+  };
+  const st = createState('freeze', tileAt);
+  assert.equal(st.row, 0);
+  assert.equal(st.col, 3);
+  assert.equal(hasLegalMove(st), true, 'miner surrounded by rocks must still have a legal move');
+});
+
+test('disappearance: shield breaking a rock leaves no rubble on the miner cell', () => {
+  const tileAt = (seed, row, col) => (row === 1 && col === 3 ? T.ROCK : (row === 0 ? T.EMPTY : T.DIRT));
+  const st = createState('vanish', tileAt);
+  st.shield = 1;
+  const ev = step(st, 2);
+  assert.ok(ev.some((e) => e.type === 'move'), 'step should move onto the broken rock');
+  assert.equal(st.row, 1);
+  assert.equal(st.col, 3);
+  assert.ok(!st.rubble.has(st.row * CONFIG.cols + st.col), 'miner cell must not contain rubble');
+});
