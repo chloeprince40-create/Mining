@@ -1084,7 +1084,11 @@ function applyMove(dir, auto = false) {
       S.tutorialDone = true;
       persist();
       analytics.track('tutorial_complete');
-      setTimeout(goHome, 600);
+      // Go straight into the real run: a new player must not be dumped home after 3 taps.
+      setTimeout(() => {
+        try { ui.toast('Tutorial done. Now beat your country.'); } catch {}
+        startRun(false);
+      }, 500);
       return;
     }
     game.tutorialExpected = game.tutorialSeq[game.tutorialStep];
