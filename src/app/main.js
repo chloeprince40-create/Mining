@@ -1002,7 +1002,7 @@ function applyMove(dir, auto = false) {
     if (e.type === 'magnet') { try { ui.toast('Magnet: pulls nearby gems for 5 moves'); } catch {} ; try { audio.soundPickup(); } catch {} }
     if (e.type === 'doubler') { try { ui.toast('Doubler: next 3 gems score x2'); } catch {} ; try { audio.soundPickup(); } catch {} }
     if (e.type === 'doubled') { try { renderer.notifyFloat('x2', game.state.row, game.state.col, '#ffde5c', 700); } catch {} }
-    if (e.type === 'bomb') { try { ui.toast('Bomb: clears rocks around you'); } catch {} ; try { audio.soundPickup(); } catch {} }
+    if (e.type === 'bomb') { try { ui.toast('Bomb: clears rocks around you'); } catch {} ; try { audio.soundPickup(); } catch {} ; try { renderer.notifyShake(); } catch {} ; try { renderer.notifyFloat('BOOM', game.state.row, game.state.col, '#ff8a3a', 900); } catch {} }
     if (e.type === 'speedPick') { try { ui.toast('Speed pick: faster swings'); } catch {} ; try { audio.soundPickup(); } catch {} }
     if (e.type === 'shield' || e.type === 'magnet' || e.type === 'doubler' || e.type === 'bomb' || e.type === 'speedPick') {
       if (!S.dailyGoal) S.dailyGoal = { banked: 0, items: 0, date: todayUtc() };

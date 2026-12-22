@@ -690,6 +690,19 @@ export class Renderer {
           ctx.fill();
         }
         if (sprite) ctx.drawImage(sprite, x, y, T, T);
+        // bevel/depth on tiles
+        if (tile !== 0 && !(state.mined && state.mined.has(row * 7 + col))) {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(x + 0.5, y + 0.5, T - 1, T - 1);
+          const sh = ctx.createLinearGradient(x, y, x, y + T);
+          sh.addColorStop(0, 'rgba(0,0,0,0)');
+          sh.addColorStop(1, 'rgba(0,0,0,0.35)');
+          ctx.fillStyle = sh;
+          ctx.fillRect(x, y, T, T);
+          ctx.restore();
+        }
         if (tile === 3 && !(state.mined && state.mined.has(row * 7 + col))) {
           ctx.save();
           const cx = x + T / 2; const cy = y + T * 0.5;
