@@ -168,6 +168,16 @@ html,body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-sy
 .legendRow{color:#efe3d2}
 
 </style>
+
+<style id="bottomStackFix">
+/* Bottom stack: one full-width Bank bar, the chain line above it, the HUD under it.
+   Nothing overlaps anything, and no text is cut. */
+#bankBtn{left:12px !important;right:12px !important;bottom:78px !important;width:auto !important;min-width:0 !important;min-height:52px !important;padding:7px 12px !important;font-size:17px !important;text-align:center !important;line-height:1.15 !important}
+#bankBtn span{display:block;font-size:11px !important;font-weight:700;opacity:.9;margin-top:2px}
+#chainStrip{left:12px !important;right:12px !important;bottom:138px !important;max-width:none !important;width:auto !important;text-align:center !important;font-size:13px !important;padding:6px 12px !important;border-radius:12px !important}
+#tutorialPrompt{left:12px !important;right:12px !important;bottom:138px !important;width:auto !important;max-width:none !important;transform:none !important;font-size:15px !important;padding:8px 12px !important}
+.hud{bottom:8px !important}
+</style>
 </head>
 <body>
 <div id="app">

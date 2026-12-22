@@ -40,7 +40,7 @@ export class Renderer {
     if (this.T < 40) this.T = 40;
     this.cssW = this.T * 7;
     // Reserve the bottom stack: HUD (72px) + the Bank/message row (60px).
-    this.cssH = Math.max(200, h - 132);
+    this.cssH = Math.max(200, h - 190);
     this.canvas.style.width = this.cssW + 'px';
     this.canvas.style.height = this.cssH + 'px';
     this.canvas.style.left = (w - this.cssW) / 2 + 'px';
