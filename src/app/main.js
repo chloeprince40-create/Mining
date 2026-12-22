@@ -25,6 +25,7 @@ const TUTORIAL_PROMPTS = ['Tap the lit tile below you to dig. Yellow lines show 
 let rafId = 0;
 let lastTick = 0;
 let toastTimer = null;
+let renderErrorCount = 0;
 
 function todayUtc() {
   return new Date().toISOString().slice(0, 10);
@@ -128,20 +129,51 @@ function vibrate(pattern) {
   haptic(pattern);
 }
 
+function noteRenderError(e) {
+  renderErrorCount++;
+  try { console.error(e); } catch {}
+  try { ui.toast('Something went wrong, continue'); } catch {}
+}
+
 function startLoop() {
   if (rafId) return;
   lastTick = performance.now();
   const loop = (now) => {
-    if (renderer) {
-      renderer.tick(now);
-      renderer.draw(now);
+    // Rendering must never kill the loop: catch and continue.
+    try {
+      if (renderer) {
+        renderer.tick(now);
+        renderer.draw(now);
+      }
+    } catch (e) {
+      noteRenderError(e);
     }
-    if (moveQueue.length && mode === 'play' && game && !game.state.over) {
-      applyMove(moveQueue.shift(), false);
+    // Move processing is independent so a render throw cannot eat a queued move.
+    try {
+      if (moveQueue.length && mode === 'play' && game && !game.state.over) {
+        applyMove(moveQueue.shift(), false);
+      }
+    } catch (e) {
+      noteRenderError(e);
     }
     rafId = requestAnimationFrame(loop);
   };
   rafId = requestAnimationFrame(loop);
+}
+
+export { startLoop };
+export function __setRenderer(r) { renderer = r; }
+export function __setGame(g) { game = g; }
+export function __setMode(m) { mode = m; }
+export function __resetMoveQueue() { moveQueue = []; }
+export function __getMoveQueue() { return moveQueue; }
+if (typeof globalThis !== 'undefined') {
+  globalThis.startLoop = startLoop;
+  globalThis.__setRenderer = __setRenderer;
+  globalThis.__setGame = __setGame;
+  globalThis.__setMode = __setMode;
+  globalThis.__resetMoveQueue = __resetMoveQueue;
+  globalThis.__getMoveQueue = __getMoveQueue;
 }
 
 function stopLoop() {

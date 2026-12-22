@@ -607,8 +607,8 @@ export class Renderer {
         if (y + T < 0 || y > H) continue;
         let sprite = this.sprites.empty;
         if (tile === 0) sprite = this.sprites.empty;
-        else if (tile === 1) sprite = this.sprites['dirt' + ((row * 7 + col) % 4)];
-        else if (tile === 2) sprite = this.sprites['rock' + ((row + col) % 2)];
+        else if (tile === 1) sprite = this.sprites['dirt' + (((row * 7 + col) % 4) + 4) % 4];
+        else if (tile === 2) sprite = this.sprites['rock' + (((row + col) % 2) + 2) % 2];
         else if (tile === 7) sprite = this.sprites.hardRock;
         else if (tile === 3) sprite = this.sprites['lava' + lavaFrame];
         else if (tile === 4) sprite = this.sprites.battery;
@@ -624,6 +624,7 @@ export class Renderer {
         } else if (state.mined && state.mined.has(row * 7 + col)) {
           sprite = this.sprites.empty;
         }
+        if (!sprite) sprite = this.sprites.empty;
         ctx.drawImage(sprite, x, y, T, T);
         // crack overlay: only tiles 2 moves (or fewer) from falling are marked
         const crack = (state.cracks || []).find((c) => c.row === row && c.col === col);
