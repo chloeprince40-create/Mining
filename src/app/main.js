@@ -1035,7 +1035,7 @@ function applyMove(dir, auto = false) {
   }
   const bankBtnHud = $('bankBtn');
   if (bankBtnHud) {
-    const bonus = Math.round((game.state.chain.value || 0) * 0.5);
+    const bonus = Math.round((game.state.chain.value || 0) * 0.75);
     bankBtnHud.textContent = bonus > 0 ? ('Bank +' + bonus) : 'Bank';
   }
   // record move
@@ -1699,7 +1699,7 @@ function startTutorial() {
     if (sh) sh.style.display = 'flex';
   }
   game.tutorialStep = 0;
-  game.tutorialSeq = [2, 2, 2, 2, 2];
+  game.tutorialSeq = [2, 2, 2];
   game.tutorialExpected = game.tutorialSeq[0];
   updateTutorialHand();
   updateTutorialPrompt();
