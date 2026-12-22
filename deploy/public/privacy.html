@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1a1410">
+<title>VEIN — Privacy</title>
+<style>
+  :root{--bg:#1a1410;--panel:#2a211a;--text:#f2e9dc;--muted:#c9bda9;--line:#5a4a3e;--gold:#F5C518}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;line-height:1.55}
+  main{max-width:620px;margin:0 auto;padding:24px 18px 48px}
+  h1{font-size:28px;letter-spacing:2px;margin:0 0 4px}
+  h2{font-size:18px;margin:26px 0 6px;color:var(--gold)}
+  p,li{font-size:15px;color:var(--muted)}
+  ul{padding-left:20px;margin:6px 0}
+  a{color:var(--text)}
+  .back{display:inline-block;margin-bottom:18px;padding:10px 14px;border-radius:12px;background:var(--panel);border:1px solid var(--line);text-decoration:none;font-size:14px}
+  .note{margin-top:26px;padding:12px 14px;border-radius:12px;background:var(--panel);border:1px solid var(--line);font-size:13px}
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="/">← Back to VEIN</a>
+  <h1>VEIN Privacy Notice</h1>
+  <p>Last updated: 22 December 2026</p>
+
+  <h2>The short version</h2>
+  <p>VEIN has no accounts, no passwords, no email collection, no advertising cookies and no third-party trackers. You can play without giving us any personal information.</p>
+
+  <h2>What is stored on your device</h2>
+  <ul>
+    <li>A random player ID (UUID) used to submit scores and keep your streak.</li>
+    <li>Your chosen or detected country code (for country rankings), sound setting and tutorial progress.</li>
+    <li>Today's runs (move strings, scores, depth), pending offline submissions, your streak and personal records.</li>
+  </ul>
+  <p>This information lives in your browser's local storage. Clearing site data removes it, and your streak and history on that device are lost.</p>
+
+  <h2>What VEIN sends to the server</h2>
+  <ul>
+    <li><strong>Daily scores:</strong> the date, your random player ID, the run's move sequence, and an optional country code. The server replays the moves to verify the score.</li>
+    <li><strong>Country:</strong> when the hosting edge provides it, your country is derived from the network request. Otherwise the country you pick in the game is used.</li>
+    <li><strong>Usage events:</strong> anonymous product events such as “app opened”, “run started”, “score submitted” and “share clicked”, with a few non-personal properties (for example score or error code). They are linked to your random player ID, not to your name. Events older than 40 days are deleted.</li>
+    <li><strong>Player ID:</strong> a random identifier generated on your device. It is not tied to a real-world identity.</li>
+  </ul>
+
+  <h2>What we do not do</h2>
+  <ul>
+    <li>No accounts, email addresses, phone numbers or contact lists.</li>
+    <li>No advertising identifiers or third-party analytics scripts.</li>
+    <li>No sale of personal data.</li>
+  </ul>
+  <p>If advertising or paid features are added in the future, this notice will be updated first, and any consent required by law will be requested before those features load.</p>
+
+  <h2>Your choices</h2>
+  <p>You can clear the data VEIN stores on your device at any time by clearing site data in your browser. You can also choose to play under a different country or use the game without submitting ranked scores by using Practice mode.</p>
+
+  <h2>Contact</h2>
+  <p>Questions or removal requests can be sent through the project's public repository: <a href="https://github.com/chloeprince40-create/Mining">github.com/chloeprince40-create/Mining</a>.</p>
+
+  <p class="note">This notice is written in plain language for a small, free browser game. It is not legal advice; if VEIN later adds ads, payments or accounts, have the updated notice reviewed for your target markets.</p>
+</main>
+</body>
+</html>
