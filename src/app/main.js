@@ -612,7 +612,7 @@ function startRun(practice) {
   const lrb0 = $('legendRunBtn');
   if (lrb0) lrb0.style.display = '';
   const bankBtn0 = $('bankBtn');
-  if (bankBtn0) { bankBtn0.style.display = 'block'; bankBtn0.textContent = 'Bank +0'; bankBtn0.style.opacity = '0.55'; bankBtn0.disabled = true; }
+  if (bankBtn0) { bankBtn0.style.display = 'block'; bankBtn0.textContent = 'Bank +0'; bankBtn0.style.opacity = '0.55'; bankBtn0.disabled = false; bankBtn0.dataset.empty = '1'; }
   if (!S.dailyGoal || S.dailyGoal.date !== todayUtc()) S.dailyGoal = { banked: 0, items: 0, date: todayUtc() };
   const gb = $('goalBar');
   if (gb) { gb.style.display = 'block'; gb.textContent = 'Goal: bank 3 gems (' + S.dailyGoal.banked + '/3), use 1 item (' + S.dailyGoal.items + '/1)'; }
@@ -1064,7 +1064,8 @@ function applyMove(dir, auto = false) {
     const bonus = Math.round((game.state.chain.value || 0) * 1.0);
     bankBtnHud.textContent = bonus > 0 ? ('Bank +' + bonus + ' bonus') : 'Bank +0';
     bankBtnHud.style.opacity = bonus > 0 ? '1' : '0.55';
-    bankBtnHud.disabled = bonus <= 0;
+    bankBtnHud.disabled = false;
+    if (bonus > 0) delete bankBtnHud.dataset.empty; else bankBtnHud.dataset.empty = '1';
   }
   const itemStatus = $('itemStatus');
   if (itemStatus && game) {
@@ -1715,6 +1716,10 @@ function startTutorial() {
   if (gl2) { gl2.style.display = ''; gl2.textContent = i18n.t('goal'); }
   const lrb2 = $('legendRunBtn');
   if (lrb2) lrb2.style.display = '';
+  const bankBtnT = $('bankBtn');
+  if (bankBtnT) { bankBtnT.style.display = 'block'; bankBtnT.textContent = 'Bank +0'; bankBtnT.style.opacity = '0.55'; bankBtnT.disabled = false; bankBtnT.dataset.empty = '1'; }
+  const gbT = $('goalBar');
+  if (gbT) gbT.style.display = 'none';
   renderer.setGame(game);
   renderer.playerVisual.row = game.state.row;
   renderer.playerVisual.col = game.state.col;
