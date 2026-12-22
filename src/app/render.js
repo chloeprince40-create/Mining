@@ -1055,17 +1055,17 @@ export class Renderer {
     ctx.shadowBlur = 0;
     ctx.fillStyle = '#ffde5c'; ctx.beginPath(); ctx.arc(0, -m*0.9, m*0.08, 0, Math.PI*2); ctx.fill();
     ctx.strokeStyle = '#8a5a00'; ctx.lineWidth = 1; ctx.stroke();
-    // pickaxe
+    // pickaxe - positioned below head to avoid face overlap
     const pickAngle = digging ? -1.0 + digT * 1.7 : -0.45;
     ctx.save();
-    ctx.translate(m*0.58, m*0.05 - armSwing*0.2);
+    ctx.translate(m*0.58, m*0.18 - armSwing*0.2);  // shifted down 0.13T to clear the head
     ctx.rotate(pickAngle);
     ctx.strokeStyle = '#7a5630'; ctx.lineWidth = 3; ctx.lineCap='round';
-    ctx.beginPath(); ctx.moveTo(0, m*0.1); ctx.lineTo(m*0.05, -m*0.72); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, m*0.15); ctx.lineTo(m*0.05, -m*0.66); ctx.stroke();
     ctx.fillStyle = '#d8d8d8';
     ctx.beginPath();
-    ctx.moveTo(-m*0.28, -m*0.78); ctx.lineTo(m*0.34, -m*0.78); ctx.lineTo(m*0.42, -m*0.62); ctx.lineTo(m*0.06, -m*0.58);
-    ctx.lineTo(-m*0.06, -m*0.58); ctx.lineTo(-m*0.38, -m*0.64); ctx.closePath(); ctx.fill();
+    ctx.moveTo(-m*0.28, -m*0.72); ctx.lineTo(m*0.34, -m*0.72); ctx.lineTo(m*0.42, -m*0.56); ctx.lineTo(m*0.06, -m*0.44);
+    ctx.lineTo(-m*0.06, -m*0.44); ctx.lineTo(-m*0.38, -m*0.56); ctx.closePath(); ctx.fill();
     ctx.strokeStyle = '#666'; ctx.lineWidth = 1; ctx.stroke();
     ctx.restore();
     ctx.restore();
