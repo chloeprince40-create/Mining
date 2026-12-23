@@ -107,6 +107,13 @@ const STRINGS = {
   'toast.shieldBlocked': { en: 'Shield blocked', es: 'Escudo bloqueó', pt: 'Escudo bloqueou', fr: 'Bouclier a bloqué' },
   'toast.magnetPulled': { en: 'Magnet pulled {n} pts', es: 'Imán atrajo {n} pts', pt: 'Ímã atraiu {n} pts', fr: 'Aimant a attiré {n} pts' },
   'toast.bombCleared': { en: 'Bomb cleared {n} rocks', es: 'Bomba limpió {n} rocas', pt: 'Bomba limpou {n} rochas', fr: 'Bombe a dégagé {n} roches' },
+  'hint.shield': { en: 'Shield: blocks the next falling rock', es: 'Escudo: bloquea la próxima roca cayendo', pt: 'Escudo: bloqueia a próxima pedra caindo', fr: 'Bouclier : bloque la prochaine pierre qui tombe' },
+  'hint.magnet': { en: 'Magnet: pulls nearby gems', es: 'Imán: atrae gemas cercanas', pt: 'Ímã: atrai gemas próximas', fr: 'Aimant : attire les gemmes proches' },
+  'hint.doubler': { en: 'Doubler: next 3 gems score x2', es: 'Doblador: las próximas 3 gemas valen x2', pt: 'Dobrador: as próximas 3 gemas valem x2', fr: 'Doubleur : les 3 prochaines gemmes valent x2' },
+  'hint.bomb': { en: 'Bomb: blasts rocks around you', es: 'Bomba: destruye rocas a tu alrededor', pt: 'Bomba: destrói rochas ao seu redor', fr: 'Bombe : détruit les roches autour de toi' },
+  'hint.speedPick': { en: 'Speed pick: faster swings', es: 'Pico rápido: golpes más rápidos', pt: 'Picareta rápida: golpes mais rápidos', fr: 'Pioche rapide : coups plus rapides' },
+  'hint.geode': { en: 'Geode: +50 treasure', es: 'Geoda: +50 tesoro', pt: 'Geodo: +50 tesouro', fr: 'Géode : +50 trésor' },
+  'hint.battery': { en: 'Battery: +30 energy', es: 'Batería: +30 energía', pt: 'Bateria: +30 energia', fr: 'Batterie : +30 énergie' },
   'dead.title': { en: 'Run over', es: 'Fin de la partida', pt: 'Fim da partida', fr: 'Partie terminée' },
   'dead.reasonCeiling': {
     en: 'The ceiling caught you. Dig faster next time.',

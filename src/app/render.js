@@ -496,6 +496,27 @@ export class Renderer {
     this.shakeT = performance.now();
   }
 
+  notifyBlast(row, col) {
+    try {
+      const T = this.T;
+      const cx = col * T + T / 2;
+      const cy = row * T + T / 2;
+      for (let i = 0; i < 18 && this.particles.length < this.maxParticles; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = 60 + Math.random() * 120;
+        this.particles.push({
+          x: cx,
+          y: cy,
+          vx: Math.cos(a) * sp,
+          vy: Math.sin(a) * sp - 30,
+          life: 0.5,
+          t: performance.now(),
+          color: ['#ff8a3a', '#ffcf6a', '#fff', '#ff6b5b'][i % 4],
+        });
+      }
+    } catch {}
+  }
+
   notifyScorePop(pts, row, col) {
     this.scorePops.push({ pts, row, col, start: performance.now() });
   }
@@ -1222,6 +1243,19 @@ export class Renderer {
       if (ctx.ellipse) ctx.ellipse(px, bodyY, m * 0.95, m * 0.95, 0, 0, Math.PI * 2);
       else ctx.arc(px, bodyY, m * 0.95, 0, Math.PI * 2);
       ctx.stroke();
+    }
+    // speed pick lightning indicator
+    if (game && game.state && (game.state.speedPick || 0) > 0) {
+      ctx.save();
+      ctx.strokeStyle = '#F5C518';
+      ctx.lineWidth = Math.max(2, T * 0.06);
+      ctx.beginPath();
+      ctx.moveTo(px + m * 0.9, bodyY - m * 0.6);
+      ctx.lineTo(px + m * 1.15, bodyY - m * 0.2);
+      ctx.lineTo(px + m * 0.95, bodyY - m * 0.2);
+      ctx.lineTo(px + m * 1.2, bodyY + m * 0.2);
+      ctx.stroke();
+      ctx.restore();
     }
     // ground shadow
     ctx.fillStyle = 'rgba(0,0,0,0.28)';

@@ -231,6 +231,7 @@ function startLoop() {
     try {
       if (moveQueue.length && mode === 'play' && game && !game.state.over) {
         applyMove(moveQueue.shift(), false);
+      try { updateItemStatus(); } catch {}
       }
     } catch (e) {
       noteRenderError(e);
@@ -647,6 +648,7 @@ function startRun(practice) {
   game._rockTimers = [];
   startLoop();
   scheduleRockfall(9000);
+  try { updateItemStatus(); } catch {}
   // first-run scoring hint (visual)
   if (!S.scoringHintShown) {
     const sh = $('scoreHint');
@@ -793,6 +795,7 @@ function startMpGame(seed, roomId) {
   game._rockTimers = game._rockTimers || [];
   startLoop();
   scheduleRockfall(9000);
+  try { updateItemStatus(); } catch {}
   // keep polling for remote updates
   startMpPolling();
 }
@@ -898,6 +901,27 @@ async function handleJoinWithCode(codeArg) {
 function showZoneBanner(name) {
   ui.toast('New zone: ' + name);
 }
+function firstTimeHint(id, key, row, col) {
+  try {
+    const storageKey = 'vein.seen.' + id;
+    if (localStorage.getItem(storageKey)) return;
+    localStorage.setItem(storageKey, '1');
+    try { renderer.notifyFloat(i18n.t(key), row, col, '#bfe7ff', 2500); } catch {}
+  } catch {}
+}
+
+function updateItemStatus() {
+  const el = $('itemStatus');
+  if (!el || !game || !game.state) return;
+  const st = game.state;
+  const parts = [];
+  if ((st.shield || 0) > 0) parts.push('🛡' + st.shield);
+  if ((st.magnetMoves || 0) > 0) parts.push('🧲' + st.magnetMoves);
+  if ((st.doublerCharges || 0) > 0) parts.push('×2:' + st.doublerCharges);
+  if ((st.speedPick || 0) > 0) parts.push('⚡' + st.speedPick);
+  el.textContent = parts.join(' ');
+}
+
 function applyMove(dir, auto = false) {
   if (!game || mode !== 'play') return;
   // hide first-run scoring hint on first move
@@ -993,15 +1017,15 @@ function applyMove(dir, auto = false) {
         setTimeout(() => { if (zb && zb.style.opacity === '0') zb.style.display = 'none'; }, 2600);
       }
     }
-    if (e.type === 'shield') { try { ui.toast(i18n.t('toast.shield')); } catch {} ; try { audio.soundPickup(); } catch {} }
-    if (e.type === 'magnet') { try { ui.toast(i18n.t('toast.magnet')); } catch {} ; try { audio.soundPickup(); } catch {} }
+    if (e.type === 'shield') { try { ui.toast(i18n.t('toast.shield')); } catch {} ; try { audio.soundPickup(); } catch {} ; firstTimeHint('shield', 'hint.shield', game.state.row, game.state.col); }
+    if (e.type === 'magnet') { try { ui.toast(i18n.t('toast.magnet')); } catch {} ; try { audio.soundPickup(); } catch {} ; firstTimeHint('magnet', 'hint.magnet', game.state.row, game.state.col); }
     if (e.type === 'magnetPull') { try { renderer.notifyScorePop(e.pts, e.row, e.col); } catch {} }
     if (e.type === 'magnetPulled') { try { ui.toast(i18n.t('toast.magnetPulled', { n: e.pts })); } catch {} ; try { renderer.notifyFloat('PULL +' + e.pts, game.state.row, game.state.col, '#bfe7ff', 900); } catch {} }
-    if (e.type === 'doubler') { try { ui.toast(i18n.t('toast.doubler')); } catch {} ; try { audio.soundPickup(); } catch {} }
+    if (e.type === 'doubler') { try { ui.toast(i18n.t('toast.doubler')); } catch {} ; try { audio.soundPickup(); } catch {} ; firstTimeHint('doubler', 'hint.doubler', game.state.row, game.state.col); }
     if (e.type === 'doubled') { try { renderer.notifyFloat('x2', game.state.row, game.state.col, '#bfe7ff', 700); } catch {} }
-    if (e.type === 'bomb') { try { ui.toast(i18n.t('toast.bomb')); } catch {} ; try { audio.soundPickup(); } catch {} ; try { renderer.notifyShake(); } catch {} ; try { renderer.notifyFloat('BOOM', game.state.row, game.state.col, '#ff8a3a', 900); } catch {} }
+    if (e.type === 'bomb') { try { game._cancelNextRockfall = true; } catch {} ; try { ui.toast(i18n.t('toast.bomb')); } catch {} ; try { audio.soundPickup(); } catch {} ; try { renderer.notifyShake(); } catch {} ; try { renderer.notifyBlast(game.state.row, game.state.col); } catch {} ; try { renderer.notifyFloat('BOOM', game.state.row, game.state.col, '#ff8a3a', 900); } catch {} ; firstTimeHint('bomb', 'hint.bomb', game.state.row, game.state.col); }
     if (e.type === 'bombClear') { try { ui.toast(i18n.t('toast.bombCleared', { n: e.count })); } catch {} ; try { renderer.notifyFloat('CLEARED ' + e.count, game.state.row, game.state.col, '#bfe7ff', 900); } catch {} }
-    if (e.type === 'speedPick') { try { ui.toast(i18n.t('toast.speedPick')); } catch {} ; try { audio.soundPickup(); } catch {} ; try { renderer.notifyFloat('SPEED', game.state.row, game.state.col, '#bfe7ff', 900); } catch {} }
+    if (e.type === 'speedPick') { try { ui.toast(i18n.t('toast.speedPick')); } catch {} ; try { audio.soundPickup(); } catch {} ; try { renderer.notifyFloat('SPEED', game.state.row, game.state.col, '#bfe7ff', 900); } catch {} ; firstTimeHint('speedPick', 'hint.speedPick', game.state.row, game.state.col); }
     if (e.type === 'shield' || e.type === 'magnet' || e.type === 'doubler' || e.type === 'bomb' || e.type === 'speedPick') {
       if (!S.dailyGoal) S.dailyGoal = { items: 0, date: todayUtc() };
       if ((S.dailyGoal.items || 0) < 1) S.dailyGoal.items = (S.dailyGoal.items || 0) + 1;
@@ -1028,13 +1052,13 @@ function applyMove(dir, auto = false) {
       renderer.notifyFloat('-2⚡', rr, cc, '#ffcf6a', 700);
       if (e.hp) renderer.notifyFloat(e.hits + '/' + e.hp, rr, cc, '#ffffff', 700);
     }
-    if (e.type === 'geode') {
+    if (e.type === 'geode') { firstTimeHint('geode', 'hint.geode', game.state.row, game.state.col);
       audio.soundGem(0, 1);
       renderer.notifyFloat('+50 pts GEODE', game.state.row, game.state.col, '#gold', 900);
       try { ui.toast('Geode treasure found!'); } catch {}
       haptic(20);
     }
-    if (e.type === 'battery') audio.soundBattery();
+    if (e.type === 'battery') { audio.soundBattery(); firstTimeHint('battery', 'hint.battery', game.state.row, game.state.col); }
     if (e.type === 'milestone') {
       audio.soundGem(0, 5);
       renderer.notifyFloat('+' + e.bonus + ' DEPTH BONUS', game.state.row, game.state.col, '#7dffb0', 1100);
@@ -1171,6 +1195,13 @@ function scheduleRockfall(delay) {
     const t2 = setTimeout(() => {
       if (!game || game.state.over) { if (game) { game.rockWarnings = []; } return; }
       game.rockWarnings = [];
+      if (game._cancelNextRockfall) {
+        game._cancelNextRockfall = false;
+        try { ui.toast('Bomb shattered the falling rock'); } catch {}
+        const nextThreat = rockfallThreat(game.state.depth);
+        scheduleRockfall(nextThreat.interval);
+        return;
+      }
       let hit = false;
       const minerCol = game.state.col;
       for (const c of cols) {
