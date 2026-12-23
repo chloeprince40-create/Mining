@@ -261,6 +261,7 @@ function homeFromPause() {
       salt: game.practice ? 0 : game.salt,
       practice: game.practice,
       moves: encodeMoves(game.moves),
+      seed: game.state.seed,
       magnetPulls: Array.isArray(game.magnetPulls) ? game.magnetPulls : [],
     };
     persist();
@@ -703,7 +704,7 @@ function startRun(practice) {
       started: false,
       attemptConsumed: false,
     };
-    S.run = { date, salt, practice: false, moves: '' };
+    S.run = { date, salt, practice: false, moves: '', seed };
     persist();
   } else {
     // practice: random seed
@@ -721,7 +722,7 @@ function startRun(practice) {
       started: false,
       attemptConsumed: false,
     };
-    S.run = { date: 'practice', salt: 0, practice: true, moves: '' };
+    S.run = { date: 'practice', salt: 0, practice: true, moves: '', seed };
     persist();
   }
   latestSummary = null;
@@ -1263,6 +1264,7 @@ function applyMove(dir, auto = false) {
     salt: game.practice ? 0 : game.salt,
     practice: game.practice,
     moves: encodeMoves(game.moves),
+    seed: game.state.seed,
     magnetPulls: Array.isArray(game.magnetPulls) ? game.magnetPulls : [],
   };
   persist();
@@ -2223,11 +2225,11 @@ function openMinerPicker() {
   const stage = $('minerStage');
   if (stage) stage.innerHTML = '';
   const scvs = document.createElement('canvas');
-  scvs.width = 220; scvs.height = 160;
+  scvs.width = 260; scvs.height = 190;
   scvs.style.display = 'block'; scvs.style.margin = '0 auto';
   if (stage) stage.appendChild(scvs);
   const sr = new Renderer(scvs);
-  sr.T = 48; sr.cssW = 220; sr.cssH = 160; sr.camY = 0;
+  sr.T = 72; sr.cssW = 260; sr.cssH = 190; sr.camY = 0;
   let stageAnim = null;
   function refreshStage() {
     const ctx = scvs.getContext('2d');
@@ -2241,7 +2243,7 @@ function openMinerPicker() {
     ctx.fillStyle = '#3a2e24'; ctx.fillRect(40, 118, 140, 18);
     ctx.fillStyle = '#2a1e16'; ctx.fillRect(40, 136, 140, 6);
     sr.minerColors = draft;
-    sr.drawMiner(1, 2.2, draft, performance.now(), { isOpponent:false, opacity:1, digging:false, speedActive:false });
+    sr.drawMiner(1.1, 2.0, draft, performance.now(), { isOpponent:false, opacity:1, digging:false, speedActive:false });
   }
   refreshStage();
   stageAnim = setInterval(refreshStage, 60);
@@ -2249,10 +2251,11 @@ function openMinerPicker() {
 
   const container = $('minerSwatches');
   container.innerHTML = '';
+  container.style.paddingBottom = '110px';
   const mkLabel = (txt) => { const d = document.createElement('div'); d.textContent = txt; d.style.fontSize = '13px'; d.style.fontWeight = '700'; d.style.color = '#f5e6c8'; d.style.margin = '10px 0 4px'; d.style.display = 'flex'; d.style.alignItems = 'center'; d.style.gap = '6px'; return d; };
   const mkRow = (items, selectedFn, onSelect, renderBtn) => {
     const row = document.createElement('div');
-    row.style.display = 'flex'; row.style.gap = '8px'; row.style.flexWrap = 'wrap';
+    row.style.display = 'grid'; row.style.gridTemplateColumns = 'repeat(4, 1fr)'; row.style.gap = '8px';
     for (const it of items) {
       const b = document.createElement('button');
       b.style.minWidth = '44px'; b.style.minHeight = '44px'; b.style.borderRadius = '10px';
@@ -2286,7 +2289,7 @@ function openMinerPicker() {
       { v:'cap', icon:'🧢', t:'Cap' },
       { v:'bandana', icon:'🟥', t:'Bandana' },
     ];
-    container.appendChild(mkRow(hatStyles, (it)=>draft.hatStyle===it.v, (it)=>{ draft.hatStyle=it.v; }, (b,it)=>{ b.innerHTML = '<span style="font-size:20px">'+it.icon+'</span><span>'+it.t+'</span>'; } ));
+    container.appendChild(mkRow(hatStyles, (it)=>draft.hatStyle===it.v, (it)=>{ draft.hatStyle=it.v; }, (b,it)=>{ const col=draft.helmet||'#ffe06a'; const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'); svg.setAttribute('width','34'); svg.setAttribute('height','26'); svg.setAttribute('viewBox','0 0 34 26'); let inner=''; if(it.v==='hardhat'){ inner='<path d="M4 16 Q17 2 30 16 Z" fill="'+col+'"/><rect x="2" y="16" width="30" height="5" rx="2" fill="'+col+'" opacity=".85"/>'; } else if(it.v==='beanie'){ inner='<path d="M6 18 Q17 4 28 18 Z" fill="'+col+'"/><rect x="6" y="16" width="22" height="5" rx="2" fill="'+col+'" opacity=".7"/>'; } else if(it.v==='cap'){ inner='<path d="M7 18 Q17 6 27 18 Z" fill="'+col+'"/><rect x="2" y="18" width="30" height="4" rx="2" fill="'+col+'" opacity=".9"/>'; } else { inner='<rect x="6" y="12" width="22" height="8" rx="3" fill="'+col+'"/><path d="M6 12 L17 4 L28 12 Z" fill="'+col+'" opacity=".85"/>'; } svg.innerHTML=inner; b.appendChild(svg); const lbl=document.createElement('span'); lbl.textContent=it.t; b.appendChild(lbl); } ));
     // Hat colour
     container.appendChild(mkLabel(i18n.t('miner.hatColor')));
     const hatCols = ['#ffe06a','#ff6b6b','#6bcfff','#7cff6b','#c084fc','#ff9f43','#ffffff','#2d2d2d'];
@@ -2357,6 +2360,7 @@ function handlePlay() {
     startTutorial();
     return;
   }
+  if (S.run && !S.run.practice && resumeSavedRun()) return;
   startRun(false);
 }
 
@@ -2365,6 +2369,7 @@ function handlePractice() {
     startTutorial();
     return;
   }
+  if (S.run && S.run.practice && resumeSavedRun()) return;
   startRun(true);
 }
 
@@ -2407,6 +2412,74 @@ function handleShare() {
     else if (r === 'shared') ui.toast(i18n.t('share.shared'));
     else if (r === 'failed') ui.toast(i18n.t('share.failed'));
   });
+}
+
+function resumeSavedRun() {
+  if (!resumeRunIfAny() || !S.run) return false;
+  // reconstruct game
+  const practice = !!S.run.practice;
+  const date = practice ? null : S.run.date;
+  const salt = practice ? 0 : S.run.salt || (S.days[S.run.date] ? S.days[S.run.date].salt : dailySalt(S.run.date));
+  const seed = (S.run && S.run.seed) ? S.run.seed : (practice ? 'vein1|practice|0' : dailySeed(date, salt));
+  if (practice && !(S.run && S.run.seed)) {
+    S.run = null;
+    persist();
+    return false;
+  } else {
+    game = {
+      state: createState(seed),
+      practice: practice,
+      date: practice ? null : date,
+      salt: practice ? 0 : salt,
+      moves: [],
+      prevTunnel: null,
+      tutorial: false,
+      started: true,
+      attemptConsumed: false,
+    };
+    // replay moves
+    try {
+      const moves = decodeMoves(S.run.moves);
+      const pulls = Array.isArray(S.run.magnetPulls) ? S.run.magnetPulls.slice().sort((a,b)=>(a.i||0)-(b.i||0)) : [];
+      let pi = 0;
+      for (let mi = 0; mi < moves.length; mi++) {
+        if (game.state.over) break;
+        while (pi < pulls.length && (pulls[pi].i || 0) <= mi) { magnetPull(game.state, pulls[pi].r, pulls[pi].c); pi++; }
+        step(game.state, moves[mi]);
+        game.moves.push(moves[mi]);
+      }
+      while (pi < pulls.length) { magnetPull(game.state, pulls[pi].r, pulls[pi].c); pi++; }
+      game.magnetPulls = pulls;
+    } catch {}
+    game.attemptConsumed = game.moves.length > 0;
+    mode = 'play';
+    ui.showScreen('play');
+    renderer.setGame(game);
+    renderer.playerVisual.row = game.state.row;
+    renderer.playerVisual.col = game.state.col;
+    renderer.playerVisual.t = 1;
+    ui.setHud({
+      score: game.state.score,
+      energy: game.state.energy,
+      maxEnergy: CONFIG.energyMax,
+      flag: S.country || '',
+      rank: null,
+      chainLen: game.state.chain.len,
+      chainColor: game.state.chain.color,
+      depth: game.state.depth * CONFIG.metersPerRow,
+    });
+    showGoal();
+    const glr = $('goalLine');
+    if (glr) { glr.style.display = ''; glr.textContent = i18n.t('goal'); }
+    const day = S.days[date];
+    ui.setAttemptDots(day ? day.attempts.length : 0);
+    if (game.state.over) {
+      onRunEnd();
+    } else {
+      startLoop();
+    }
+  }
+  return true;
 }
 
 function boot() {
@@ -2680,71 +2753,7 @@ function boot() {
   }
 
   // resume run
-  if (resumeRunIfAny() && S.run) {
-    // reconstruct game
-    const practice = !!S.run.practice;
-    const date = practice ? null : S.run.date;
-    const salt = practice ? 0 : S.run.salt || (S.days[S.run.date] ? S.days[S.run.date].salt : dailySalt(S.run.date));
-    const seed = practice ? S.run.moves && 'vein1|practice|0' : dailySeed(date, salt);
-    // seed for practice not stored; use a stored seed? We didn't store seed. For practice resume, regenerate? Can't. So practice runs don't resume reliably; discard practice run on reload.
-    if (practice) {
-      S.run = null;
-      persist();
-    } else {
-      game = {
-        state: createState(seed),
-        practice: false,
-        date,
-        salt,
-        moves: [],
-        prevTunnel: null,
-        tutorial: false,
-        started: true,
-        attemptConsumed: false,
-      };
-      // replay moves
-      try {
-        const moves = decodeMoves(S.run.moves);
-        const pulls = Array.isArray(S.run.magnetPulls) ? S.run.magnetPulls.slice().sort((a,b)=>(a.i||0)-(b.i||0)) : [];
-        let pi = 0;
-        for (let mi = 0; mi < moves.length; mi++) {
-          if (game.state.over) break;
-          while (pi < pulls.length && (pulls[pi].i || 0) <= mi) { magnetPull(game.state, pulls[pi].r, pulls[pi].c); pi++; }
-          step(game.state, moves[mi]);
-          game.moves.push(moves[mi]);
-        }
-        while (pi < pulls.length) { magnetPull(game.state, pulls[pi].r, pulls[pi].c); pi++; }
-        game.magnetPulls = pulls;
-      } catch {}
-      game.attemptConsumed = game.moves.length > 0;
-      mode = 'play';
-      ui.showScreen('play');
-      renderer.setGame(game);
-      renderer.playerVisual.row = game.state.row;
-      renderer.playerVisual.col = game.state.col;
-      renderer.playerVisual.t = 1;
-      ui.setHud({
-        score: game.state.score,
-        energy: game.state.energy,
-        maxEnergy: CONFIG.energyMax,
-        flag: S.country || '',
-        rank: null,
-        chainLen: game.state.chain.len,
-        chainColor: game.state.chain.color,
-        depth: game.state.depth * CONFIG.metersPerRow,
-      });
-      showGoal();
-      const glr = $('goalLine');
-      if (glr) { glr.style.display = ''; glr.textContent = i18n.t('goal'); }
-      const day = S.days[date];
-      ui.setAttemptDots(day ? day.attempts.length : 0);
-      if (game.state.over) {
-        onRunEnd();
-      } else {
-        startLoop();
-      }
-    }
-  }
+  resumeSavedRun();
 
   if (!S.tutorialDone && mode === 'home') {
     // show home; tutorial starts on first play
