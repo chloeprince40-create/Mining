@@ -15,6 +15,21 @@ let roomSeed = null;
 let roomStartedAt = null;
 let createdAt = Date.now();
 let onLeaveCallback = null;
+let onConnectCallback = null;
+
+const ICE_SERVERS = [
+  { urls: 'stun:stun.l.google.com:19302' },
+  { urls: 'stun:stun1.l.google.com:19302' },
+  { urls: 'stun:stun2.l.google.com:19302' },
+  { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
+  { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' },
+  { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' },
+];
+
+const PEER_OPTS = {
+  debug: 1,
+  config: { iceServers: ICE_SERVERS },
+};
 
 const CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 function genCode() {
@@ -33,6 +48,10 @@ export function mpEnabled() {
 
 export function onRemoteLeave(cb) {
   onLeaveCallback = cb;
+}
+
+export function onConnect(cb) {
+  onConnectCallback = cb;
 }
 
 function cleanup() {
@@ -57,13 +76,15 @@ export function cancel() {
 
 function setupConn(c) {
   conn = c;
-  c.on('open', () => { connected = true; });
+  c.on('open', () => {
+    connected = true;
+    if (onConnectCallback) try { onConnectCallback(); } catch {}
+  });
   c.on('data', (d) => {
     if (!d || typeof d !== 'object') return;
     if (d.type === 'info') {
       remoteInfo = { pid: d.pid, country: d.country };
     } else if (d.type === 'hello') {
-      // guest receives seed + start time from host
       roomSeed = d.seed;
       roomStartedAt = d.startedAt;
       roomStatus = 'playing';
@@ -87,7 +108,7 @@ function setupConn(c) {
       if (onLeaveCallback) try { onLeaveCallback(); } catch {}
     }
   });
-  c.on('error', () => {
+  c.on('error', (e) => {
     remoteLeft = true;
     connected = false;
     if (onLeaveCallback) try { onLeaveCallback(); } catch {}
@@ -100,9 +121,9 @@ export async function createRoom(pid, country) {
   selfCountry = country;
   code = genCode();
   createdAt = Date.now();
-  peer = new Peer(code);
+  peer = new Peer(code, PEER_OPTS);
   return new Promise((resolve, reject) => {
-    const to = setTimeout(() => { cleanup(); reject(new Error('PEER_TIMEOUT')); }, 15000);
+    const to = setTimeout(() => { cleanup(); reject(new Error('PEER_TIMEOUT')); }, 30000);
     peer.on('open', (id) => {
       clearTimeout(to);
       role = 'host';
@@ -120,19 +141,17 @@ export async function joinRoom(codeArg, pid, country) {
   selfPid = pid;
   selfCountry = country;
   code = target;
-  peer = new Peer();
+  peer = new Peer(undefined, PEER_OPTS);
   return new Promise((resolve, reject) => {
-    const to = setTimeout(() => { cleanup(); reject(new Error('PEER_TIMEOUT')); }, 15000);
+    const to = setTimeout(() => { cleanup(); reject(new Error('PEER_TIMEOUT')); }, 30000);
     peer.on('open', () => {
-      const c = peer.connect(target, { reliable: true });
+      const c = peer.connect(target, { reliable: true, serialization: 'json' });
       setupConn(c);
-      // wait for connection open
       const waitOpen = setInterval(() => {
         if (connected) {
           clearInterval(waitOpen);
           clearTimeout(to);
           role = 'guest';
-          // send info
           try { c.send({ type: 'info', pid: selfPid, country: selfCountry }); } catch {}
           resolve({ ok: true, roomId: target, status: 'joined' });
         }
@@ -143,7 +162,6 @@ export async function joinRoom(codeArg, pid, country) {
           reject(new Error('PEER_UNAVAILABLE'));
         }
       }, 100);
-      // if peer error (unavailable)
       peer.on('error', (e) => {
         clearInterval(waitOpen);
         clearTimeout(to);
@@ -152,7 +170,6 @@ export async function joinRoom(codeArg, pid, country) {
       });
     });
     peer.on('error', (e) => {
-      clearInterval(waitOpen);
       clearTimeout(to);
       cleanup();
       reject(e);
@@ -160,7 +177,6 @@ export async function joinRoom(codeArg, pid, country) {
   });
 }
 
-// Called by host when guest connected + info received: start the game.
 function hostMaybeStart() {
   if (role !== 'host' || !connected || !remoteInfo || roomSeed) return;
   roomSeed = 'vein1|mp|' + code;
@@ -172,7 +188,6 @@ function hostMaybeStart() {
 }
 
 export function getRoom(roomId, pid) {
-  // host: check if guest connected
   if (role === 'host') {
     if (connected && remoteInfo && !roomSeed) {
       hostMaybeStart();
@@ -186,21 +201,19 @@ export function getRoom(roomId, pid) {
       room: { status: roomStatus, createdAt, startedAt: roomStartedAt, seed: roomSeed },
       members,
       remoteLeft,
+      connected,
     };
   }
-  // guest
   const members = [{ pid: selfPid, country: selfCountry, score: 0, depth: 0, chain: 0, alive: true, row: 0, col: 3 }];
   if (remoteInfo) {
-    // host info comes via hello; before that, use remoteUpdate
     const ru = remoteUpdate || {};
-    // host's own score comes via updates only after game starts; initially 0
     members.unshift({ pid: remoteInfo.pid, country: remoteInfo.country, score: ru.score || 0, depth: ru.depth || 0, chain: ru.chain || 0, alive: ru.alive !== false, row: ru.row || 0, col: ru.col || 3 });
   }
-  // Actually keep self first? main.js filters by pid, so order doesn't matter.
   return {
     room: { status: roomStatus, createdAt, startedAt: roomStartedAt, seed: roomSeed },
     members,
     remoteLeft,
+    connected,
   };
 }
 
@@ -220,3 +233,4 @@ export function sendBye() {
 
 export function getCode() { return code; }
 export function getRole() { return role; }
+export function isConnected() { return connected; }

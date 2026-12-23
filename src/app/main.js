@@ -762,6 +762,8 @@ function showMpWaiting(show) {
 }
 
 function cancelMp() {
+  try { p2p.sendBye(); } catch {}
+  try { p2p.cancel(); } catch {}
   if (game && game._rockTimers) {
     game._rockTimers.forEach((t) => clearTimeout(t));
     game._rockTimers = [];
@@ -806,11 +808,10 @@ function startMpPolling() {
         const count = members.length;
         const cntEl = $('mpWaitingCount');
         if (cntEl) cntEl.textContent = count + ' player' + (count === 1 ? '' : 's');
-        if (count <= 1 && age >= 10000) {
-          // fall back to solo
-          cancelMp();
-          if (S.days[todayUtc()] && (S.days[todayUtc()].attempts || []).length >= CONFIG.maxAttempts) startRun(true);
-          else startRun(false);
+        // No automatic solo start: host waits for the joiner. After 30s show a hint.
+        if (p2p.getRole() === 'host' && count <= 1 && age >= 30000) {
+          const txt = $('mpWaitingText');
+          if (txt) txt.textContent = 'Could not connect. Tap Cancel and try again.';
         }
       }
       // handle start
@@ -972,6 +973,9 @@ async function handleJoinWithCode(codeArg) {
     let friendly = 'Join failed.';
     if (/NO_ROOM/i.test(msg)) friendly = 'Code not found or room gone.';
     else if (/BAD_PID/i.test(msg)) friendly = 'Player id invalid.';
+    else if (/PEER_TIMEOUT/i.test(msg)) friendly = 'Connection timed out. Check the code and try again.';
+    else if (/PEER_UNAVAILABLE|unavailable/i.test(msg)) friendly = 'Code not found or host gone.';
+    else if (/PEER/i.test(msg)) friendly = 'Could not connect. Try again.';
     else friendly = 'Join failed: ' + msg;
     const overlay = $('joinCodeOverlay');
     if (overlay) {
@@ -2300,7 +2304,7 @@ function boot() {
     } catch {}
   };
   try { document.addEventListener('visibilitychange', handleVisibilityChange); } catch {}
-  try { window.addEventListener('pagehide', () => { pauseGame(); audio.suspendAudio(); }); } catch {}
+  try { window.addEventListener('pagehide', () => { try { p2p.sendBye(); } catch {}; pauseGame(); audio.suspendAudio(); }); } catch {}
   try {
     window.addEventListener('blur', () => {
       if (mode === 'play' && game && !(game.state && game.state.over)) {
