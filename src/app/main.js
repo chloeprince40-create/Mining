@@ -29,6 +29,7 @@ const TUTORIAL_PROMPTS = ['tut.1', 'tut.2', 'tut.3', 'tut.4', 'tut.5', 'tut.6', 
 let rafId = 0;
 let lastTick = 0;
 let toastTimer = null;
+let zoneBannerTimer = null;
 let renderErrorCount = 0;
 
 function todayUtc() {
@@ -611,7 +612,7 @@ function startRun(practice) {
   const gl = $('goalLine');
   if (gl) { gl.style.display = ''; gl.textContent = i18n.t('goal'); }
   const lrb0 = $('legendRunBtn');
-  if (lrb0) lrb0.style.display = '';
+  if (lrb0) lrb0.style.display = 'none';
   if (!S.dailyGoal || S.dailyGoal.date !== todayUtc()) S.dailyGoal = { items: 0, date: todayUtc() };
   const gb = $('goalBar');
   if (gb) {
@@ -763,7 +764,7 @@ function startMpGame(seed, roomId) {
   const gl = $('goalLine');
   if (gl) { gl.style.display = ''; gl.textContent = i18n.t('goal'); }
   const lrb0 = $('legendRunBtn');
-  if (lrb0) lrb0.style.display = '';
+  if (lrb0) lrb0.style.display = 'none';
   renderer.setGame(game);
   renderer.remotePlayers = [];
   const rs = $('roomStrip');
@@ -976,18 +977,25 @@ function applyMove(dir, auto = false) {
       try { ui.toast('Chain broken'); } catch {}
     }
     if (e.type === 'zone') {
-      try { ui.toast(e.name); } catch {}
-      renderer.notifyFloat(e.name, game.state.row, game.state.col, '#ffde5c', 1200);
+      const zb = $('zoneBanner');
+      if (zb) {
+        zb.textContent = e.name;
+        zb.style.opacity = '1';
+        zb.style.display = 'block';
+        clearTimeout(zoneBannerTimer);
+        zoneBannerTimer = setTimeout(() => { if (zb) { zb.style.opacity = '0'; } }, 1600);
+        setTimeout(() => { if (zb && zb.style.opacity === '0') zb.style.display = 'none'; }, 2200);
+      }
     }
-    if (e.type === 'shield') { try { ui.toast('Shield: blocks one falling rock'); } catch {} ; try { audio.soundPickup(); } catch {} }
-    if (e.type === 'magnet') { try { ui.toast('Magnet: pulls nearby gems for 5 moves'); } catch {} ; try { audio.soundPickup(); } catch {} }
+    if (e.type === 'shield') { try { ui.toast(i18n.t('toast.shield')); } catch {} ; try { audio.soundPickup(); } catch {} }
+    if (e.type === 'magnet') { try { ui.toast(i18n.t('toast.magnet')); } catch {} ; try { audio.soundPickup(); } catch {} }
     if (e.type === 'magnetPull') { try { renderer.notifyScorePop(e.pts, e.row, e.col); } catch {} }
-    if (e.type === 'magnetPulled') { try { ui.toast('Magnet pulled ' + e.pts + ' pts'); } catch {} ; try { renderer.notifyFloat('PULL +' + e.pts, game.state.row, game.state.col, '#bfe7ff', 900); } catch {} }
-    if (e.type === 'doubler') { try { ui.toast('Doubler: next 3 gems score x2'); } catch {} ; try { audio.soundPickup(); } catch {} }
+    if (e.type === 'magnetPulled') { try { ui.toast(i18n.t('toast.magnetPulled', { n: e.pts })); } catch {} ; try { renderer.notifyFloat('PULL +' + e.pts, game.state.row, game.state.col, '#bfe7ff', 900); } catch {} }
+    if (e.type === 'doubler') { try { ui.toast(i18n.t('toast.doubler')); } catch {} ; try { audio.soundPickup(); } catch {} }
     if (e.type === 'doubled') { try { renderer.notifyFloat('x2', game.state.row, game.state.col, '#bfe7ff', 700); } catch {} }
-    if (e.type === 'bomb') { try { ui.toast('Bomb: clears rocks around you'); } catch {} ; try { audio.soundPickup(); } catch {} ; try { renderer.notifyShake(); } catch {} ; try { renderer.notifyFloat('BOOM', game.state.row, game.state.col, '#ff8a3a', 900); } catch {} }
-    if (e.type === 'bombClear') { try { ui.toast('Bomb cleared ' + e.count + ' rocks'); } catch {} ; try { renderer.notifyFloat('CLEARED ' + e.count, game.state.row, game.state.col, '#bfe7ff', 900); } catch {} }
-    if (e.type === 'speedPick') { try { ui.toast('Speed pick: faster swings'); } catch {} ; try { audio.soundPickup(); } catch {} ; try { renderer.notifyFloat('SPEED', game.state.row, game.state.col, '#bfe7ff', 900); } catch {} }
+    if (e.type === 'bomb') { try { ui.toast(i18n.t('toast.bomb')); } catch {} ; try { audio.soundPickup(); } catch {} ; try { renderer.notifyShake(); } catch {} ; try { renderer.notifyFloat('BOOM', game.state.row, game.state.col, '#ff8a3a', 900); } catch {} }
+    if (e.type === 'bombClear') { try { ui.toast(i18n.t('toast.bombCleared', { n: e.count })); } catch {} ; try { renderer.notifyFloat('CLEARED ' + e.count, game.state.row, game.state.col, '#bfe7ff', 900); } catch {} }
+    if (e.type === 'speedPick') { try { ui.toast(i18n.t('toast.speedPick')); } catch {} ; try { audio.soundPickup(); } catch {} ; try { renderer.notifyFloat('SPEED', game.state.row, game.state.col, '#bfe7ff', 900); } catch {} }
     if (e.type === 'shield' || e.type === 'magnet' || e.type === 'doubler' || e.type === 'bomb' || e.type === 'speedPick') {
       if (!S.dailyGoal) S.dailyGoal = { items: 0, date: todayUtc() };
       if ((S.dailyGoal.items || 0) < 1) S.dailyGoal.items = (S.dailyGoal.items || 0) + 1;
@@ -998,7 +1006,7 @@ function applyMove(dir, auto = false) {
         else { gb.style.display = 'block'; gb.textContent = 'Goal: use 1 item (' + Math.min(1, (S.dailyGoal.items || 0)) + '/1)'; }
       }
     }
-    if (e.type === 'shieldBlock') { try { ui.toast('Shield blocked'); } catch {} ; try { renderer.notifyFloat('SHIELD', game.state.row, game.state.col, '#bfe7ff', 900); } catch {} }
+    if (e.type === 'shieldBlock') { try { ui.toast(i18n.t('toast.shieldBlocked')); } catch {} ; try { renderer.notifyFloat('SHIELD', game.state.row, game.state.col, '#bfe7ff', 900); } catch {} }
     if (e.type === 'blocked') {
       // tiny shake
       renderer.notifyShake();
@@ -1232,6 +1240,8 @@ function onRunEnd() {
     if (lrbd) lrbd.style.display = 'none';
     const toastEl = $('toast');
     if (toastEl) { toastEl.classList.remove('show'); toastEl.textContent = ''; }
+    const zb = $('zoneBanner');
+    if (zb) { zb.style.opacity = '0'; zb.style.display = 'none'; zb.textContent = ''; }
     const scoreEl = $('score'); if (scoreEl) scoreEl.textContent = '';
     const energyEl = $('energyNum'); if (energyEl) energyEl.textContent = '';
     const flagEl = $('flag'); if (flagEl) flagEl.innerHTML = '';
@@ -1292,6 +1302,8 @@ function replayRun() {
         ui.showScreen('dead');
         const toastEl = $('toast');
         if (toastEl) { toastEl.classList.remove('show'); toastEl.textContent = ''; }
+        const zb2 = $('zoneBanner');
+        if (zb2) { zb2.style.opacity = '0'; zb2.style.display = 'none'; zb2.textContent = ''; }
         const gld2 = $('goalLine'); if (gld2) { gld2.style.display = 'none'; gld2.textContent = ''; }
         const scoreEl2 = $('score'); if (scoreEl2) scoreEl2.textContent = '';
         const energyEl2 = $('energyNum'); if (energyEl2) energyEl2.textContent = '';
