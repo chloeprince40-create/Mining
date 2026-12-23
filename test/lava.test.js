@@ -80,7 +80,7 @@ function runFrame(t) {
   if (rafCb) rafCb(t);
 }
 
-test('stopping at the start kills around 5 to 6 seconds', async () => {
+test('stopping at the start kills around 6 to 7 seconds', async () => {
   await import('../src/app/main.js');
   const renderer = makeRenderer();
   globalThis.__setRenderer(renderer);
@@ -99,7 +99,7 @@ test('stopping at the start kills around 5 to 6 seconds', async () => {
   }
   const elapsed = t - 1000;
   assert.ok(state.over, 'should die when standing still');
-  assert.ok(elapsed >= 4500 && elapsed <= 7000, 'death window ' + elapsed + 'ms');
+  assert.ok(elapsed >= 5500 && elapsed <= 8000, 'death window ' + elapsed + 'ms');
 });
 
 test('steady digging is never caught', async () => {
@@ -145,7 +145,7 @@ test('deeper gives a shorter window', async () => {
   }
   const elapsed = t - 1000;
   assert.ok(state.over, 'should die');
-  assert.ok(elapsed < 4500, 'deeper death sooner: ' + elapsed);
+  assert.ok(elapsed < 6000 && elapsed > 3500, 'deeper death sooner: ' + elapsed);
 });
 
 test('moving down resets the creep', async () => {

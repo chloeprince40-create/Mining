@@ -399,5 +399,5 @@ export function lavaSpeed(depth) {
 export function lavaGrace(depth) {
   const d = Math.max(0, depth || 0);
   const t = Math.min(1, d / 30);
-  return 6 - t * 2.5;
+  return 7 - t * 2.5;
 }
