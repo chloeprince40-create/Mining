@@ -125,6 +125,7 @@ const STRINGS = {
     pt: 'O teto te pegou. Cave mais rápido da próxima vez.',
     fr: 'Le plafond t’a rattrapé. Creuse plus vite la prochaine fois.',
   },
+  'dead.reasonLava': { en: 'The lava caught you. Dig down faster.', es: 'La lava te alcanzó. Cava más rápido hacia abajo.', pt: 'A lava te alcançou. Cave mais rápido para baixo.', fr: 'La lave t’a rattrapé. Creuse plus vite vers le bas.' },
   'dead.reasonEnergy': { en: 'Out of energy.', es: 'Sin energía.', pt: 'Sem energia.', fr: 'Plus d’énergie.' },
   'dead.reasonNoMove': { en: 'No safe move left.', es: 'No quedan movimientos posibles.', pt: 'Nenhum movimento possível.', fr: 'Plus aucun coup possible.' },
   'dead.depth': { en: '{depth} m deep', es: '{depth} m de profundidad', pt: '{depth} m de profundidade', fr: '{depth} m de profondeur' },

@@ -1732,7 +1732,8 @@ function renderRoomStandings() {
 function renderDeadCard() {
   const msg = $('deadMsg');
   let reason = '';
-  if (game.state.caveIn) reason = i18n.t('dead.reasonCeiling');
+  if (game.lavaDeath) reason = i18n.t('dead.reasonLava');
+  else if (game.state.caveIn) reason = i18n.t('dead.reasonCeiling');
   else if (game.state.energy <= 0) reason = i18n.t('dead.reasonEnergy');
   else reason = i18n.t('dead.reasonNoMove');
   if (msg) msg.textContent = reason;
