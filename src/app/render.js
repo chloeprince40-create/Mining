@@ -1243,9 +1243,29 @@ export class Renderer {
 
     // Lava front: glowing, animated, covers rows above the miner.
     const lavaRow = (game && typeof game.lavaRow === 'number') ? game.lavaRow : (state.lavaRow || -6);
-    if (lavaRow > -0.5) {
+    if (lavaRow > -3.4) {
       const lavaY = lavaRow * T - camY;
       const heat = (game && game.heatWarning) ? 1 : 0;
+      // Lava still above the visible mine: show its glow on the top edge.
+      if (lavaY < 0) {
+        const prox = Math.min(1, Math.max(0, 1 + lavaY / (T * 2.4)));
+        const gh = T * (0.45 + 1.2 * prox);
+        const g = ctx.createLinearGradient(0, 0, 0, gh);
+        g.addColorStop(0, 'rgba(255,120,20,' + (0.25 + 0.65 * prox).toFixed(2) + ')');
+        g.addColorStop(1, 'rgba(255,80,0,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, W, gh);
+        ctx.fillStyle = 'rgba(255,190,70,' + (0.3 + 0.6 * prox).toFixed(2) + ')';
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        for (let x = 0; x <= W; x += 4) {
+          const wave = 2 + Math.sin(x * 0.08 + now * 0.012) * 3 + Math.sin(x * 0.03 + now * 0.007) * 2;
+          ctx.lineTo(x, wave * (0.4 + prox));
+        }
+        ctx.lineTo(W, 0);
+        ctx.closePath();
+        ctx.fill();
+      } else {
       // heat glow above the front
       const glow = ctx.createLinearGradient(0, Math.max(0, lavaY - T * 2.5), 0, lavaY);
       glow.addColorStop(0, 'rgba(255,80,0,0)');
@@ -1288,6 +1308,7 @@ export class Renderer {
         ctx.fillRect(sx, sy, 2, 2);
       }
       ctx.restore();
+      }
       // close heat warning vignette
       if (heat) {
         ctx.save();
