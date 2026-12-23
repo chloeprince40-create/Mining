@@ -39,8 +39,8 @@ export class Renderer {
     this.T = Math.floor(Math.min(w, 560) / 7);
     if (this.T < 40) this.T = 40;
     this.cssW = this.T * 7;
-    // Reserve the bottom stack: HUD (72px) + the Bank/message row (60px).
-    this.cssH = Math.max(200, h - 190);
+    // Reserve the bottom stack: HUD (72px) + the chain/message row (58px).
+    this.cssH = Math.max(200, h - 130);
     this.canvas.style.width = this.cssW + 'px';
     this.canvas.style.height = this.cssH + 'px';
     this.canvas.style.left = (w - this.cssW) / 2 + 'px';
@@ -930,7 +930,7 @@ export class Renderer {
             ctx.strokeStyle = 'rgba(255,255,255,' + (0.55 + 0.35 * pulse) + ')';
             ctx.lineWidth = 3;
             ctx.strokeRect(x + 1.5, y + 1.5, T - 3, T - 3);
-            ctx.strokeStyle = 'rgba(245,197,24,' + (0.6 + 0.4 * pulse) + ')';
+            ctx.strokeStyle = 'rgba(255,255,255,' + (0.35 + 0.25 * pulse) + ')';
             ctx.lineWidth = 1.5;
             ctx.strokeRect(x + 4, y + 4, T - 8, T - 8);
           }
@@ -1017,7 +1017,7 @@ export class Renderer {
         const x = nc * T;
         const y = nr * T - camY;
         const tile = state.mined.has(nr * 7 + nc) ? 0 : state.tileAt(state.seed, nr, nc);
-        let edgeColor = `rgba(245,197,24,${0.4 + 0.4 * pulse})`;
+        let edgeColor = `rgba(255,255,255,${0.25 + 0.25 * pulse})`;
         if (tile === 3) edgeColor = 'rgba(230,57,70,0.85)';
         else if (tile === 2) edgeColor = 'rgba(150,150,150,0.85)';
         ctx.strokeStyle = edgeColor;
@@ -1056,10 +1056,10 @@ export class Renderer {
         const x = tc * T;
         const y = tr * T - camY;
         const pulse = 0.5 + 0.5 * Math.sin(now / 150);
-        ctx.strokeStyle = 'rgba(245,197,24,' + (0.8 + 0.2 * pulse) + ')';
+        ctx.strokeStyle = 'rgba(255,255,255,' + (0.5 + 0.2 * pulse) + ')';
         ctx.lineWidth = 3;
         ctx.strokeRect(x + 1, y + 1, T - 2, T - 2);
-        ctx.strokeStyle = 'rgba(245,197,24,' + (0.25 + 0.25 * pulse) + ')';
+        ctx.strokeStyle = 'rgba(255,255,255,' + (0.15 + 0.15 * pulse) + ')';
         ctx.lineWidth = 6;
         ctx.strokeRect(x - 2, y - 2, T + 4, T + 4);
       }
@@ -1096,6 +1096,23 @@ export class Renderer {
     vg.addColorStop(1, 'rgba(0,0,0,0.45)');
     ctx.fillStyle = vg;
     ctx.fillRect(0, 0, W, H);
+
+    // falling-rock warning column
+    if (game && game.rockWarning && !game.state.over) {
+      const col = game.rockWarning.col;
+      const x = col * T;
+      const pulse = 0.5 + 0.5 * Math.sin(now / 120);
+      ctx.fillStyle = 'rgba(230,57,70,' + (0.12 + 0.12 * pulse) + ')';
+      ctx.fillRect(x, 0, T, H);
+      ctx.strokeStyle = 'rgba(230,57,70,' + (0.6 + 0.3 * pulse) + ')';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(x + 1, 0, T - 2, H);
+      ctx.fillStyle = '#ff6b5b';
+      ctx.font = 'bold 18px system-ui';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.fillText('!', x + T / 2, 4);
+    }
 
     // remote players (multiplayer): small flag markers
     if (this.remotePlayers && this.remotePlayers.length) {

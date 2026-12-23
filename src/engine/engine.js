@@ -72,21 +72,6 @@ export function closeChain(state, events) {
   state.chain.value = 0;
 }
 
-export function bank(state) {
-  const events = [];
-  if (state.over) return events;
-  if (state.chain && state.chain.len > 0) {
-    const bonus = Math.round((state.chain.value || 0) * 1.0);
-    state.score += bonus;
-    state.chains.push({ color: state.chain.color, len: state.chain.len });
-    events.push({ type: 'bank', len: state.chain.len, pts: bonus, bonus });
-    state.chain.color = -1;
-    state.chain.len = 0;
-    state.chain.value = 0;
-  }
-  return events;
-}
-
 function endIfDrained(state, events) {
   if (!state.over && state.energy <= 0) {
     closeChain(state, events);
@@ -153,9 +138,42 @@ export function step(state, dir) {
   }
   // v23: items
   if (tile === T.SHIELD) { state.shield = (state.shield || 0) + 1; events.push({ type: 'shield' }); }
-  if (tile === T.MAGNET) { state.magnet = (state.magnet || 0) + 1; state.magnetMoves = (state.magnetMoves || 0) + 5; events.push({ type: 'magnet' }); }
+  if (tile === T.MAGNET) {
+    state.magnet = (state.magnet || 0) + 1; state.magnetMoves = (state.magnetMoves || 0) + 5; events.push({ type: 'magnet' });
+    // Pull nearby gems to the miner: score them and clear them.
+    let pulled = 0;
+    for (const [dr, dc] of [[-1,0],[1,0],[0,-1],[0,1]]) {
+      const rr = nr + dr, cc = nc + dc;
+      if (rr < 0 || cc < 0 || cc >= COLS) continue;
+      const key2 = rr * COLS + cc;
+      if (state.mined && state.mined.has(key2)) continue;
+      const t2 = state.tileAt(state.seed, rr, cc);
+      if (!isGem(t2)) continue;
+      state.mined.add(key2);
+      const pts = 3;
+      state.score += pts;
+      pulled += pts;
+      events.push({ type: 'magnetPull', row: rr, col: cc, pts });
+    }
+    if (pulled > 0) events.push({ type: 'magnetPulled', pts: pulled });
+  }
   if (tile === T.DOUBLER) { state.doublerCharges = (state.doublerCharges || 0) + 3; events.push({ type: 'doubler' }); }
-  if (tile === T.BOMB) { state.bombReady = true; events.push({ type: 'bomb' }); }
+  if (tile === T.BOMB) {
+    state.bombReady = true; events.push({ type: 'bomb' });
+    // Clear rocks around the miner.
+    let cleared = 0;
+    for (const [dr, dc] of [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[-1,1],[1,-1],[1,1]]) {
+      const rr = nr + dr, cc = nc + dc;
+      if (rr < 0 || cc < 0 || cc >= COLS) continue;
+      const key2 = rr * COLS + cc;
+      if (state.mined && state.mined.has(key2)) continue;
+      const t2 = state.tileAt(state.seed, rr, cc);
+      if (t2 !== T.ROCK && t2 !== T.HARDROCK && t2 !== T.ROCKFALL) continue;
+      state.mined.add(key2);
+      cleared++;
+    }
+    if (cleared > 0) events.push({ type: 'bombClear', count: cleared });
+  }
   if (tile === T.SPEEDPICK) { state.speedPick = (state.speedPick || 0) + 1; events.push({ type: 'speedPick' }); }
 
   state.mined.add(key);
