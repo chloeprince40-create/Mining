@@ -214,6 +214,32 @@ function noteRenderError(e) {
   analytics.track('render_error', { message: String((e && e.message) || e).slice(0, 120) });
 }
 
+function pauseGame() {
+  if (mode !== 'play' || !game || (game.state && game.state.over) || (game && game.paused)) return;
+  if (!game.paused) game.paused = true;
+  try { __resetMoveQueue(); } catch {}
+  if (game._rockTimers) {
+    game._rockTimers.forEach((t) => clearTimeout(t));
+    game._rockTimers = [];
+  }
+  if (game.rockWarnings) game.rockWarnings = [];
+  game.rockWarning = null;
+  try { audio.suspendAudio(); } catch {}
+  const po = $('pauseOverlay');
+  if (po) po.classList.add('active');
+}
+
+function resumeGame() {
+  if (!game || !game.paused) return;
+  game.paused = false;
+  try { audio.resumeAudio(); } catch {}
+  const po = $('pauseOverlay');
+  if (po) po.classList.remove('active');
+  if (mode === 'play' && game && !(game.state && game.state.over)) {
+    try { scheduleRockfall(9000); } catch {}
+  }
+}
+
 function startLoop() {
   if (rafId) return;
   lastTick = performance.now();
@@ -229,7 +255,7 @@ function startLoop() {
     }
     // Move processing is independent so a render throw cannot eat a queued move.
     try {
-      if (moveQueue.length && mode === 'play' && game && !game.state.over) {
+      if (moveQueue.length && mode === 'play' && game && !game.state.over && !(game && game.paused)) {
         applyMove(moveQueue.shift(), false);
       try { updateItemStatus(); } catch {}
       }
@@ -238,7 +264,7 @@ function startLoop() {
     }
     // Time-based magnet pulls: one chain-colour gem at a time while active.
     try {
-      if (mode === 'play' && game && game.state && !game.state.over && game.magnetUntil) {
+      if (mode === 'play' && game && game.state && !game.state.over && !(game && game.paused) && game.magnetUntil) {
         const now = performance.now();
         if (now < game.magnetUntil) {
           if (!game.nextMagnetPullAt || now >= game.nextMagnetPullAt) {
@@ -294,6 +320,9 @@ export function __resetMoveQueue() { moveQueue = []; }
 export function __getMoveQueue() { return moveQueue; }
 export function __applyMove(dir, auto) { return applyMove(dir, auto); }
 export function __onRunEnd() { return onRunEnd(); }
+export function __pauseGame() { return pauseGame(); }
+export function __resumeGame() { return resumeGame(); }
+export function __isPaused() { return !!(game && game.paused); }
 if (typeof globalThis !== 'undefined') {
   globalThis.startLoop = startLoop;
   globalThis.__setRenderer = __setRenderer;
@@ -303,6 +332,9 @@ if (typeof globalThis !== 'undefined') {
   globalThis.__getMoveQueue = __getMoveQueue;
   globalThis.__applyMove = __applyMove;
   globalThis.__onRunEnd = __onRunEnd;
+  globalThis.__pauseGame = __pauseGame;
+  globalThis.__resumeGame = __resumeGame;
+  globalThis.__isPaused = __isPaused;
   globalThis.stopLoop = stopLoop;
 }
 
@@ -2259,6 +2291,27 @@ function boot() {
   };
   window.addEventListener('pointerdown', unlock, { once: true });
 
+  const handleVisibilityChange = () => {
+    try {
+      if (document.hidden) {
+        pauseGame();
+        audio.suspendAudio();
+      } else if (game && game.paused) {
+        const po = $('pauseOverlay');
+        if (po) po.classList.add('active');
+      }
+    } catch {}
+  };
+  try { document.addEventListener('visibilitychange', handleVisibilityChange); } catch {}
+  try { window.addEventListener('pagehide', () => { pauseGame(); audio.suspendAudio(); }); } catch {}
+  try {
+    window.addEventListener('blur', () => {
+      if (mode === 'play' && game && !(game.state && game.state.over)) {
+        pauseGame();
+      }
+    });
+  } catch {}
+
   // wire buttons
   const playBtn = $('playBtn');
   if (playBtn) { playBtn.innerHTML = ui.icon('play', 28) + ' ' + i18n.t('home.play'); playBtn.addEventListener('click', handlePlay); }
@@ -2331,6 +2384,10 @@ function boot() {
   if (mpCancelBtn) { mpCancelBtn.addEventListener('click', () => { cancelMp(); goHome(); }); }
   const mpAgainBtn = $('mpAgainBtn');
   if (mpAgainBtn) { mpAgainBtn.addEventListener('click', handleMultiplayer); }
+  const resumeBtn = $('resumeBtn');
+  if (resumeBtn) {
+    resumeBtn.addEventListener('click', () => { resumeGame(); });
+  }
   const soundBtn = $('soundBtn');
   if (soundBtn) {
     soundBtn.addEventListener('click', () => {

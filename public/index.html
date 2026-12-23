@@ -414,6 +414,12 @@ html,body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-sy
     <button id="updateReloadBtn" class="btn btnBig" data-i18n="update.btn" style="font-size:18px;padding:12px 24px">Refresh</button>
   </div>
 </div>
+<div id="pauseOverlay" class="overlayNotice" role="dialog" aria-modal="true">
+  <div class="card" style="max-width:320px;align-items:center;text-align:center;gap:12px">
+    <div style="font-size:20px;font-weight:700">Paused</div>
+    <button id="resumeBtn" class="btn btnPrimary" style="font-size:18px;padding:12px 24px">Resume</button>
+  </div>
+</div>
 <div id="toast"></div>
 <div id="scoreHint" style="position:fixed;inset:0;display:flex;align-items:flex-end;justify-content:center;padding-bottom:74px;z-index:25;pointer-events:none"></div>
 <div id="hand"></div>

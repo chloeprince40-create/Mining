@@ -10,6 +10,18 @@ export function setMuted(value) {
   if (master) master.gain.value = muted ? 0 : 0.3;
 }
 
+export function suspendAudio() {
+  try {
+    if (ctx && ctx.state === 'running') ctx.suspend();
+  } catch {}
+}
+
+export function resumeAudio() {
+  try {
+    if (ctx && ctx.state === 'suspended') ctx.resume();
+  } catch {}
+}
+
 export function isMuted() {
   return muted;
 }
