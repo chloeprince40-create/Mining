@@ -1186,10 +1186,14 @@ function scheduleRockfall(delay) {
     const cols = pickRockfallCols(game.state, threat.count);
     const now0 = Date.now();
     game.rockWarnings = cols.map((c) => ({ col: c, until: now0 + 1200 }));
-    // visible rock fall for each warned column
-    const visibleRows = Math.max(4, Math.ceil((renderer.cssH || 400) / (renderer.T || 40)));
+    // visible rock fall for each warned column: rows are world rows, so use the
+    // camera offset, otherwise the fall is drawn above the screen deep down.
+    const T = renderer.T || 40;
+    const camRow = (renderer.camY || 0) / T;
+    const fromRow = Math.floor(camRow) - 2;
+    const toRow = Math.ceil((renderer.cssH || 400) / T) + fromRow + 3;
     for (const c of cols) {
-      try { renderer.notifyRockFall(-1, visibleRows, c, 1200); } catch {}
+      try { renderer.notifyRockFall(fromRow, toRow, c, 1200); } catch {}
     }
     try { audio.soundRockfall(); } catch {}
     const t2 = setTimeout(() => {
