@@ -302,7 +302,9 @@ function startLoop() {
         game.lavaCreeping = idle >= 2.5;
         if (game.lavaCreeping) {
           const creepTime = idle - 2.5;
-          const base = 4 / Math.max(0.5, grace - 2.5);
+          const win = Math.max(0.8, grace - 2.5);
+          // Distance 4 rows over win seconds with the 1 + 0.4t ramp.
+          const base = 4 / (win + 0.2 * win * win);
           const speed = base * (1 + 0.4 * creepTime);
           game.lavaRow = game.lavaRow + speed * dt;
         }
