@@ -108,7 +108,7 @@ export function setAttemptDots(used) {
   for (let i = 0; i < 3; i++) {
     const d = document.createElement('span');
     d.className = 'pickaxe' + (i < remaining ? ' filled' : ' used');
-    d.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="#F5C518" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 20.5 11 13"/><path d="M9.5 6.5C12 4 16 3.2 20 5.2c-1.6 3.6-4.6 6-8.4 6.6"/><path d="M20 5.2 13 12"/></svg>';
+    d.innerHTML = '<svg viewBox="0 0 24 24"><path d="M3.6 20.4 13.4 10.6" stroke="#8a6238" stroke-width="3" stroke-linecap="round"/><path d="M8.4 9.6C12.4 5 18 4 22 6.1C21 11 16.4 14.2 11 14.2C9.6 14.2 8.4 13.1 8.4 11.6C8.4 10.9 8.3 10.2 8.4 9.6Z" fill="#F5C518" stroke="#9a6a08" stroke-width="1.2" stroke-linejoin="round"/></svg>';
     el.appendChild(d);
   }
 }
