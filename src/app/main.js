@@ -1006,7 +1006,7 @@ function updateItemStatus() {
   const now = (typeof performance !== 'undefined') ? performance.now() : 0;
   if (game && game.magnetUntil && now < game.magnetUntil) parts.push('🧲' + Math.ceil((game.magnetUntil - now) / 1000) + 's');
   if ((st.doublerCharges || 0) > 0) parts.push('×2:' + st.doublerCharges);
-  if (game && game.speedUntil && now < game.speedUntil) parts.push('⚡' + Math.ceil((game.speedUntil - now) / 1000) + 's');
+  if (game && game.state && game.state.fastUntil !== undefined && game.state.fastUntil > game.state.moves.length) { const taps = Math.floor((game.state.fastUntil - game.state.moves.length) / 2); parts.push('⚡' + taps); }
   el.textContent = parts.join(' ');
 }
 
@@ -1116,7 +1116,7 @@ function applyMove(dir, auto = false) {
     if (e.type === 'doubled') { try { renderer.notifyFloat('x2', game.state.row, game.state.col, '#bfe7ff', 700); } catch {} }
     if (e.type === 'bomb') { try { game._cancelNextRockfall = true; } catch {} ; try { ui.toast(i18n.t('toast.bomb')); } catch {} ; try { audio.soundPickup(); } catch {} ; try { renderer.notifyShake(); } catch {} ; try { renderer.notifyBlast(game.state.row, game.state.col); } catch {} ; try { renderer.notifyFloat('BOOM', game.state.row, game.state.col, '#ff8a3a', 900); } catch {} ; firstTimeHint('bomb', 'hint.bomb', game.state.row, game.state.col); }
     if (e.type === 'bombClear') { try { ui.toast(i18n.t('toast.bombCleared', { n: e.count })); } catch {} ; try { renderer.notifyFloat('CLEARED ' + e.count, game.state.row, game.state.col, '#bfe7ff', 900); } catch {} }
-    if (e.type === 'speedPick') { try { ui.toast(i18n.t('toast.speedPick')); } catch {} ; try { audio.soundPickup(); } catch {} ; try { renderer.notifyFloat('SPEED', game.state.row, game.state.col, '#bfe7ff', 900); } catch {} ; firstTimeHint('speedPick', 'hint.speedPick', game.state.row, game.state.col); try { game.speedUntil = performance.now() + 8000; } catch {} }
+    if (e.type === 'speedPick') { try { ui.toast(i18n.t('toast.speedPick')); } catch {} ; try { audio.soundPickup(); } catch {} ; try { renderer.notifyFloat('SPEED', game.state.row, game.state.col, '#bfe7ff', 900); } catch {} ; firstTimeHint('speedPick', 'hint.speedPick', game.state.row, game.state.col); }
     if (e.type === 'shield' || e.type === 'magnet' || e.type === 'doubler' || e.type === 'bomb' || e.type === 'speedPick') {
       if (!S.dailyGoal) S.dailyGoal = { items: 0, date: todayUtc() };
       if ((S.dailyGoal.items || 0) < 1) S.dailyGoal.items = (S.dailyGoal.items || 0) + 1;
@@ -1178,7 +1178,7 @@ function applyMove(dir, auto = false) {
     const now2 = (typeof performance !== 'undefined') ? performance.now() : 0;
     if (game && game.magnetUntil && now2 < game.magnetUntil) bits.push('Magnet ' + Math.ceil((game.magnetUntil - now2) / 1000) + 's');
     if ((st.doublerCharges || 0) > 0) bits.push('Doubler ' + st.doublerCharges);
-    if (game && game.speedUntil && now2 < game.speedUntil) bits.push('Speed ' + Math.ceil((game.speedUntil - now2) / 1000) + 's');
+    if (game && game.state && game.state.fastUntil !== undefined && game.state.fastUntil > game.state.moves.length) { const taps = Math.floor((game.state.fastUntil - game.state.moves.length) / 2); bits.push('Speed ' + taps); }
     itemStatus.textContent = bits.join(' · ');
   }
   // record move

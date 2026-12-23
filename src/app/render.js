@@ -483,7 +483,7 @@ export class Renderer {
       this.playerVisual.t = 1;
       return;
     }
-    const speedActive = !!(this.game && this.game.speedUntil && performance.now() < this.game.speedUntil);
+    const speedActive = !!(this.game && this.game.state && this.game.state.fastUntil !== undefined && this.game.state.fastUntil > this.game.state.moves.length);
     this.moveAnim = { fromRow, fromCol, toRow, toCol, start: performance.now(), dur: speedActive ? 30 : 90 };
     this.playerVisual.row = fromRow;
     this.playerVisual.col = fromCol;
@@ -1245,7 +1245,7 @@ export class Renderer {
     const px = Math.max(m * 1.1, Math.min(this.cssW - m * 1.1, pxRaw));
     const py = pr * T + T / 2 - camY;
     const falling = !!(this.game && this.game.state && (this.game.state.caveIn || (this.game.state.pendingCaveIns && this.game.state.pendingCaveIns.length)));
-    const speedActive = !!(game && game.speedUntil && now < game.speedUntil);
+    const speedActive = !!(game && game.state && game.state.fastUntil !== undefined && game.state.fastUntil > game.state.moves.length);
     const digDur = speedActive ? 45 : 140;
     const digging = this.playerAnim && now - this.playerAnim.start < digDur;
     const digT = digging ? (now - this.playerAnim.start) / digDur : 0;
@@ -1297,7 +1297,7 @@ export class Renderer {
       }
     }
     // speed pick lightning indicator
-    if (game && game.speedUntil && now < game.speedUntil) {
+    if (game && game.state && game.state.fastUntil !== undefined && game.state.fastUntil > game.state.moves.length) {
       ctx.save();
       ctx.strokeStyle = '#bfe7ff';
       ctx.lineWidth = Math.max(2, T * 0.06);
@@ -1308,6 +1308,17 @@ export class Renderer {
       ctx.lineTo(px + m * 1.2, bodyY + m * 0.2);
       ctx.stroke();
       ctx.restore();
+      // remaining taps count
+      try {
+        const taps = Math.floor((game.state.fastUntil - game.state.moves.length) / 2);
+        ctx.save();
+        ctx.fillStyle = '#bfe7ff';
+        ctx.font = 'bold ' + Math.max(10, Math.floor(T * 0.32)) + 'px sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(taps), px + m * 1.25, bodyY);
+        ctx.restore();
+      } catch (e) {}
     }
     // ground shadow
     ctx.fillStyle = 'rgba(0,0,0,0.28)';
