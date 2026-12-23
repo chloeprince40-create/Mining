@@ -1567,7 +1567,7 @@ export class Renderer {
     bodyGrad.addColorStop(0, suit); bodyGrad.addColorStop(1, suitDark);
     ctx.fillStyle = bodyGrad;
     br(-m*0.56, -m*0.05, m*1.12, m*0.72, 7);
-    ctx.strokeStyle = '#162a4a'; ctx.lineWidth = 1.6; ctx.stroke();
+    ctx.strokeStyle = 'rgba(20,12,8,0.92)'; ctx.lineWidth = Math.max(1.8, T * 0.05); ctx.stroke();
     // straps
     ctx.fillStyle = suit;
     br(-m*0.34, -m*0.12, m*0.16, m*0.34, 2);
@@ -1591,7 +1591,7 @@ export class Renderer {
     // head
     ctx.fillStyle = skin;
     ctx.beginPath(); ctx.arc(0, -m*0.44, m*0.42, 0, Math.PI*2); ctx.fill();
-    ctx.strokeStyle = skin; ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.strokeStyle = 'rgba(20,12,8,0.92)'; ctx.lineWidth = Math.max(1.5, T * 0.04); ctx.stroke();
     // eyes
     ctx.fillStyle = '#1a120e';
     ctx.beginPath(); ctx.arc(-m*0.15, -m*0.48, m*0.075, 0, Math.PI*2); ctx.fill();
@@ -1613,7 +1613,11 @@ export class Renderer {
     ctx.beginPath(); ctx.arc(0, -m*0.74, m*0.46, Math.PI, 0); ctx.closePath(); ctx.fill();
     ctx.fillStyle = helmet;
     br(-m*0.54, -m*0.76, m*1.08, m*0.16, 4);
-    ctx.strokeStyle = helmetDark; ctx.lineWidth = 1.5;
+    ctx.strokeStyle = 'rgba(20,12,8,0.92)'; ctx.lineWidth = Math.max(1.8, T * 0.05);
+    if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(-m*0.54, -m*0.76, m*1.08, m*0.16, 4); ctx.stroke(); }
+    ctx.strokeStyle = 'rgba(20,12,8,0.92)'; ctx.lineWidth = Math.max(1.8, T * 0.05);
+    ctx.beginPath(); ctx.arc(0, -m*0.74, m*0.46, Math.PI, 0); ctx.stroke();
+    ctx.strokeStyle = helmetDark; ctx.lineWidth = 1.2;
     ctx.beginPath(); ctx.arc(0, -m*0.74, m*0.46, Math.PI, 0); ctx.stroke();
     // lamp
     ctx.shadowColor = 'rgba(255,247,214,0.95)'; ctx.shadowBlur = T * 0.5;

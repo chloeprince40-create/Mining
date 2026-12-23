@@ -8,6 +8,7 @@ import * as net from './net.js';
 import * as p2p from './p2p.js';
 import * as share from './share.js';
 import * as audio from './audio.js';
+import * as haptics from './haptics.js';
 import * as ui from './ui.js';
 import * as analytics from './analytics.js';
 import * as i18n from './i18n.js';
@@ -48,9 +49,7 @@ function dayNumber(date) {
 }
 
 function haptic(pattern) {
-  try {
-    if (navigator.vibrate) navigator.vibrate(pattern);
-  } catch {}
+  try { haptics.vibrate(pattern, { enabled: S && S.vibe !== false, paused: !!(game && game.paused), home: mode !== 'play', hidden: (typeof document !== 'undefined' && document.hidden) }); } catch {}
 }
 
 function flagFor(code) {
@@ -1056,12 +1055,12 @@ function applyMove(dir, auto = false) {
   // audio/haptics based on events
   let shook = false;
   for (const e of ev) {
-    if (e.type === 'move' && e.tile === 1) audio.soundDirt();
-    if (e.type === 'move' && (e.tile === 2 || e.tile === 7)) audio.soundRock();
+    if (e.type === 'move' && e.tile === 1) { audio.soundDirt(); haptic(haptics.digPattern()); }
+    if (e.type === 'move' && (e.tile === 2 || e.tile === 7)) { audio.soundRock(); haptic(haptics.digPattern()); }
+    if (e.type === 'move' && !(e.tile === 1 || e.tile === 2 || e.tile === 7 || e.tile === 3 || e.tile === 4 || e.tile === 5 || e.tile === 6)) haptic(haptics.digPattern());
     if (e.type === 'move' && (e.tile === 5 || e.tile === 6)) {
       audio.soundGem(e.tile - 5, game.state.chain.len);
       renderer.notifyGem(e.row, e.col, e.tile - 5, game.state.chain.len);
-      haptic(10);
     }
     if (e.type === 'gem') {
       // pts live on the gem event, not the move event
@@ -1070,15 +1069,15 @@ function applyMove(dir, auto = false) {
       if (e.len === 5 || e.len === 10 || e.len === 15) {
         try { ui.toast('Chain ' + e.len + '! Keep going!'); } catch {}
         try { renderer.notifyFloat('CHAIN ' + e.len + '!', game.state.row, game.state.col, '#ffde5c', 1200); } catch {}
-        haptic([20, 30, 20]);
+        haptic(haptics.chainPattern());
       }
     }
-    if (e.type === 'move' && e.tile === 4) audio.soundBattery();
+    if (e.type === 'move' && e.tile === 4) { audio.soundBattery(); haptic(haptics.itemPickupPattern(true)); }
     if (e.type === 'move' && e.tile === 3) {
       audio.soundRockfall();
       try { renderer.notifyRockDrop(game.state.row, game.state.col); } catch {}
       renderer.notifyShake();
-      haptic(40);
+      haptic(haptics.rockfallHitPattern());
       try { ui.toast('Falling rock! -5 energy, chain lost'); } catch {}
       renderer.notifyFloat('-5⚡', game.state.row, game.state.col, '#ff8a3a', 900);
       renderer.notifyFloat('CHAIN BROKEN', game.state.row, game.state.col - 0.001, '#ffcc66', 900);
@@ -1086,7 +1085,6 @@ function applyMove(dir, auto = false) {
     if (e.type === 'caveIn') {
       audio.soundRunEnd();
       renderer.notifyShake();
-      haptic(80);
     }
     if (e.type === 'rockFall') {
       audio.soundRumble();
@@ -1095,7 +1093,7 @@ function applyMove(dir, auto = false) {
     }
     if (e.type === 'chainBreak') {
       audio.soundChainBreak();
-      haptic(game.state.chains.length >= 2 ? [20, 30, 20] : 5);
+      haptic(game.state.chains.length >= 2 ? haptics.chainPattern() : 5);
       try { ui.toast('Chain broken'); } catch {}
     }
     if (e.type === 'zone') {
@@ -1109,15 +1107,15 @@ function applyMove(dir, auto = false) {
         setTimeout(() => { if (zb && zb.style.opacity === '0') zb.style.display = 'none'; }, 2600);
       }
     }
-    if (e.type === 'shield') { try { ui.toast(i18n.t('toast.shield')); } catch {} ; try { audio.soundPickup(); } catch {} ; firstTimeHint('shield', 'hint.shield', game.state.row, game.state.col); }
-    if (e.type === 'magnet') { try { ui.toast(i18n.t('toast.magnet')); } catch {} ; try { audio.soundPickup(); } catch {} ; firstTimeHint('magnet', 'hint.magnet', game.state.row, game.state.col); try { game.magnetUntil = performance.now() + 8000; game.magnetPulls = game.magnetPulls || []; game.nextMagnetPullAt = performance.now() + 400; } catch {} }
-    if (e.type === 'magnetPull') { try { renderer.notifyScorePop(e.pts, e.row, e.col); } catch {} ; try { const t = game.state.tileAt(game.state.seed, e.row, e.col); const color = (t === T.GEM1) ? 1 : 0; renderer.notifyGem(e.row, e.col, color, game.state.chain.len); } catch {} }
+    if (e.type === 'shield') { try { ui.toast(i18n.t('toast.shield')); } catch {} ; try { audio.soundPickup(); } catch {} ; haptic(haptics.itemPickupPattern(false)); firstTimeHint('shield', 'hint.shield', game.state.row, game.state.col); }
+    if (e.type === 'magnet') { try { ui.toast(i18n.t('toast.magnet')); } catch {} ; try { audio.soundPickup(); } catch {} ; haptic(haptics.itemPickupPattern(false)); firstTimeHint('magnet', 'hint.magnet', game.state.row, game.state.col); try { game.magnetUntil = performance.now() + 8000; game.magnetPulls = game.magnetPulls || []; game.nextMagnetPullAt = performance.now() + 400; } catch {} }
+    if (e.type === 'magnetPull') { try { renderer.notifyScorePop(e.pts, e.row, e.col); } catch {} ; try { const t = game.state.tileAt(game.state.seed, e.row, e.col); const color = (t === T.GEM1) ? 1 : 0; renderer.notifyGem(e.row, e.col, color, game.state.chain.len); } catch {} ; haptic(haptics.magnetTickPattern()); }
     if (e.type === 'magnetPulled') { try { ui.toast(i18n.t('toast.magnetPulled', { n: e.pts })); } catch {} ; try { renderer.notifyFloat('PULL +' + e.pts, game.state.row, game.state.col, '#bfe7ff', 900); } catch {} }
-    if (e.type === 'doubler') { try { ui.toast(i18n.t('toast.doubler')); } catch {} ; try { audio.soundPickup(); } catch {} ; firstTimeHint('doubler', 'hint.doubler', game.state.row, game.state.col); }
+    if (e.type === 'doubler') { try { ui.toast(i18n.t('toast.doubler')); } catch {} ; try { audio.soundPickup(); } catch {} ; haptic(haptics.itemPickupPattern(false)); firstTimeHint('doubler', 'hint.doubler', game.state.row, game.state.col); }
     if (e.type === 'doubled') { try { renderer.notifyFloat('x2', game.state.row, game.state.col, '#bfe7ff', 700); } catch {} }
-    if (e.type === 'bomb') { try { game._cancelNextRockfall = true; } catch {} ; try { ui.toast(i18n.t('toast.bomb')); } catch {} ; try { audio.soundPickup(); } catch {} ; try { renderer.notifyShake(); } catch {} ; try { renderer.notifyBlast(game.state.row, game.state.col); } catch {} ; try { renderer.notifyFloat('BOOM', game.state.row, game.state.col, '#ff8a3a', 900); } catch {} ; firstTimeHint('bomb', 'hint.bomb', game.state.row, game.state.col); }
+    if (e.type === 'bomb') { try { game._cancelNextRockfall = true; } catch {} ; try { ui.toast(i18n.t('toast.bomb')); } catch {} ; try { audio.soundPickup(); } catch {} ; haptic(haptics.itemPickupPattern(false)); try { renderer.notifyShake(); } catch {} ; try { renderer.notifyBlast(game.state.row, game.state.col); } catch {} ; try { renderer.notifyFloat('BOOM', game.state.row, game.state.col, '#ff8a3a', 900); } catch {} ; firstTimeHint('bomb', 'hint.bomb', game.state.row, game.state.col); }
     if (e.type === 'bombClear') { try { ui.toast(i18n.t('toast.bombCleared', { n: e.count })); } catch {} ; try { renderer.notifyFloat('CLEARED ' + e.count, game.state.row, game.state.col, '#bfe7ff', 900); } catch {} }
-    if (e.type === 'speedPick') { try { ui.toast(i18n.t('toast.speedPick')); } catch {} ; try { audio.soundPickup(); } catch {} ; try { renderer.notifyFloat('SPEED', game.state.row, game.state.col, '#bfe7ff', 900); } catch {} ; firstTimeHint('speedPick', 'hint.speedPick', game.state.row, game.state.col); }
+    if (e.type === 'speedPick') { try { ui.toast(i18n.t('toast.speedPick')); } catch {} ; try { audio.soundPickup(); } catch {} ; haptic(haptics.itemPickupPattern(false)); try { renderer.notifyFloat('SPEED', game.state.row, game.state.col, '#bfe7ff', 900); } catch {} ; firstTimeHint('speedPick', 'hint.speedPick', game.state.row, game.state.col); }
     if (e.type === 'shield' || e.type === 'magnet' || e.type === 'doubler' || e.type === 'bomb' || e.type === 'speedPick') {
       if (!S.dailyGoal) S.dailyGoal = { items: 0, date: todayUtc() };
       if ((S.dailyGoal.items || 0) < 1) S.dailyGoal.items = (S.dailyGoal.items || 0) + 1;
@@ -1132,7 +1130,7 @@ function applyMove(dir, auto = false) {
       audio.soundCrack(e.hits);
       if (e.hits >= e.hp) { try { audio.soundRumble(); } catch {} }
       renderer.notifyShake();
-      haptic(15);
+      haptic(haptics.rockHitPattern(e.hits, e.hp));
       // Show damage feedback at the rock tile (in front of miner)
       let rr = game.state.row, cc = game.state.col;
       if (dir === 0) cc--; else if (dir === 1) cc++; else rr++;
@@ -1141,6 +1139,7 @@ function applyMove(dir, auto = false) {
     }
     if (e.type === 'geode') { firstTimeHint('geode', 'hint.geode', game.state.row, game.state.col);
       audio.soundGem(0, 1);
+      haptic(haptics.itemPickupPattern(true));
       renderer.notifyFloat('+50 pts GEODE', game.state.row, game.state.col, '#gold', 900);
       try { ui.toast('Geode treasure found!'); } catch {}
       haptic(20);
@@ -1275,6 +1274,7 @@ function scheduleRockfall(delay) {
     const cols = pickRockfallCols(game.state, threat.count);
     const now0 = Date.now();
     game.rockWarnings = cols.map((c) => ({ col: c, until: now0 + 1200 }));
+    try { haptic(haptics.rockfallWarningPattern()); } catch {}
     // visible rock fall for each warned column: rows are world rows, so use the
     // camera offset, otherwise the fall is drawn above the screen deep down.
     const T = renderer.T || 40;
@@ -1350,6 +1350,7 @@ function scheduleRockfall(delay) {
 }
 
 function onRunEnd() {
+  try { haptic(haptics.runEndPattern()); } catch {}
   if (renderer) renderer.rockFalls = [];
   if (game && game._rockTimers) {
     game._rockTimers.forEach((t) => clearTimeout(t));
@@ -2500,6 +2501,16 @@ function boot() {
       persist();
     });
     soundBtn.innerHTML = S.mute ? ui.icon('soundOff', 16) : ui.icon('sound', 16);
+  }
+  const vibeBtn = $('vibeBtn');
+  if (vibeBtn) {
+    vibeBtn.addEventListener('click', () => {
+      S.vibe = !(S.vibe !== false);
+      vibeBtn.innerHTML = (S.vibe !== false) ? ui.icon('vibe', 16) : ui.icon('vibeOff', 16);
+      applyButtonLabels();
+      persist();
+    });
+    vibeBtn.innerHTML = (S.vibe !== false) ? ui.icon('vibe', 16) : ui.icon('vibeOff', 16);
   }
   audio.setMuted(S.mute);
 

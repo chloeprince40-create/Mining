@@ -49,6 +49,8 @@ const STRINGS = {
   'home.shareToday': { en: 'Share score', es: 'Compartir', pt: 'Compartilhar', fr: 'Partager' },
   'home.privacy': { en: 'Privacy', es: 'Privacidad', pt: 'Privacidade', fr: 'Confidentialité' },
   'home.sound': { en: 'Sound', es: 'Sonido', pt: 'Som', fr: 'Son' },
+  'home.vibe': { en: 'Vibration', es: 'Vibración', pt: 'Vibração', fr: 'Vibration' },
+  'vibe.toggle': { en: 'Vibration', es: 'Vibración', pt: 'Vibração', fr: 'Vibration' },
   'home.myCountry': { en: 'My country', es: 'Mi país', pt: 'Meu país', fr: 'Mon pays' },
   'home.skip': { en: 'Skip', es: 'Saltar', pt: 'Pular', fr: 'Passer' },
   'home.tries': {

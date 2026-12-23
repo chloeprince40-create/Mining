@@ -25,6 +25,7 @@ function defaults() {
     country: null,
     lang: null,
     mute: false,
+    vibe: true,
     tutorialDone: false,
     streak: { last: null, n: 0 },
     days: {},
@@ -43,6 +44,7 @@ function sanitize(raw) {
   if (typeof raw.country === 'string') out.country = raw.country;
   if (raw.lang === 'en' || raw.lang === 'es' || raw.lang === 'pt' || raw.lang === 'fr') out.lang = raw.lang;
   out.mute = !!raw.mute;
+  out.vibe = raw.vibe === undefined ? true : !!raw.vibe;
   out.tutorialDone = !!raw.tutorialDone;
   if (raw.streak && typeof raw.streak === 'object') {
     out.streak = {
