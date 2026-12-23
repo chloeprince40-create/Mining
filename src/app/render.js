@@ -519,6 +519,12 @@ export class Renderer {
     this.shakeT = performance.now();
   }
 
+  notifyLavaDeath(row, col) {
+    this.lavaDeath = { row, col, start: performance.now() };
+    this.shake = Math.max(this.shake, 12);
+    this.shakeT = performance.now();
+  }
+
   notifyBlast(row, col) {
     try {
       const T = this.T;
@@ -1235,6 +1241,76 @@ export class Renderer {
       }
     }
 
+    // Lava front: glowing, animated, covers rows above the miner.
+    const lavaRow = (game && typeof game.lavaRow === 'number') ? game.lavaRow : (state.lavaRow || -6);
+    if (lavaRow > -0.5) {
+      const lavaY = lavaRow * T - camY;
+      const heat = (game && game.heatWarning) ? 1 : 0;
+      // heat glow above the front
+      const glow = ctx.createLinearGradient(0, Math.max(0, lavaY - T * 2.5), 0, lavaY);
+      glow.addColorStop(0, 'rgba(255,80,0,0)');
+      glow.addColorStop(1, 'rgba(255,90,0,0.35)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, W, Math.max(0, lavaY));
+      // body
+      const bodyGrad = ctx.createLinearGradient(0, 0, 0, lavaY);
+      bodyGrad.addColorStop(0, '#5a0a00');
+      bodyGrad.addColorStop(0.5, '#a82000');
+      bodyGrad.addColorStop(1, '#ff6a00');
+      ctx.fillStyle = bodyGrad;
+      ctx.fillRect(0, 0, W, Math.max(0, lavaY));
+      // wavy surface
+      ctx.save();
+      ctx.fillStyle = '#ff9a1a';
+      ctx.beginPath();
+      ctx.moveTo(0, lavaY);
+      for (let x = 0; x <= W; x += 4) {
+        const wave = Math.sin(x * 0.08 + now * 0.012) * (T * 0.12) + Math.sin(x * 0.03 + now * 0.007) * (T * 0.08);
+        ctx.lineTo(x, lavaY + wave);
+      }
+      ctx.lineTo(W, lavaY + T);
+      ctx.lineTo(0, lavaY + T);
+      ctx.closePath();
+      ctx.fill();
+      // bubbles
+      ctx.fillStyle = 'rgba(255,220,120,0.85)';
+      for (let i = 0; i < 14; i++) {
+        const bx = (i * 97 + now * 0.05) % W;
+        const by = (lavaY - (i * 13 + now * 0.12 % (T * 2)));
+        const r = 1.5 + (i % 3);
+        ctx.beginPath(); ctx.arc(bx, by, r, 0, Math.PI * 2); ctx.fill();
+      }
+      // sparks
+      ctx.fillStyle = '#ffe08a';
+      for (let i = 0; i < 10; i++) {
+        const sx = (i * 131 + now * 0.2) % W;
+        const sy = lavaY - (i * 23 + now * 0.3) % (T * 3) - T * 0.5;
+        ctx.fillRect(sx, sy, 2, 2);
+      }
+      ctx.restore();
+      // close heat warning vignette
+      if (heat) {
+        ctx.save();
+        const v = ctx.createRadialGradient(W/2, H, 10, W/2, H, H * 0.7);
+        v.addColorStop(0, 'rgba(255,60,0,0.35)');
+        v.addColorStop(1, 'rgba(255,60,0,0)');
+        ctx.fillStyle = v;
+        ctx.fillRect(0, 0, W, H);
+        ctx.restore();
+      }
+    }
+    if (this.lavaDeath) {
+      const el = now - this.lavaDeath.start;
+      if (el < 900) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, 1 - el / 900);
+        ctx.fillStyle = '#ff2200';
+        ctx.fillRect(0, 0, W, H);
+        ctx.restore();
+      } else {
+        this.lavaDeath = null;
+      }
+    }
     // player (miner): cartoon miner with helmet lamp, pickaxe swing, idle bob
     const pr = this.playerVisual.row;
     const pc = this.playerVisual.col;

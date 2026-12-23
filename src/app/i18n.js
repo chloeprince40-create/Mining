@@ -176,6 +176,7 @@ const STRINGS = {
   'howto.12': { en: 'Bomb: clears rocks around you, including falling rocks.', es: 'Bomba: limpia las rocas a tu alrededor, incluidas las que caen.', pt: 'Bomba: limpa as rochas ao seu redor, incluindo as que caem.', fr: 'Bombe : dégage les roches autour de toi, y compris celles qui tombent.' },
   'howto.13': { en: 'Speed pick: faster digging and cracking for 8 s.', es: 'Pico rápido: cava y rompe más rápido por 8 s.', pt: 'Picareta rápida: cava e quebra mais rápido por 8 s.', fr: 'Pioche rapide : creuse et casse plus vite pendant 8 s.' },
   'howto.14': { en: 'Geode: a rare treasure worth +50 points.', es: 'Geoda: un tesoro raro que vale +50 puntos.', pt: 'Geodo: um tesouro raro que vale +50 pontos.', fr: 'Géode : un trésor rare qui vaut +50 points.' },
+  'howto.15': { en: 'Lava: keep digging down or it catches you; shield pushes it back.', es: 'Lava: sigue cavando hacia abajo o te atrapa; el escudo la empuja.', pt: 'Lava: continue cavando para baixo ou ela te pega; o escudo a empurra.', fr: 'Lave : continue de creuser vers le bas ou elle t’attrape ; le bouclier la repousse.' },
   'legend.title': { en: 'Legend', es: 'Leyenda', pt: 'Legenda', fr: 'Légende' },
   'legend.dig': { en: 'Dig here', es: 'Cava aquí', pt: 'Cave aqui', fr: 'Creuse ici' },
   'legend.dirt': { en: 'Dirt / empty · 1 energy', es: 'Tierra / vacío · 1 energía', pt: 'Terra / vazio · 1 energia', fr: 'Terre / vide · 1 énergie' },

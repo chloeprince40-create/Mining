@@ -167,7 +167,6 @@ html,body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-sy
 .energyBar{background:linear-gradient(90deg,#5ee39a 0%,#f5c518 60%,#ff6b5b 100%)}
 .chainStrip{background:rgba(14,10,8,0.92);border:1px solid rgba(245,197,24,0.45);border-radius:14px;color:#fff;box-shadow:0 8px 20px rgba(0,0,0,.4)}
 .chainStrip.doublerOn{border-color:rgba(228,87,46,0.9);color:#ffd86a;text-shadow:0 0 6px rgba(228,87,46,0.8)}
-#goalBar{background:rgba(14,10,8,0.92);border:1px solid rgba(79,209,197,0.45);color:#7fe9dd;border-radius:14px}
 .logo{color:#f7e7c6;text-shadow:0 4px 0 #5a3a1a,0 10px 24px rgba(0,0,0,.5)}
 .logoGem{color:var(--gold);text-shadow:0 0 20px rgba(245,197,24,.6),0 4px 0 #8a6200}
 #deadScore{color:var(--gold2);text-shadow:0 4px 0 #7a5a00,0 12px 24px rgba(0,0,0,.4)}
@@ -187,7 +186,6 @@ html,body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-sy
 <body>
 <div id="app">
   <div id="chainStrip" class="chainStrip" aria-live="polite"></div>
-  <div id="goalBar" style="position:fixed;top:40px;left:10px;z-index:5;padding:5px 9px;background:rgba(20,14,10,0.85);border:1px solid rgba(120,200,255,0.35);border-radius:999px;font-size:12px;font-weight:800;color:#9ad6ff;pointer-events:none;display:none;max-width:calc(100% - 20px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div>
   <div id="zoneBanner" style="position:fixed;bottom:92px;left:50%;transform:translateX(-50%);z-index:6;padding:4px 12px;background:rgba(20,14,10,0.75);border:1px solid rgba(120,200,255,0.4);border-radius:999px;font-size:14px;font-weight:800;color:#bfe7ff;pointer-events:none;display:none;opacity:0;transition:opacity .5s ease;white-space:nowrap"></div>
   <canvas id="canvas"></canvas>
   <div class="hud">
@@ -335,6 +333,7 @@ html,body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-sy
       <div class="line"><span>×2</span><span data-i18n="howto.11"></span></div>
       <div class="line"><span>💣</span><span data-i18n="howto.12"></span></div>
       <div class="line"><span>⚡</span><span data-i18n="howto.13"></span></div>
+      <div class="line"><span>🌋</span><span data-i18n="howto.15"></span></div>
       <div class="line"><span>◇</span><span data-i18n="howto.14"></span></div>
     </div>
     <button id="howtoBack" class="btn"></button>

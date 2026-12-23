@@ -387,3 +387,9 @@ export function simulate(seedStr, moveStr, pulls = []) {
     chains: state.chains.map((c) => ({ color: c.color, len: c.len })),
   };
 }
+
+
+export function lavaSpeed(depth) {
+  const d = Math.max(0, depth || 0);
+  return Math.min(2.5, 0.25 + (d / 30) * 1.25);
+}

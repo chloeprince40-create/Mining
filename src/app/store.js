@@ -78,6 +78,7 @@ function sanitize(raw) {
       practice: !!raw.run.practice,
       moves: raw.run.moves,
       magnetPulls: Array.isArray(raw.run.magnetPulls) ? raw.run.magnetPulls : [],
+      lavaDeath: !!raw.run.lavaDeath,
     };
   }
   if (Array.isArray(raw.pending)) {

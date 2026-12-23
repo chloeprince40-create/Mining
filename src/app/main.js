@@ -1,6 +1,6 @@
 import { CONFIG } from '../engine/config.js';
 import { dailySalt, dailySeed, dailyTwist } from '../engine/daily.js';
-import { createState, step, simulate, encodeMoves, decodeMoves, hasLegalMove, closeChain, magnetPull } from '../engine/engine.js';
+import { createState, step, simulate, encodeMoves, decodeMoves, hasLegalMove, closeChain, magnetPull, lavaSpeed } from '../engine/engine.js';
 import { getTile, T, kindOf } from '../engine/gen.js';
 import { COUNTRY_BY_CODE } from '../engine/countries.js';
 import * as store from './store.js';
@@ -281,6 +281,46 @@ function startLoop() {
     } catch (e) {
       noteRenderError(e);
     }
+    // Lava chase: real-time front that forces downward progress.
+    try {
+      if (mode === 'play' && game && game.state && !game.state.over && !game.tutorial) {
+        const now = performance.now();
+        if (!game.lavaStartAt) game.lavaStartAt = now + 8000;
+        if (now < game.lavaStartAt) {
+          game.lavaRow = -6;
+          game.state.lavaRow = -6;
+          game._lastLavaTick = now;
+        } else {
+          if (!game._lastLavaTick) game._lastLavaTick = now;
+          const dt = Math.max(0, (now - game._lastLavaTick) / 1000);
+          game._lastLavaTick = now;
+          const depth = game.state.depth || 0;
+          const speed = lavaSpeed(depth);
+          game.lavaRow = (game.lavaRow == null ? -6 : game.lavaRow) + speed * dt;
+          game.state.lavaRow = game.lavaRow;
+          game.heatWarning = game.lavaRow >= game.state.row - 2;
+          if (!(game._lavaCooldown && now < game._lavaCooldown) && game.lavaRow >= game.state.row) {
+            if ((game.state.shield || 0) > 0) {
+              game.state.shield--;
+              game.lavaRow = game.state.row - 6;
+              game.state.lavaRow = game.lavaRow;
+              game._lavaCooldown = now + 600;
+              try { renderer.notifyShieldPop(game.state.row, game.state.col); } catch {}
+              try { renderer.notifyFloat('SHIELD', game.state.row, game.state.col, '#bfe7ff', 900); } catch {}
+            } else {
+              game.state.over = true;
+              game.lavaDeath = true;
+              game.state.caveIn = false;
+              try { renderer.notifyLavaDeath(game.state.row, game.state.col); } catch {}
+              try { ui.toast('The lava caught you'); } catch {}
+              try { onRunEnd(); } catch {}
+            }
+          }
+        }
+      }
+    } catch (e) {
+      noteRenderError(e);
+    }
     rafId = requestAnimationFrame(loop);
   };
   rafId = requestAnimationFrame(loop);
@@ -455,8 +495,6 @@ function goHome() {
   if (chainEl) chainEl.style.display = 'none';
   const glh = $('goalLine');
   if (glh) glh.style.display = 'none';
-  const gbb = $('goalBar');
-  if (gbb) { gbb.style.display = 'none'; gbb.textContent = ''; }
   const lrb = $('legendRunBtn');
   if (lrb) lrb.style.display = 'none';
   refreshHome();
@@ -631,6 +669,9 @@ function startRun(practice) {
       tutorial: false,
       started: false,
       attemptConsumed: false,
+      lavaStartAt: performance.now() + 8000,
+      lavaRow: -6,
+      lavaDeath: false,
     };
     S.run = { date, salt, practice: false, moves: '' };
     persist();
@@ -649,6 +690,9 @@ function startRun(practice) {
       tutorial: false,
       started: false,
       attemptConsumed: false,
+      lavaStartAt: performance.now() + 8000,
+      lavaRow: -6,
+      lavaDeath: false,
     };
     S.run = { date: 'practice', salt: 0, practice: true, moves: '' };
     persist();
@@ -666,11 +710,6 @@ function startRun(practice) {
   const lrb0 = $('legendRunBtn');
   if (lrb0) lrb0.style.display = 'none';
   if (!S.dailyGoal || S.dailyGoal.date !== todayUtc()) S.dailyGoal = { items: 0, date: todayUtc() };
-  const gb = $('goalBar');
-  if (gb) {
-    if ((S.dailyGoal.items || 0) >= 1) { gb.style.display = 'none'; gb.textContent = ''; }
-    else { gb.style.display = 'block'; gb.textContent = 'Goal: use 1 item (' + Math.min(1, (S.dailyGoal.items || 0)) + '/1)'; }
-  }
   const tp2 = $('tutorialPrompt');
   if (tp2) tp2.style.display = 'none';
   const ts = $('tutorialSkip');
@@ -807,6 +846,9 @@ function startMpGame(seed, roomId) {
     tutorial: false,
     started: true,
     attemptConsumed: false,
+    lavaStartAt: performance.now() + 8000,
+    lavaRow: -6,
+    lavaDeath: false,
     multiplayer: true,
     roomId,
     remotePlayers: [],
@@ -1086,11 +1128,6 @@ function applyMove(dir, auto = false) {
       if (!S.dailyGoal) S.dailyGoal = { items: 0, date: todayUtc() };
       if ((S.dailyGoal.items || 0) < 1) S.dailyGoal.items = (S.dailyGoal.items || 0) + 1;
       persist();
-      const gb = $('goalBar');
-      if (gb) {
-        if ((S.dailyGoal.items || 0) >= 1) { gb.style.display = 'none'; gb.textContent = ''; }
-        else { gb.style.display = 'block'; gb.textContent = 'Goal: use 1 item (' + Math.min(1, (S.dailyGoal.items || 0)) + '/1)'; }
-      }
     }
     if (e.type === 'shieldBlock') { try { ui.toast(i18n.t('toast.shieldBlocked')); } catch {} ; try { renderer.notifyShieldPop(game.state.row, game.state.col); } catch {} ; try { renderer.notifyFloat('SHIELD', game.state.row, game.state.col, '#bfe7ff', 900); } catch {} }
     if (e.type === 'blocked') {
@@ -1198,6 +1235,7 @@ function applyMove(dir, auto = false) {
     practice: game.practice,
     moves: encodeMoves(game.moves),
     magnetPulls: Array.isArray(game.magnetPulls) ? game.magnetPulls : [],
+    lavaDeath: !!game.lavaDeath,
   };
   persist();
   // check end: energy depleted OR no legal move remains
@@ -1432,6 +1470,9 @@ function replayRun() {
     tutorial: false,
     started: true,
     attemptConsumed: false,
+    lavaStartAt: performance.now() + 8000,
+    lavaRow: -6,
+    lavaDeath: false,
   };
   mode = 'play';
   ui.showScreen('play');
@@ -1903,6 +1944,9 @@ function startTutorial() {
     tutorial: true,
     started: false,
     attemptConsumed: false,
+    lavaStartAt: performance.now() + 8000,
+    lavaRow: -6,
+    lavaDeath: false,
     tutorialStep: 0,
     tutorialTimer: 0,
   };
@@ -1916,8 +1960,6 @@ function startTutorial() {
   if (gl2) { gl2.style.display = ''; gl2.textContent = i18n.t('goal'); }
   const lrb2 = $('legendRunBtn');
   if (lrb2) lrb2.style.display = 'none';
-  const gbT = $('goalBar');
-  if (gbT) gbT.style.display = 'none';
   renderer.setGame(game);
   renderer.playerVisual.row = game.state.row;
   renderer.playerVisual.col = game.state.col;
@@ -2411,11 +2453,6 @@ function boot() {
   // including a reload in the middle of a run.
   function showGoal() {
     if (!S.dailyGoal || S.dailyGoal.date !== todayUtc()) S.dailyGoal = { items: 0, date: todayUtc() };
-    const gb = $('goalBar');
-    if (gb) {
-      if ((S.dailyGoal.items || 0) >= 1) { gb.style.display = 'none'; gb.textContent = ''; }
-      else { gb.style.display = 'block'; gb.textContent = 'Goal: use 1 item (' + Math.min(1, (S.dailyGoal.items || 0)) + '/1)'; }
-    }
   }
 
   // resume run
@@ -2440,6 +2477,9 @@ function boot() {
         tutorial: false,
         started: true,
         attemptConsumed: false,
+        lavaStartAt: performance.now() + 8000,
+        lavaRow: -6,
+        lavaDeath: false,
       };
       // replay moves
       try {
@@ -2454,6 +2494,7 @@ function boot() {
         }
         while (pi < pulls.length) { magnetPull(game.state, pulls[pi].r, pulls[pi].c); pi++; }
         game.magnetPulls = pulls;
+        game.lavaDeath = !!S.run.lavaDeath;
       } catch {}
       game.attemptConsumed = game.moves.length > 0;
       mode = 'play';
