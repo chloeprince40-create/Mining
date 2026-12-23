@@ -1224,7 +1224,17 @@ function scheduleRockfall(delay) {
           break;
         }
       }
-      if (hit) {
+      if (hit && (game.state.shield || 0) > 0) {
+        // A shield absorbs the falling rock: no energy loss, chain kept.
+        game.state.shield--;
+        try { audio.soundRockfall(); } catch {}
+        try { renderer.notifyShake(); } catch {}
+        haptic(40);
+        try { ui.toast(i18n.t('toast.shieldBlocked')); } catch {}
+        try { renderer.notifyShieldPop(game.state.row, game.state.col); } catch {}
+        try { renderer.notifyFloat('SHIELD', game.state.row, game.state.col, '#bfe7ff', 900); } catch {}
+        updateItemStatus();
+      } else if (hit) {
         game.state.energy = Math.max(0, game.state.energy - (CONFIG.cost.rockfall || 5));
         if (game.state.chain && game.state.chain.len > 0) closeChain(game.state, []);
         try { audio.soundRockfall(); } catch {}
