@@ -1,3 +1,5 @@
+import * as p2p from './p2p.js';
+
 // Backend adapter. The endpoint URL is a config constant.
 export const API = {
   score: '/api/score',
@@ -29,7 +31,8 @@ export function applyConfig(cfg) {
 }
 
 export function mpEnabled() {
-  return backend && !!features.mp;
+  // Multiplayer works peer-to-peer on static hosts; backend feature flag is optional.
+  return p2p.mpEnabled() || (backend && !!features.mp);
 }
 
 async function postJson(url, body) {
@@ -83,11 +86,16 @@ export async function sendEvents(events, pid) {
 
 export async function mpJoin(payload) {
   if (!mpEnabled()) return { ok: false, offline: true, error: 'MP_DISABLED' };
+  if (p2p.mpEnabled()) {
+    if (payload && payload.code) return p2p.joinRoom(payload.code, payload.pid, payload.country);
+    return p2p.createRoom(payload.pid, payload.country);
+  }
   return postJson(API.mpJoin, payload);
 }
 
 export async function mpRoom(roomId, pid) {
   if (!mpEnabled()) return null;
+  if (p2p.mpEnabled()) return p2p.getRoom(roomId, pid);
   const res = await fetch(`${API.mpRoom}?roomId=${encodeURIComponent(roomId)}&pid=${encodeURIComponent(pid)}`, { cache: 'no-store' });
   if (!res.ok) throw new Error(`HTTP_${res.status}`);
   return res.json();
@@ -95,6 +103,7 @@ export async function mpRoom(roomId, pid) {
 
 export async function mpUpdate(payload) {
   if (!mpEnabled()) return { ok: false, offline: true, error: 'MP_DISABLED' };
+  if (p2p.mpEnabled()) return p2p.updateRoom(payload);
   return postJson(API.mpUpdate, payload);
 }
 

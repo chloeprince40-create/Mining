@@ -5,6 +5,7 @@ import { getTile, T, kindOf } from '../engine/gen.js';
 import { COUNTRY_BY_CODE } from '../engine/countries.js';
 import * as store from './store.js';
 import * as net from './net.js';
+import * as p2p from './p2p.js';
 import * as share from './share.js';
 import * as audio from './audio.js';
 import * as ui from './ui.js';
@@ -782,6 +783,12 @@ function startMpPolling() {
     if (!mpRoomId) return;
     try {
       const data = await net.mpRoom(mpRoomId, S.pid);
+      if (data && data.remoteLeft) {
+        try { cancelMp(); } catch {}
+        try { ui.toast('Other player left'); } catch {}
+        try { goHome(); } catch {}
+        return;
+      }
       if (!data || !data.room) return;
       const room = data.room;
       const members = data.members || [];
@@ -2225,7 +2232,7 @@ function boot() {
       triggerUpdateRequired(true);
       return;
     }
-    setupMpVisibility(!!(cfg.features && cfg.features.mp));
+    setupMpVisibility(net.mpEnabled());
   })();
 
   if ('serviceWorker' in navigator) {
@@ -2374,6 +2381,14 @@ function boot() {
   if (mpCancelBtn) { mpCancelBtn.addEventListener('click', () => { cancelMp(); goHome(); }); }
   const mpAgainBtn = $('mpAgainBtn');
   if (mpAgainBtn) { mpAgainBtn.addEventListener('click', handleMultiplayer); }
+  try { setupMpVisibility(net.mpEnabled()); } catch {}
+  try {
+    p2p.onRemoteLeave(() => {
+      try { cancelMp(); } catch {}
+      try { ui.toast('Other player left'); } catch {}
+      try { goHome(); } catch {}
+    });
+  } catch {}
   const resumeBtn = $('resumeBtn');
   if (resumeBtn) {
     resumeBtn.addEventListener('click', () => { resumeGame(); });

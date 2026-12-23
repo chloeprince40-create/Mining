@@ -209,7 +209,6 @@ html,body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-sy
     </div>
   </div>
   <div id="roomStrip"></div>
-  <div id="tutorialPrompt"></div>
   <button id="tutorialSkip" class="btn" data-i18n="home.skip" style="position:fixed;top:10px;right:12px;z-index:7;display:none;font-size:16px;padding:8px 12px">Skip</button>
 
   <!-- Home -->
@@ -431,8 +430,8 @@ html,body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-sy
   </div>
 </div>
 <div id="toast"></div>
-<div id="scoreHint" style="position:fixed;inset:0;display:flex;align-items:flex-end;justify-content:center;padding-bottom:74px;z-index:25;pointer-events:none"></div>
 <div id="hand"></div>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script type="module">import('/app.2c8e4e69f6.js').catch(e=>console.error('app load failed',e));</script>
 </body>
 </html>
