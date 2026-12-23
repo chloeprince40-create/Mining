@@ -1044,10 +1044,13 @@ function applyMove(dir, auto = false) {
   const before = { row: game.state.row, col: game.state.col };
   const ev = step(game.state, dir);
   if (!ev || ev.length === 0) return;
-  // notify renderer move
-  const after = { row: game.state.row, col: game.state.col };
-  if (before.row !== after.row || before.col !== after.col) {
-    renderer.notifyMove(before.row, before.col, after.row, after.col);
+  // notify renderer move (one pop per tile dug; speed digs two)
+  let _pr = before.row, _pc = before.col;
+  for (const _e of ev) {
+    if (_e.type === 'move' && (_pr !== _e.row || _pc !== _e.col)) {
+      try { renderer.notifyMove(_pr, _pc, _e.row, _e.col); } catch {}
+      _pr = _e.row; _pc = _e.col;
+    }
   }
   // audio/haptics based on events
   let shook = false;

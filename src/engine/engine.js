@@ -82,13 +82,10 @@ function endIfDrained(state, events) {
   return false;
 }
 
-// step(state, dir) mutates the state and returns the events of this move.
-// dir: 0 = left, 1 = right, 2 = down.
-export function step(state, dir) {
+// oneTile(state, dir, fast) mutates state for a single tile dig and returns its events.
+function oneTile(state, dir, fast) {
   const events = [];
   if (state.over) return events;
-  if (dir !== 0 && dir !== 1 && dir !== 2) return events;
-
   let nr = state.row;
   let nc = state.col;
   if (dir === 0) nc--;
@@ -116,11 +113,13 @@ export function step(state, dir) {
   }
 
   // Rocks take 2-4 hits. Each hit costs energy; the miner stays put until it breaks.
+  // With speed active, a single hit counts as two hits.
   if (tile === T.ROCK || tile === T.HARDROCK) {
     let hits = state.rockHits.get(key) || 0;
     const hp = rockHpAt(state.seed, nr, nc) + (tile === T.HARDROCK ? 2 : 0);
     state.energy -= CONFIG.cost.rock;
-    hits++;
+    const add = fast ? 2 : 1;
+    hits = Math.min(hp, hits + add);
     events.push({ type: 'rockHit', hits, hp });
     if (hits < hp) {
       state.rockHits.set(key, hits);
@@ -159,7 +158,13 @@ export function step(state, dir) {
     }
     if (cleared > 0) events.push({ type: 'bombClear', count: cleared });
   }
-  if (tile === T.SPEEDPICK) { state.speedPick = (state.speedPick || 0) + 1; events.push({ type: 'speedPick' }); }
+  if (tile === T.SPEEDPICK) {
+    state.speedPick = (state.speedPick || 0) + 1;
+    events.push({ type: 'speedPick' });
+    // Speed lasts for a fixed number of following moves (deterministic, replayable).
+    const dur = (CONFIG && CONFIG.speedPickMoves) ? CONFIG.speedPickMoves : 8;
+    state.fastUntil = (state.moves.length + 1) + dur;
+  }
 
   state.mined.add(key);
   state.row = nr;
@@ -185,7 +190,7 @@ export function step(state, dir) {
     events.push({ type: 'milestone', depth: state.depth, bonus });
   }
 
-  // 3. Energy cost. Rocks in the top zone cost 1 energy per hit.
+  // 3. Energy cost.
   let cost = CONFIG.cost[kindOf(tile)] || 1;
   if ((tile === T.ROCK || tile === T.HARDROCK) && zoneFor(nr) === 0) cost = 1;
   state.energy -= cost;
@@ -221,7 +226,6 @@ export function step(state, dir) {
       events.push({ type: 'rockfall' });
     }
   } else if (tile === T.BATTERY) {
-
     state.energy = Math.min(CONFIG.energyMax, state.energy + CONFIG.batteryGain);
     events.push({ type: 'battery' });
   }
@@ -229,6 +233,28 @@ export function step(state, dir) {
   if (state.magnetMoves && state.magnetMoves > 0) state.magnetMoves--;
   // 5. End check. The battery effect runs before this check.
   endIfDrained(state, events);
+  return events;
+}
+
+// step(state, dir) mutates the state and returns the events of this move.
+// dir: 0 = left, 1 = right, 2 = down.
+// With speed active, one step digs up to two tiles in the same direction.
+export function step(state, dir, fastOverride) {
+  const events = [];
+  if (state.over) return events;
+  if (dir !== 0 && dir !== 1 && dir !== 2) return events;
+  const fast = (fastOverride === undefined)
+    ? (state.fastUntil !== undefined && state.moves.length < state.fastUntil)
+    : !!fastOverride;
+  let moved = true;
+  let guard = 0;
+  while (moved && guard < (fast ? 2 : 1)) {
+    guard++;
+    const ev = oneTile(state, dir, fast);
+    events.push(...ev);
+    moved = ev.some((e) => e.type === 'move');
+    if (state.over) break;
+  }
   return events;
 }
 
