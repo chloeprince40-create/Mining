@@ -983,8 +983,8 @@ function applyMove(dir, auto = false) {
         zb.style.opacity = '1';
         zb.style.display = 'block';
         clearTimeout(zoneBannerTimer);
-        zoneBannerTimer = setTimeout(() => { if (zb) { zb.style.opacity = '0'; } }, 1600);
-        setTimeout(() => { if (zb && zb.style.opacity === '0') zb.style.display = 'none'; }, 2200);
+        zoneBannerTimer = setTimeout(() => { if (zb) { zb.style.opacity = '0'; } }, 2000);
+        setTimeout(() => { if (zb && zb.style.opacity === '0') zb.style.display = 'none'; }, 2600);
       }
     }
     if (e.type === 'shield') { try { ui.toast(i18n.t('toast.shield')); } catch {} ; try { audio.soundPickup(); } catch {} }
