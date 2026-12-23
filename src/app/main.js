@@ -240,6 +240,38 @@ function resumeGame() {
   }
 }
 
+function homeFromPause() {
+  if (!game) { goHome(); return; }
+  // save current progress like applyMove does
+  try {
+    if (game.moves.length > 0 && !game.practice && !game.tutorial && game.attemptConsumed) {
+      const date = game.date;
+      const day = S.days[date];
+      if (day && day.attempts.length > 0) {
+        const last = day.attempts[day.attempts.length - 1];
+        last.moves = encodeMoves(game.moves);
+        last.score = game.state.score;
+        last.depth = game.state.depth;
+        last.longest = game.state.longest;
+        day.best = Math.max(day.best || 0, game.state.score);
+      }
+    }
+    S.run = {
+      date: game.practice ? 'practice' : game.date,
+      salt: game.practice ? 0 : game.salt,
+      practice: game.practice,
+      moves: encodeMoves(game.moves),
+      magnetPulls: Array.isArray(game.magnetPulls) ? game.magnetPulls : [],
+    };
+    persist();
+  } catch {}
+  // stop timers/warnings/sounds
+  try { pauseGame(); } catch {}
+  // close multiplayer room with leave message
+  try { if (mpRoomId) { try { net.mpUpdate({ roomId: mpRoomId, pid: S.pid, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, chain: game.state.longest || 0, alive: false, row: game.state.row, col: game.state.col }); } catch {} } } catch {}
+  goHome();
+}
+
 function startLoop() {
   if (rafId) return;
   lastTick = performance.now();
@@ -2181,74 +2213,138 @@ function openMinerPicker() {
   const overlay = $('minerPickerOverlay');
   if (!overlay) return;
   overlay.style.display = 'flex';
-  const defaults = { skin:'#f2d6b3', suit:'#4a74b8', suitDark:'#24457a', helmet:'#ffe06a', helmetDark:'#e0a800', lamp:'#fff9d6', lampCore:'#ffde5c' };
+  const defaults = { skin:'#f2d6b3', suit:'#4a74b8', suitDark:'#24457a', helmet:'#ffe06a', helmetDark:'#e0a800', lamp:'#fff9d6', lampCore:'#ffde5c', hatStyle:'hardhat', pickaxe:'iron' };
   const draft = JSON.parse(JSON.stringify(S.colors || defaults));
-  const preview = $('minerPreview');
-  preview.innerHTML = '';
-  const pcvs = document.createElement('canvas');
-  pcvs.width = 120; pcvs.height = 120;
-  pcvs.style.borderRadius = '8px';
-  preview.appendChild(pcvs);
-  const pr = new Renderer(pcvs);
-  pr.T = 40; pr.cssW = 120; pr.cssH = 120; pr.camY = 0;
-  function refreshPreview() {
-    const ctx = pcvs.getContext('2d');
-    ctx.clearRect(0,0,120,120);
-    ctx.fillStyle = '#1a120e'; ctx.fillRect(0,0,120,120);
-    pr.drawMiner(1, 1.5, draft, performance.now(), { isOpponent:false, opacity:1, digging:false, speedActive:false });
+  if (!draft.hatStyle) draft.hatStyle = 'hardhat';
+  if (!draft.pickaxe) draft.pickaxe = 'iron';
+  // stage canvas
+  const stage = $('minerStage');
+  if (stage) stage.innerHTML = '';
+  const scvs = document.createElement('canvas');
+  scvs.width = 220; scvs.height = 160;
+  scvs.style.display = 'block'; scvs.style.margin = '0 auto';
+  if (stage) stage.appendChild(scvs);
+  const sr = new Renderer(scvs);
+  sr.T = 48; sr.cssW = 220; sr.cssH = 160; sr.camY = 0;
+  let stageAnim = null;
+  function refreshStage() {
+    const ctx = scvs.getContext('2d');
+    ctx.clearRect(0,0,220,160);
+    // lit stage
+    const g = ctx.createRadialGradient(110, 90, 10, 110, 90, 120);
+    g.addColorStop(0, 'rgba(245,197,24,0.18)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = '#1a120e'; ctx.fillRect(0,0,220,160);
+    ctx.fillStyle = g; ctx.fillRect(0,0,220,160);
+    // rock ledge
+    ctx.fillStyle = '#3a2e24'; ctx.fillRect(40, 118, 140, 18);
+    ctx.fillStyle = '#2a1e16'; ctx.fillRect(40, 136, 140, 6);
+    sr.minerColors = draft;
+    sr.drawMiner(1, 2.2, draft, performance.now(), { isOpponent:false, opacity:1, digging:false, speedActive:false });
   }
+  refreshStage();
+  stageAnim = setInterval(refreshStage, 60);
+  scvs.addEventListener('click', () => { try { audio.soundPickup && audio.soundPickup(); } catch {} });
+
   const container = $('minerSwatches');
   container.innerHTML = '';
-  function makeRow(labelKey, draftKey, colors) {
+  const mkLabel = (txt) => { const d = document.createElement('div'); d.textContent = txt; d.style.fontSize = '13px'; d.style.fontWeight = '700'; d.style.color = '#f5e6c8'; d.style.margin = '10px 0 4px'; d.style.display = 'flex'; d.style.alignItems = 'center'; d.style.gap = '6px'; return d; };
+  const mkRow = (items, selectedFn, onSelect, renderBtn) => {
     const row = document.createElement('div');
-    row.style.marginBottom = '6px';
-    const lbl = document.createElement('div');
-    lbl.textContent = i18n.t(labelKey); lbl.style.fontSize = '12px'; lbl.style.marginBottom = '4px'; lbl.style.fontWeight = '700';
-    row.appendChild(lbl);
-    const sw = document.createElement('div');
-    sw.style.display = 'flex'; sw.style.gap = '6px'; sw.style.flexWrap = 'wrap';
-    for (const c of colors) {
+    row.style.display = 'flex'; row.style.gap = '8px'; row.style.flexWrap = 'wrap';
+    for (const it of items) {
       const b = document.createElement('button');
-      b.style.width = '28px'; b.style.height = '28px'; b.style.borderRadius = '50%';
-      b.style.background = c; b.style.border = '2px solid #555'; b.style.cursor = 'pointer'; b.style.padding = '0';
-      b.addEventListener('click', () => { draft[draftKey] = c; refreshPreview(); });
-      sw.appendChild(b);
+      b.style.minWidth = '44px'; b.style.minHeight = '44px'; b.style.borderRadius = '10px';
+      b.style.border = '2px solid #5a4a3e'; b.style.background = '#2a1e16'; b.style.color = '#f5e6c8';
+      b.style.cursor = 'pointer'; b.style.padding = '4px'; b.style.display = 'flex'; b.style.flexDirection = 'column';
+      b.style.alignItems = 'center'; b.style.justifyContent = 'center'; b.style.gap = '2px'; b.style.fontSize = '11px';
+      b.style.position = 'relative';
+      renderBtn(b, it);
+      const sel = selectedFn(it);
+      if (sel) { b.style.borderColor = '#f5c518'; b.style.boxShadow = '0 0 0 2px #f5c518'; }
+      // tick
+      if (sel) {
+        const tick = document.createElement('span');
+        tick.textContent = '✓'; tick.style.position = 'absolute'; tick.style.top = '2px'; tick.style.right = '4px';
+        tick.style.color = '#f5c518'; tick.style.fontWeight = '700'; tick.style.fontSize = '12px';
+        b.appendChild(tick);
+      }
+      b.addEventListener('click', () => { onSelect(it); refreshStage(); rebuild(); });
+      row.appendChild(b);
     }
-    row.appendChild(sw);
     return row;
-  }
-  container.appendChild(makeRow('miner.helmet', 'helmet', HELMET_COLORS));
-  container.appendChild(makeRow('miner.suit', 'suit', SUIT_COLORS));
-  container.appendChild(makeRow('miner.skin', 'skin', SKIN_COLORS));
-  // presets
-  const presetRow = document.createElement('div');
-  presetRow.style.marginTop = '8px';
-  const pl = document.createElement('div'); pl.textContent = i18n.t('miner.preset'); pl.style.fontSize = '12px'; pl.style.marginBottom = '4px'; pl.style.fontWeight = '700';
-  presetRow.appendChild(pl);
-  const psw = document.createElement('div'); psw.style.display = 'flex'; psw.style.gap = '6px'; psw.style.flexWrap = 'wrap';
-  const presets = [
-    { name: 'Default', colors: { skin:'#f2d6b3', suit:'#4a74b8', suitDark:'#24457a', helmet:'#ffe06a', helmetDark:'#e0a800', lamp:'#fff9d6', lampCore:'#ffde5c' } },
-    { name: 'Red', colors: { skin:'#f2d6b3', suit:'#e4572e', suitDark:'#a8321a', helmet:'#ff6b6b', helmetDark:'#c0392b', lamp:'#fff9d6', lampCore:'#ffde5c' } },
-    { name: 'Green', colors: { skin:'#f2d6b3', suit:'#27ae60', suitDark:'#1e8449', helmet:'#7cff6b', helmetDark:'#27ae60', lamp:'#fff9d6', lampCore:'#ffde5c' } },
-    { name: 'Purple', colors: { skin:'#f2d6b3', suit:'#8e44ad', suitDark:'#6c3483', helmet:'#c084fc', helmetDark:'#7d3c98', lamp:'#fff9d6', lampCore:'#ffde5c' } },
-  ];
-  for (const prs of presets) {
-    const b = document.createElement('button'); b.className = 'btn'; b.textContent = prs.name; b.style.fontSize = '11px'; b.style.padding = '4px 8px';
-    b.addEventListener('click', () => { Object.assign(draft, prs.colors); refreshPreview(); });
-    psw.appendChild(b);
-  }
-  presetRow.appendChild(psw);
-  container.appendChild(presetRow);
-  refreshPreview();
+  };
+
+  let rebuild = () => {
+    container.innerHTML = '';
+    // Hat style
+    container.appendChild(mkLabel(i18n.t('miner.hatStyle')));
+    const hatStyles = [
+      { v:'hardhat', icon:'🪖', t:'Hard hat' },
+      { v:'beanie', icon:'🧶', t:'Beanie' },
+      { v:'cap', icon:'🧢', t:'Cap' },
+      { v:'bandana', icon:'🟥', t:'Bandana' },
+    ];
+    container.appendChild(mkRow(hatStyles, (it)=>draft.hatStyle===it.v, (it)=>{ draft.hatStyle=it.v; }, (b,it)=>{ b.innerHTML = '<span style="font-size:20px">'+it.icon+'</span><span>'+it.t+'</span>'; } ));
+    // Hat colour
+    container.appendChild(mkLabel(i18n.t('miner.hatColor')));
+    const hatCols = ['#ffe06a','#ff6b6b','#6bcfff','#7cff6b','#c084fc','#ff9f43','#ffffff','#2d2d2d'];
+    container.appendChild(mkRow(hatCols.map(c=>({v:c})), (it)=>draft.helmet===it.v, (it)=>{ draft.helmet=it.v; draft.helmetDark=it.v; }, (b,it)=>{ const sw=document.createElement('span'); sw.style.width='24px'; sw.style.height='24px'; sw.style.borderRadius='50%'; sw.style.background=it.v; sw.style.display='inline-block'; b.appendChild(sw); } ));
+    // Suit colour
+    container.appendChild(mkLabel(i18n.t('miner.suitColor')));
+    const suitCols = ['#4a74b8','#2e86de','#e4572e','#27ae60','#8e44ad','#d35400','#1a1a1a','#f5f5f5'];
+    const suitDarkMap = {'#4a74b8':'#24457a','#2e86de':'#1b5fa0','#e4572e':'#a8321a','#27ae60':'#1e8449','#8e44ad':'#6c3483','#d35400':'#9c3d00','#1a1a1a':'#000000','#f5f5f5':'#cfcfcf'};
+    container.appendChild(mkRow(suitCols.map(c=>({v:c})), (it)=>draft.suit===it.v, (it)=>{ draft.suit=it.v; draft.suitDark=suitDarkMap[it.v]||it.v; }, (b,it)=>{ const sw=document.createElement('span'); sw.style.width='24px'; sw.style.height='24px'; sw.style.borderRadius='50%'; sw.style.background=it.v; sw.style.display='inline-block'; b.appendChild(sw); } ));
+    // Skin tone
+    container.appendChild(mkLabel(i18n.t('miner.skinTone')));
+    const skinCols = ['#f2d6b3','#d4a574','#8d5524','#3b2211'];
+    container.appendChild(mkRow(skinCols.map(c=>({v:c})), (it)=>draft.skin===it.v, (it)=>{ draft.skin=it.v; }, (b,it)=>{ const sw=document.createElement('span'); sw.style.width='24px'; sw.style.height='24px'; sw.style.borderRadius='50%'; sw.style.background=it.v; sw.style.display='inline-block'; b.appendChild(sw); } ));
+    // Pickaxe
+    container.appendChild(mkLabel(i18n.t('miner.pickaxe')));
+    const picks = [
+      { v:'iron', icon:'⛏️', t:'Iron', col:'#d8d8d8' },
+      { v:'gold', icon:'⛏️', t:'Gold', col:'#ffd700' },
+      { v:'crystal', icon:'⛏️', t:'Crystal', col:'#bfe7ff' },
+    ];
+    container.appendChild(mkRow(picks, (it)=>draft.pickaxe===it.v, (it)=>{ draft.pickaxe=it.v; }, (b,it)=>{ b.innerHTML = '<span style="font-size:20px;color:'+it.col+'">'+it.icon+'</span><span>'+it.t+'</span>'; } ));
+    // Lamp glow
+    container.appendChild(mkLabel(i18n.t('miner.lampGlow')));
+    const glows = [
+      { v:'warm', t:'Warm', lamp:'#fff9d6', core:'#ffde5c' },
+      { v:'white', t:'White', lamp:'#ffffff', core:'#e8f4ff' },
+      { v:'cyan', t:'Cyan', lamp:'#bfe7ff', core:'#00e5ff' },
+      { v:'pink', t:'Pink', lamp:'#ffd6f0', core:'#ff4fd8' },
+    ];
+    container.appendChild(mkRow(glows, (it)=>draft.lampCore===it.core, (it)=>{ draft.lamp=it.lamp; draft.lampCore=it.core; }, (b,it)=>{ const sw=document.createElement('span'); sw.style.width='24px'; sw.style.height='24px'; sw.style.borderRadius='50%'; sw.style.background=it.core; sw.style.display='inline-block'; sw.style.boxShadow='0 0 8px '+it.core; b.appendChild(sw); b.innerHTML += '<span>'+it.t+'</span>'; } ));
+    // presets
+    container.appendChild(mkLabel(i18n.t('miner.presets')));
+    const presetRow = document.createElement('div');
+    presetRow.style.display = 'flex'; presetRow.style.gap = '6px'; presetRow.style.flexWrap = 'wrap';
+    const presets = [
+      { name: 'Default', colors: { skin:'#f2d6b3', suit:'#4a74b8', suitDark:'#24457a', helmet:'#ffe06a', helmetDark:'#e0a800', lamp:'#fff9d6', lampCore:'#ffde5c', hatStyle:'hardhat', pickaxe:'iron' } },
+      { name: 'Red', colors: { skin:'#f2d6b3', suit:'#e4572e', suitDark:'#a8321a', helmet:'#ff6b6b', helmetDark:'#c0392b', lamp:'#fff9d6', lampCore:'#ffde5c', hatStyle:'hardhat', pickaxe:'iron' } },
+      { name: 'Green', colors: { skin:'#f2d6b3', suit:'#27ae60', suitDark:'#1e8449', helmet:'#7cff6b', helmetDark:'#27ae60', lamp:'#fff9d6', lampCore:'#ffde5c', hatStyle:'beanie', pickaxe:'crystal' } },
+      { name: 'Purple', colors: { skin:'#f2d6b3', suit:'#8e44ad', suitDark:'#6c3483', helmet:'#c084fc', helmetDark:'#7d3c98', lamp:'#e8f4ff', lampCore:'#00e5ff', hatStyle:'cap', pickaxe:'gold' } },
+    ];
+    for (const prs of presets) {
+      const b = document.createElement('button'); b.className = 'btn'; b.textContent = prs.name; b.style.fontSize = '12px'; b.style.padding = '6px 10px'; b.style.minHeight = '36px';
+      b.addEventListener('click', () => { Object.assign(draft, prs.colors); refreshStage(); rebuild(); });
+      presetRow.appendChild(b);
+    }
+    container.appendChild(presetRow);
+  };
+  rebuild();
+  refreshStage();
+
   const title = $('minerPickerTitle');
   if (title) title.textContent = i18n.t('miner.title');
   const cancelBtn = $('minerPickerCancel');
-  if (cancelBtn) { cancelBtn.textContent = i18n.t('miner.cancel'); cancelBtn.onclick = () => { overlay.style.display = 'none'; }; }
+  if (cancelBtn) { cancelBtn.textContent = i18n.t('miner.cancel'); cancelBtn.onclick = () => { if (stageAnim) clearInterval(stageAnim); overlay.style.display = 'none'; }; }
   const saveBtn = $('minerPickerSave');
   if (saveBtn) { saveBtn.textContent = i18n.t('miner.save'); saveBtn.onclick = () => {
     S.colors = draft;
     persist();
     if (renderer) renderer.minerColors = S.colors;
+    if (stageAnim) clearInterval(stageAnim);
     overlay.style.display = 'none';
   }; }
 }
@@ -2492,6 +2588,10 @@ function boot() {
   const resumeBtn = $('resumeBtn');
   if (resumeBtn) {
     resumeBtn.addEventListener('click', () => { resumeGame(); });
+  }
+  const pauseHomeBtn = $('pauseHomeBtn');
+  if (pauseHomeBtn) {
+    pauseHomeBtn.addEventListener('click', () => { homeFromPause(); });
   }
   const soundBtn = $('soundBtn');
   if (soundBtn) {

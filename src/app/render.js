@@ -958,10 +958,13 @@ export class Renderer {
           ctx.font = 'bold ' + Math.max(10, Math.floor(T * 0.28)) + 'px system-ui';
           ctx.textAlign = 'right';
           ctx.textBaseline = 'bottom';
-          ctx.fillStyle = 'rgba(0,0,0,0.55)';
+          ctx.fillStyle = 'rgba(20,15,10,0.78)';
           const bw = (ctx.measureText ? ctx.measureText(badge).width : badge.length * 7) + 6;
           ctx.fillRect(x + T - bw - 3, y + T - Math.max(14, T * 0.32) - 2, bw, Math.max(14, T * 0.3));
-          ctx.fillStyle = '#ffd86a';
+          ctx.strokeStyle = 'rgba(90,74,62,0.9)';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(x + T - bw - 3, y + T - Math.max(14, T * 0.32) - 2, bw, Math.max(14, T * 0.3));
+          ctx.fillStyle = '#e8d8b0';
           ctx.fillText(badge, x + T - 5, y + T - 3);
           ctx.restore();
         }
@@ -1279,7 +1282,7 @@ export class Renderer {
         const accent = pickContrastAccent(this.minerColors, rp.colors);
         const cols = rp.colors || {};
         const close = colorDist((this.minerColors && this.minerColors.suit) || '#4a74b8', cols.suit || '#4a74b8') < 90;
-        const merged = { skin: cols.skin, suit: cols.suit, suitDark: cols.suitDark, helmet: close ? accent : cols.helmet, helmetDark: close ? accent : cols.helmetDark, lamp: close ? accent : cols.lamp, lampCore: cols.lampCore };
+        const merged = { skin: cols.skin, suit: cols.suit, suitDark: cols.suitDark, helmet: close ? accent : cols.helmet, helmetDark: close ? accent : cols.helmetDark, lamp: close ? accent : cols.lamp, lampCore: cols.lampCore, hatStyle: cols.hatStyle, pickaxe: cols.pickaxe };
         // fill defaults
         if (!merged.skin) merged.skin = '#f2d6b3';
         if (!merged.suit) merged.suit = '#4a74b8';
@@ -1288,6 +1291,8 @@ export class Renderer {
         if (!merged.helmetDark) merged.helmetDark = '#e0a800';
         if (!merged.lamp) merged.lamp = '#fff9d6';
         if (!merged.lampCore) merged.lampCore = '#ffde5c';
+        if (!merged.hatStyle) merged.hatStyle = 'hardhat';
+        if (!merged.pickaxe) merged.pickaxe = 'iron';
         this.drawMiner(rr, cc, merged, now, { isOpponent: true, opacity: 0.75, ringColor: accent, digging: false, speedActive: false });
       }
     }
@@ -1466,6 +1471,7 @@ export class Renderer {
     const helmetDark = colors.helmetDark || '#e0a800';
     const lamp = colors.lamp || '#fff9d6';
     const lampCore = colors.lampCore || '#ffde5c';
+    const pickaxe = (colors && colors.pickaxe) ? colors.pickaxe : 'iron';
     const m = T * 0.44;
     const pxRaw = pc * T + T / 2;
     // keep the miner (and his pickaxe) fully inside the board at edge columns
@@ -1615,19 +1621,44 @@ export class Renderer {
     ctx.fillStyle = 'rgba(235,120,120,0.28)';
     ctx.beginPath(); ctx.arc(-m*0.28, -m*0.38, m*0.09, 0, Math.PI*2); ctx.fill();
     ctx.beginPath(); ctx.arc(m*0.28, -m*0.38, m*0.09, 0, Math.PI*2); ctx.fill();
-    // helmet
-    const hg = ctx.createLinearGradient(-m*0.4, -m*0.95, m*0.4, -m*0.5);
-    hg.addColorStop(0,helmet); hg.addColorStop(1,helmetDark);
-    ctx.fillStyle = hg;
-    ctx.beginPath(); ctx.arc(0, -m*0.74, m*0.46, Math.PI, 0); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = helmet;
-    br(-m*0.54, -m*0.76, m*1.08, m*0.16, 4);
-    ctx.strokeStyle = 'rgba(20,12,8,0.92)'; ctx.lineWidth = Math.max(1.8, T * 0.05);
-    if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(-m*0.54, -m*0.76, m*1.08, m*0.16, 4); ctx.stroke(); }
-    ctx.strokeStyle = 'rgba(20,12,8,0.92)'; ctx.lineWidth = Math.max(1.8, T * 0.05);
-    ctx.beginPath(); ctx.arc(0, -m*0.74, m*0.46, Math.PI, 0); ctx.stroke();
-    ctx.strokeStyle = helmetDark; ctx.lineWidth = 1.2;
-    ctx.beginPath(); ctx.arc(0, -m*0.74, m*0.46, Math.PI, 0); ctx.stroke();
+    // hat / helmet style
+    const hatStyle = (colors && colors.hatStyle) ? colors.hatStyle : 'hardhat';
+    if (hatStyle === 'beanie') {
+      const bg = ctx.createLinearGradient(-m*0.4, -m*0.95, m*0.4, -m*0.5);
+      bg.addColorStop(0, helmet); bg.addColorStop(1, helmetDark);
+      ctx.fillStyle = bg;
+      ctx.beginPath(); ctx.arc(0, -m*0.74, m*0.42, Math.PI, 0); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = helmetDark;
+      br(-m*0.46, -m*0.78, m*0.92, m*0.14, 4);
+      ctx.strokeStyle = 'rgba(20,12,8,0.92)'; ctx.lineWidth = Math.max(1.5, T*0.04); ctx.stroke();
+    } else if (hatStyle === 'cap') {
+      const bg = ctx.createLinearGradient(-m*0.4, -m*0.95, m*0.4, -m*0.5);
+      bg.addColorStop(0, helmet); bg.addColorStop(1, helmetDark);
+      ctx.fillStyle = bg;
+      ctx.beginPath(); ctx.arc(0, -m*0.74, m*0.4, Math.PI, Math.PI*0.15); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = helmet;
+      br(-m*0.62, -m*0.78, m*1.24, m*0.16, 4);
+      ctx.strokeStyle = 'rgba(20,12,8,0.92)'; ctx.lineWidth = Math.max(1.5, T*0.04); ctx.stroke();
+    } else if (hatStyle === 'bandana') {
+      ctx.fillStyle = helmet;
+      br(-m*0.56, -m*0.86, m*1.12, m*0.22, 6);
+      ctx.fillStyle = helmetDark;
+      br(-m*0.06, -m*0.86, m*0.12, m*0.22, 2);
+      ctx.strokeStyle = 'rgba(20,12,8,0.92)'; ctx.lineWidth = Math.max(1.5, T*0.04); ctx.stroke();
+    } else {
+      const hg = ctx.createLinearGradient(-m*0.4, -m*0.95, m*0.4, -m*0.5);
+      hg.addColorStop(0,helmet); hg.addColorStop(1,helmetDark);
+      ctx.fillStyle = hg;
+      ctx.beginPath(); ctx.arc(0, -m*0.74, m*0.46, Math.PI, 0); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = helmet;
+      br(-m*0.54, -m*0.76, m*1.08, m*0.16, 4);
+      ctx.strokeStyle = 'rgba(20,12,8,0.92)'; ctx.lineWidth = Math.max(1.8, T * 0.05);
+      if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(-m*0.54, -m*0.76, m*1.08, m*0.16, 4); ctx.stroke(); }
+      ctx.strokeStyle = 'rgba(20,12,8,0.92)'; ctx.lineWidth = Math.max(1.8, T * 0.05);
+      ctx.beginPath(); ctx.arc(0, -m*0.74, m*0.46, Math.PI, 0); ctx.stroke();
+      ctx.strokeStyle = helmetDark; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(0, -m*0.74, m*0.46, Math.PI, 0); ctx.stroke();
+    }
     // lamp
     ctx.shadowColor = 'rgba(255,247,214,0.95)'; ctx.shadowBlur = T * 0.5;
     ctx.fillStyle = lamp; ctx.beginPath(); ctx.arc(0, -m*0.9, m*0.13, 0, Math.PI*2); ctx.fill();
@@ -1641,7 +1672,8 @@ export class Renderer {
     ctx.rotate(pickAngle);
     ctx.strokeStyle = '#7a5630'; ctx.lineWidth = 3; ctx.lineCap='round';
     ctx.beginPath(); ctx.moveTo(0, m*0.15); ctx.lineTo(m*0.05, -m*0.66); ctx.stroke();
-    ctx.fillStyle = '#d8d8d8';
+    const pickHeadColor = pickaxe === 'gold' ? '#ffd700' : (pickaxe === 'crystal' ? '#bfe7ff' : '#d8d8d8');
+    ctx.fillStyle = pickHeadColor;
     ctx.beginPath();
     ctx.moveTo(-m*0.28, -m*0.72); ctx.lineTo(m*0.34, -m*0.72); ctx.lineTo(m*0.42, -m*0.56); ctx.lineTo(m*0.06, -m*0.44);
     ctx.lineTo(-m*0.06, -m*0.44); ctx.lineTo(-m*0.38, -m*0.56); ctx.closePath(); ctx.fill();

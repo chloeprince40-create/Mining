@@ -32,7 +32,7 @@ function defaults() {
     run: null,
     pending: [],
     record: { bestScore: 0, bestDepth: 0, bestChain: 0, vsWins: 0, vsLosses: 0 },
-    colors: { skin: '#f2d6b3', suit: '#4a74b8', suitDark: '#24457a', helmet: '#ffe06a', helmetDark: '#e0a800', lamp: '#fff9d6', lampCore: '#ffde5c' },
+    colors: { skin: '#f2d6b3', suit: '#4a74b8', suitDark: '#24457a', helmet: '#ffe06a', helmetDark: '#e0a800', lamp: '#fff9d6', lampCore: '#ffde5c', hatStyle: 'hardhat', pickaxe: 'iron' },
   };
 }
 
@@ -106,6 +106,8 @@ function sanitize(raw) {
       helmetDark: hex(c.helmetDark, out.colors.helmetDark),
       lamp: hex(c.lamp, out.colors.lamp),
       lampCore: hex(c.lampCore, out.colors.lampCore),
+      hatStyle: ['hardhat','beanie','cap','bandana'].includes(c.hatStyle) ? c.hatStyle : out.colors.hatStyle,
+      pickaxe: ['iron','gold','crystal'].includes(c.pickaxe) ? c.pickaxe : out.colors.pickaxe,
     };
   }
   return out;
