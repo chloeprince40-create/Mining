@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#1a1410">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/icon-192.png">
+<link rel="canonical" href="https://vein-7uzt2z.freebuff.site/">
+<title>VEIN — The Daily Mine</title>
+<meta name="description" content="VEIN is a free daily mining puzzle. One mine a day, three tries. Dig left, right or down, chain matching gems, manage your energy, and see how you rank against your country. No download, plays in your browser.">
+<meta name="keywords" content="daily puzzle, browser game, mining game, free puzzle game, logic puzzle, wordle alternative, daily mine, gem chain, VEIN">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="VEIN">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="VEIN — The Daily Mine">
+<meta property="og:description" content="Dig today's mine. Chain gems. Beat your country. One thumb, three tries a day.">
+<meta property="og:url" content="https://vein-7uzt2z.freebuff.site/">
+<meta property="og:image" content="https://vein-7uzt2z.freebuff.site/icons/icon-512.png">
+<meta property="og:image:alt" content="VEIN app icon">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="VEIN — The Daily Mine">
+<meta name="twitter:description" content="Dig today's mine. Chain gems. Beat your country.">
+<meta name="twitter:image" content="https://vein-7uzt2z.freebuff.site/icons/icon-512.png">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "VEIN — The Daily Mine",
+  "url": "https://vein-7uzt2z.freebuff.site/",
+  "applicationCategory": "GameApplication",
+  "operatingSystem": "Any",
+  "browserRequirements": "Requires JavaScript",
+  "description": "A free daily mining puzzle. One mine a day, three tries. Dig left, right or down, chain matching gems, manage your energy, and rank against your country.",
+  "inLanguage": ["en", "es", "pt-BR", "fr"],
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "image": "https://vein-7uzt2z.freebuff.site/icons/icon-512.png"
+}
+</script>
+<style>
+:root{
+  --bg:#1a1410;--bg2:#120d0a;--panel:#2a211a;--panel2:#34281f;
+  --accent:#E4572E;--gold:#F5C518;--gold2:#ffde5c;--blue:#2E86DE;--green:#2ECC71;
+  --text:#f6efe5;--muted:#cdbba7;--line:#5a4a3e;
+  --shadow:0 10px 28px rgba(0,0,0,.38);
+  --radius:18px;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;overflow:hidden}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center}
+canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
+.screen{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:calc(env(safe-area-inset-top,0px) + 10px) 16px calc(env(safe-area-inset-bottom,0px) + 12px) 16px;z-index:10;overflow:auto}
+.screen.home{justify-content:flex-start;padding-top:calc(env(safe-area-inset-top,0px) + 18px);gap:10px}
+.screen.active{display:flex}
+.screen.play{background:transparent;pointer-events:none;justify-content:flex-start;padding-top:0}
+.screen.home,.screen.dead,.screen.country,.screen.picker,.screen.howto{background:var(--bg)}
+/* HUD */
+.hud{position:fixed;bottom:10px;left:50%;transform:translateX(-50%);width:min(480px,calc(100% - 16px));display:flex;align-items:center;justify-content:space-between;padding:10px 14px;gap:10px;z-index:5;pointer-events:none;background:rgba(20,14,10,0.82);border:1px solid rgba(90,74,62,.9);border-radius:16px;backdrop-filter:blur(6px);box-shadow:var(--shadow)}
+.hud .left,.hud .right{display:flex;align-items:center;gap:8px;pointer-events:auto}
+.hud .mid{font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;font-size:34px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:1px;text-shadow:0 2px 0 rgba(0,0,0,.35)}
+.energyWrap{width:96px;height:14px;background:#2d1f16;border-radius:999px;overflow:hidden;border:1px solid #6a5645;box-shadow:inset 0 2px 4px rgba(0,0,0,.5)}
+.energyBar{height:100%;background:linear-gradient(90deg,#2ECC71 0%,#b7d84a 45%,#F5C518 70%,#E4572E 100%);width:0%;transition:width .12s linear;box-shadow:0 0 8px rgba(245,197,24,.35)}
+.energyBar.low{animation:pulse 0.6s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1;filter:brightness(1)}50%{opacity:.45;filter:brightness(1.3)}}
+.energyNum{font-size:18px;font-weight:800;min-width:18px;font-variant-numeric:tabular-nums}
+.chainBarWrap{position:fixed;bottom:70px;left:50%;transform:translateX(-50%);width:min(480px,calc(100% - 16px));padding:0 14px;z-index:5;pointer-events:none;display:flex;align-items:center;gap:10px;justify-content:center}
+#chainGems{display:flex;gap:2px;align-items:center;min-width:20px}
+#chainText{font-size:16px;font-weight:700;color:var(--gold);text-align:center}
+#chainHint{font-size:16px;opacity:.7;margin-left:6px}
+#roomStrip{position:fixed;bottom:108px;left:50%;transform:translateX(-50%);max-width:480px;width:100%;padding:0 14px;z-index:5;display:none;gap:6px;overflow-x:auto;white-space:nowrap;pointer-events:auto;justify-content:flex-start}
+.roomChip{display:inline-flex;align-items:center;gap:3px;padding:2px 6px;border-radius:8px;background:rgba(20,14,10,0.78);font-size:16px;flex-shrink:0;border:1px solid #5a4a3e}
+.roomChip.me{outline:1px solid var(--gold)}
+
+/* Buttons */
+.btn{background:linear-gradient(180deg,#3a2d23,#261d17);color:var(--text);border:1px solid #6a5645;border-radius:14px;padding:12px 16px;font-size:16px;font-weight:700;font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;cursor:pointer;min-width:52px;display:inline-flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 4px 0 #16110d,0 8px 16px rgba(0,0,0,.25);transition:transform .06s ease,filter .12s ease}
+.btn:hover{filter:brightness(1.08)}
+.btn:active{transform:translateY(2px);box-shadow:0 2px 0 #16110d,0 4px 8px rgba(0,0,0,.25)}
+.btn:disabled{opacity:.6;cursor:default;filter:saturate(.5)}
+.btnBig{font-size:22px;padding:16px 34px;border-radius:20px;min-width:220px}
+.btnPrimary{background:linear-gradient(180deg,#ffe06a 0%,#F5C518 45%,#e0ac00 100%);color:#2a1a05;border-color:#ffe88a;text-shadow:0 1px 0 rgba(255,255,255,.35);box-shadow:0 5px 0 #a07800,0 10px 22px rgba(245,197,24,.25)}
+.btnPrimary:active{box-shadow:0 2px 0 #a07800,0 5px 10px rgba(245,197,24,.2)}
+.btnLang{font-size:16px;padding:10px 12px;opacity:.95;min-width:48px}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+
+/* Dots */
+.dots{display:flex;gap:8px}
+.dot{width:12px;height:12px;border-radius:50%;background:#2d2118;border:2px solid #6a5645;box-shadow:inset 0 2px 3px rgba(0,0,0,.5)}
+.dot.used{background:radial-gradient(circle at 30% 30%,#ffe88a,var(--gold));border-color:#ffe06a;box-shadow:0 0 8px rgba(245,197,24,.45)}
+
+/* Home hero */
+.hero{display:flex;flex-direction:column;align-items:center;gap:6px;margin-top:6px}
+.homeMeta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;font-size:13px;color:var(--muted);font-weight:700;letter-spacing:.2px}
+.homeMeta .dot{opacity:.5}
+.rulesLine{max-width:320px;text-align:center;font-size:13px;color:var(--muted);line-height:1.35;margin-top:2px}
+.homeLinks{display:flex;gap:14px;justify-content:center;margin-top:6px}
+.homeLinks a{color:var(--muted);font-size:13px;text-decoration:none;font-weight:700}
+.homeLinks a:hover{color:var(--gold2)}
+.home .row{gap:6px;margin-top:8px}
+.home .row .btn{padding:6px 8px;font-size:13px;min-width:0;box-shadow:none;background:rgba(42,33,26,.6);border-color:#5a4a3e}
+.logo{font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;font-size:56px;font-weight:700;letter-spacing:4px;line-height:1;color:#f7e7c6;text-shadow:0 4px 0 #5a3a1a,0 8px 18px rgba(0,0,0,.45);position:relative}
+.logoGem{color:var(--gold);text-shadow:0 0 18px rgba(245,197,24,.55),0 4px 0 #8a6200}
+.subtitle{font-size:17px;color:var(--muted);text-align:center;max-width:340px;line-height:1.35;font-weight:700}
+.mineBadge{display:inline-flex;align-items:center;gap:8px;background:rgba(245,197,24,.12);border:1px solid rgba(245,197,24,.35);color:var(--gold2);padding:6px 14px;border-radius:999px;font-size:16px;font-weight:800;letter-spacing:.3px}
+.homeTop{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center}
+.statPill{display:inline-flex;align-items:center;gap:6px;background:transparent;border:0;padding:2px 4px;border-radius:0;font-size:14px;font-weight:700;color:var(--muted)}
+.homeMid{display:flex;flex-direction:column;align-items:center;gap:10px;margin:8px 0}
+.homeArt{width:min(320px,86vw);height:120px;position:relative;margin:2px 0 0}
+.homeArt svg{width:100%;height:100%;display:block;filter:drop-shadow(0 10px 18px rgba(0,0,0,.35))}
+
+/* Cards */
+.card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid #6a5645;border-radius:var(--radius);padding:18px 18px;max-width:380px;width:min(380px,100%);display:flex;flex-direction:column;gap:10px;box-shadow:var(--shadow)}
+.card .line{display:flex;align-items:flex-start;gap:10px;font-size:16px;line-height:1.35;color:#f3e8d8}
+.card .line svg{flex-shrink:0;margin-top:2px}
+.legendRow{display:flex;align-items:center;gap:10px;padding:6px 0;font-size:16px;line-height:1.25;color:#efe3d2}
+.legendSym{width:34px;height:34px;flex-shrink:0;border-radius:8px}
+#tutorialPrompt{position:fixed;bottom:auto;height:auto;pointer-events:none;left:50%;transform:translateX(-50%);max-width:90vw;width:min(360px,calc(100% - 24px));z-index:6;background:rgba(20,14,10,0.92);border:1px solid #7a6248;border-radius:14px;padding:8px 12px;text-align:center;font-size:16px;font-weight:700;line-height:1.25;box-shadow:var(--shadow);display:none}
+.title{font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;font-size:34px;font-weight:700;letter-spacing:1px}
+.overlayNotice{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.65);z-index:65;padding:16px}
+.overlayNotice.active{display:flex}
+.homeFooter{display:flex;gap:16px;align-items:center;justify-content:center;margin-top:4px}
+.homeFooter a{font-size:16px;color:var(--muted);text-decoration:underline;font-weight:700}
+.privacyLink{margin-top:2px;font-size:16px;opacity:.65;color:var(--text);text-decoration:underline;pointer-events:auto}
+.chainStrip { position: fixed; bottom: 66px; left: 12px; transform: none; z-index: 5; padding: 5px 10px; background: rgba(20,14,10,0.9); border: 1px solid rgba(245,197,24,0.35); border-radius: 14px; font-size: 13px; font-weight: 800; color: #fff; pointer-events: none; display: none; max-width: calc(100% - 162px); text-align: left; line-height: 1.18; white-space: normal; overflow-wrap: break-word; box-shadow:0 6px 16px rgba(0,0,0,.35); }
+
+/* Dead screen */
+#deadScore{font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;font-size:72px;font-weight:700;line-height:1;color:var(--gold2);text-shadow:0 4px 0 #7a5a00,0 10px 20px rgba(0,0,0,.35)}
+#deadDepth{font-size:18px;color:var(--muted);font-weight:700}
+#deadTries{font-size:16px;color:var(--muted);min-height:18px;font-weight:700}
+#deadChainStrip{display:flex;flex-wrap:wrap;gap:2px;justify-content:center;min-height:20px}
+#deadMsg{font-size:16px;color:#f0dfc7;font-weight:700}
+.deadLabel{font-size:16px;color:var(--muted);font-weight:800;text-transform:uppercase;letter-spacing:1px}
+
+/* Country / picker */
+.countryRow{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:12px;background:linear-gradient(180deg,#34281f,#2a211a);border:1px solid #5a4a3e;width:100%;max-width:360px;min-height:48px;box-shadow:0 4px 10px rgba(0,0,0,.2)}
+.countryRow.me{outline:2px solid var(--gold);box-shadow:0 0 0 2px rgba(245,197,24,.2),0 4px 10px rgba(0,0,0,.2)}
+.countryRow span{flex:1;text-align:center}
+#pickerGrid{display:grid;grid-template-columns:repeat(auto-fill,44px);gap:8px;max-width:100%;max-height:60vh;overflow:auto;justify-content:center;padding:4px}
+.flagBtn{font-size:22px;padding:8px;border-radius:10px;background:var(--panel);border:1px solid #5a4a3e;cursor:pointer}
+#countdown{font-size:16px;color:var(--muted);font-weight:700}
+.streak{font-size:16px}
+.best{font-size:16px;color:var(--muted);font-weight:700}
+@media (max-width:420px){
+  .logo{font-size:48px}
+  .btnBig{min-width:200px;font-size:20px}
+  .card{padding:16px}
+}
+
+/* ---- Premium redesign overrides ---- */
+:root{
+  --bg:#0f0b08;--bg2:#080504;--panel:#1e1611;--panel2:#2a1f17;
+  --accent:#f5c518;--gold:#f5c518;--gold2:#ffe07a;--blue:#4fd1c5;--green:#5ee39a;
+  --danger:#ff6b5b;--text:#f6efe5;--muted:#b9a68f;--line:#4a3a2c;
+  --shadow:0 14px 34px rgba(0,0,0,.5);--radius:16px;
+}
+html,body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+.screen.home,.screen.dead,.screen.country,.screen.picker,.screen.howto{background:radial-gradient(120% 80% at 50% 0%,#2a1e16 0%,var(--bg) 60%)}
+.card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid #5a4533;border-radius:18px;box-shadow:var(--shadow)}
+.btn{background:linear-gradient(180deg,#3a2b20,#221812);border:1px solid #6a5340;border-radius:14px;box-shadow:0 4px 0 #120d09,0 10px 20px rgba(0,0,0,.35);font-weight:800;letter-spacing:.2px}
+.btn:active{transform:translateY(2px);box-shadow:0 2px 0 #120d09,0 5px 10px rgba(0,0,0,.35)}
+.btnPrimary{background:linear-gradient(180deg,#ffe88a 0%,#f5c518 45%,#d9a800 100%);color:#1a1004;border-color:#ffe8a0;box-shadow:0 5px 0 #9a7200,0 12px 24px rgba(245,197,24,.3)}
+.hud{background:rgba(14,10,8,0.9);border:1px solid #5a4533;border-radius:18px;box-shadow:var(--shadow);backdrop-filter:blur(8px)}
+.energyWrap{background:#1a120c;border-color:#5a4533}
+.energyBar{background:linear-gradient(90deg,#5ee39a 0%,#f5c518 60%,#ff6b5b 100%)}
+.chainStrip{background:rgba(14,10,8,0.92);border:1px solid rgba(245,197,24,0.45);border-radius:14px;color:#fff;box-shadow:0 8px 20px rgba(0,0,0,.4)}
+#goalBar{background:rgba(14,10,8,0.92);border:1px solid rgba(79,209,197,0.45);color:#7fe9dd;border-radius:14px}
+#twistBadge{background:rgba(255,107,91,0.16);border:1px solid rgba(255,107,91,0.4);color:#ff9a8f;border-radius:14px}
+.logo{color:#f7e7c6;text-shadow:0 4px 0 #5a3a1a,0 10px 24px rgba(0,0,0,.5)}
+.logoGem{color:var(--gold);text-shadow:0 0 20px rgba(245,197,24,.6),0 4px 0 #8a6200}
+#deadScore{color:var(--gold2);text-shadow:0 4px 0 #7a5a00,0 12px 24px rgba(0,0,0,.4)}
+#tutorialPrompt{background:rgba(14,10,8,0.95);border:1px solid #5a4533;border-radius:14px}
+.legendRow{color:#efe3d2}
+
+</style>
+
+<style id="bottomStackFix">
+/* Bottom stack: one full-width Bank bar, the chain line above it, the HUD under it.
+   Nothing overlaps anything, and no text is cut. */
+#chainStrip{left:12px !important;right:12px !important;bottom:78px !important;max-width:none !important;width:auto !important;text-align:center !important;font-size:13px !important;padding:6px 12px !important;border-radius:12px !important}
+#tutorialPrompt{left:12px !important;right:12px !important;bottom:78px !important;width:auto !important;max-width:none !important;transform:none !important;font-size:15px !important;padding:8px 12px !important}
+.hud{bottom:8px !important}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="chainStrip" class="chainStrip" aria-live="polite"></div>
+  <div id="goalBar" style="position:fixed;top:40px;left:10px;z-index:5;padding:5px 9px;background:rgba(20,14,10,0.85);border:1px solid rgba(120,200,255,0.35);border-radius:999px;font-size:12px;font-weight:800;color:#9ad6ff;pointer-events:none;display:none;max-width:calc(100% - 20px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div>
+  <div id="twistBadge" style="position:fixed;top:6px;left:50%;transform:translateX(-50%);z-index:5;padding:4px 8px;background:rgba(228,87,46,.18);border:1px solid rgba(228,87,46,.35);border-radius:999px;font-size:16px;font-weight:800;color:#ff9a7a;pointer-events:none;display:none"></div>
+  <div id="zoneBanner" style="position:fixed;top:88px;left:50%;transform:translateX(-50%);z-index:6;padding:4px 12px;background:rgba(20,14,10,0.75);border:1px solid rgba(120,200,255,0.4);border-radius:999px;font-size:14px;font-weight:800;color:#bfe7ff;pointer-events:none;display:none;opacity:0;transition:opacity .5s ease;white-space:nowrap"></div>
+  <canvas id="canvas"></canvas>
+  <div class="hud">
+    <div class="left">
+      <span style="display:inline-flex;align-items:center" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z"/></svg></span>
+      <span id="energyNum" class="energyNum">0</span>
+      <div class="energyWrap"><div id="energyBar" class="energyBar"></div></div>
+    </div>
+    <div class="mid" id="score">0</div>
+    <div class="right">
+      <span id="depthNum" style="font-size:16px;color:var(--muted);font-weight:800;margin-right:4px"></span>
+      <span id="flag"></span>
+      <span id="rank"></span>
+      <span id="itemStatus" style="font-size:14px;font-weight:800;color:#9ad6ff;margin-right:4px"></span>
+      <button id="soundBtn" class="btn" style="min-width:42px;padding:8px 10px;font-size:16px"></button>
+    </div>
+  </div>
+  <div id="roomStrip"></div>
+  <div id="tutorialPrompt"></div>
+  <button id="tutorialSkip" class="btn" data-i18n="home.skip" style="position:fixed;top:10px;right:12px;z-index:7;display:none;font-size:16px;padding:8px 12px">Skip</button>
+
+  <!-- Home -->
+  <div id="home" class="screen home active">
+    <div class="hero">
+      <div class="logo">VE<span class="logoGem">I</span>N</div>
+      <div class="subtitle" data-i18n="home.hint">Dig smart. Chain gems. Beat your country.</div>
+      <div class="homeMeta"><span id="homeMine">Mine #1</span><span class="dot">·</span><span id="homeTwist">Twist: rock storm</span></div>
+      <div class="rulesLine">Tap left or right to move. Tap the middle to dig. Same colour keeps the chain.</div>
+    </div>
+
+    <div class="homeArt" aria-hidden="true">
+      <svg viewBox="0 0 320 120" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="dirtG" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#7a5638"/><stop offset="100%" stop-color="#4a3220"/></linearGradient>
+          <linearGradient id="rockG" x1="0" x2="1" y1="0" y2="1"><stop offset="0%" stop-color="#8a8a8a"/><stop offset="100%" stop-color="#4a4a4a"/></linearGradient>
+        </defs>
+        <!-- ground blocks -->
+        <g transform="translate(20,20)">
+          <rect x="0" y="40" width="40" height="40" rx="5" fill="url(#dirtG)" stroke="#2a1a10" stroke-width="2"/>
+          <rect x="40" y="40" width="40" height="40" rx="5" fill="url(#dirtG)" stroke="#2a1a10" stroke-width="2"/>
+          <rect x="80" y="40" width="40" height="40" rx="5" fill="#1a120e" stroke="#3a2a1e" stroke-width="2"/>
+          <rect x="120" y="40" width="40" height="40" rx="5" fill="url(#dirtG)" stroke="#2a1a10" stroke-width="2"/>
+          <rect x="160" y="40" width="40" height="40" rx="5" fill="url(#dirtG)" stroke="#2a1a10" stroke-width="2"/>
+          <rect x="200" y="40" width="40" height="40" rx="5" fill="url(#dirtG)" stroke="#2a1a10" stroke-width="2"/>
+          <rect x="240" y="40" width="40" height="40" rx="5" fill="url(#dirtG)" stroke="#2a1a10" stroke-width="2"/>
+          <!-- second row -->
+          <rect x="0" y="80" width="40" height="40" rx="5" fill="url(#dirtG)" stroke="#2a1a10" stroke-width="2"/>
+          <rect x="40" y="80" width="40" height="40" rx="5" fill="url(#dirtG)" stroke="#2a1a10" stroke-width="2"/>
+          <rect x="80" y="80" width="40" height="40" rx="5" fill="url(#dirtG)" stroke="#2a1a10" stroke-width="2"/>
+          <rect x="120" y="80" width="40" height="40" rx="5" fill="#1a120e" stroke="#3a2a1e" stroke-width="2"/>
+          <rect x="160" y="80" width="40" height="40" rx="5" fill="url(#rockG)" stroke="#2a2a2a" stroke-width="2"/>
+          <rect x="200" y="80" width="40" height="40" rx="5" fill="url(#dirtG)" stroke="#2a1a10" stroke-width="2"/>
+          <rect x="240" y="80" width="40" height="40" rx="5" fill="url(#dirtG)" stroke="#2a1a10" stroke-width="2"/>
+          <!-- red gem -->
+          <g transform="translate(140,60)">
+            <polygon points="0,-14 12,-4 8,12 -8,12 -12,-4" fill="#E4572E" stroke="#ffd0c2" stroke-width="1.5"/>
+            <polygon points="0,-10 6,-3 4,7 -4,7 -6,-3" fill="#ff7a5c" opacity=".8"/>
+            <circle cx="-3" cy="-4" r="2" fill="#fff" opacity=".7"/>
+          </g>
+          <!-- blue gem -->
+          <g transform="translate(100,100)">
+            <circle r="13" fill="#2E86DE" stroke="#cfe8ff" stroke-width="1.5"/>
+            <circle r="8" fill="#5aa8f2" opacity=".7"/>
+            <circle cx="-4" cy="-4" r="2.5" fill="#fff" opacity=".75"/>
+          </g>
+          <!-- miner -->
+          <g transform="translate(100,58)">
+            <ellipse cx="0" cy="28" rx="14" ry="4" fill="rgba(0,0,0,.35)"/>
+            <rect x="-8" y="14" width="7" height="8" rx="2" fill="#1a120e"/>
+            <rect x="1" y="14" width="7" height="8" rx="2" fill="#1a120e"/>
+            <rect x="-10" y="0" width="20" height="16" rx="5" fill="#2f568f" stroke="#162a4a" stroke-width="1.5"/>
+            <rect x="-10" y="10" width="20" height="4" rx="1" fill="#7a4a22"/>
+            <rect x="-2" y="10" width="4" height="4" rx="1" fill="#F5C518"/>
+            <circle cx="0" cy="-10" r="9" fill="#f2d6b3" stroke="#1a120e" stroke-width="1.2"/>
+            <circle cx="-3" cy="-11" r="1.5" fill="#1a120e"/><circle cx="3" cy="-11" r="1.5" fill="#1a120e"/>
+            <path d="M-3 -6 Q0 -4 3 -6" fill="none" stroke="#1a120e" stroke-width="1.2" stroke-linecap="round"/>
+            <!-- pickaxe - moved down and separated to avoid face overlap -->
+            <g transform="translate(0 25) rotate(-30)">
+              <rect x="6" y="-10" width="3" height="26" rx="1.2" fill="#8a6238"/>
+              <path d="M6 -12 L18 -12 L20 -7 L11 -5 Z" fill="#cfcfcf" stroke="#555" stroke-width="1"/>
+            </g>
+          </g>
+          <!-- sparkles -->
+          <g fill="#F5C518">
+            <path d="M228 28 l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/>
+            <path d="M52 18 l1.5 4 4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5z" opacity=".8"/>
+          </g>
+        </g>
+      </svg>
+    </div>
+
+    <div class="homeTop">
+      <span id="homeFlag" class="statPill"></span>
+      <span id="homeRank" class="statPill"></span>
+      <span id="streak" class="statPill streak"></span>
+      <span id="best" class="statPill best"></span>
+    </div>
+
+    <div id="record" class="subtitle" style="display:none;font-size:16px"></div>
+
+    <div class="homeMid">
+      <button id="playBtn" class="btn btnBig btnPrimary"></button>
+      <div id="attempts" class="dots"></div>
+      <div id="countdown"></div>
+      <div class="subtitle" data-i18n="home.tries" style="font-size:16px">3 tries a day · best score counts</div>
+    </div>
+
+    <div class="row">
+      <button id="legendBtn" class="btn"></button>
+      <button id="practiceBtn" class="btn"></button>
+      <button id="howtoBtn" class="btn"></button>
+      <button id="flagBtn" class="btn"></button>
+      <button id="countryBtn" class="btn"></button>
+      <button id="homeSoundBtn" class="btn"></button>
+      <button id="langBtn" class="btn btnLang"></button>
+    </div>
+    <div class="row" id="mpRow">
+      <button id="mpBtn" class="btn" style="display:none">Play with others</button>
+      <button id="mpJoinCodeBtn" class="btn" style="display:none">Join with code</button>
+    </div>
+    <div class="homeLinks">
+      <a href="/how-to-play.html" data-i18n="home.howto">How to play</a>
+      <a href="#" id="homeRankingLink">Ranking</a>
+    </div>
+    <div class="homeFooter">
+      <a href="/privacy.html" class="privacyLink" data-i18n="home.privacy">Privacy</a>
+    </div>
+  </div>
+
+  <!-- How to play (full screen) -->
+  <div id="howto" class="screen howto">
+    <div class="title" data-i18n="howto.title">How to play</div>
+    <div class="card">
+      <div class="line"><span>🎯</span><span data-i18n="howto.1"></span></div>
+      <div class="line"><span>�️</span><span data-i18n="howto.2"></span></div>
+      <div class="line"><span style="display:inline-flex;align-items:center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z"/></svg></span><span data-i18n="howto.3"></span></div>
+      <div class="line"><span style="display:inline-flex;align-items:center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12,3 20,12 12,21 4,12"/></svg></span><span data-i18n="howto.4"></span></div>
+      <div class="line"><span>💥</span><span data-i18n="howto.5"></span></div>
+      <div class="line"><span>🪨</span><span data-i18n="howto.6"></span></div>
+      <div class="line"><span>💫</span><span data-i18n="howto.7"></span></div>
+      <div class="line"><span>📅</span><span data-i18n="howto.8"></span></div>
+      <div class="line"><span>🛡</span><span data-i18n="howto.9"></span></div>
+      <div class="line"><span>🧲</span><span data-i18n="howto.10"></span></div>
+      <div class="line"><span>×2</span><span data-i18n="howto.11"></span></div>
+      <div class="line"><span>💣</span><span data-i18n="howto.12"></span></div>
+      <div class="line"><span>⚡</span><span data-i18n="howto.13"></span></div>
+      <div class="line"><span>◇</span><span data-i18n="howto.14"></span></div>
+    </div>
+    <button id="howtoBack" class="btn"></button>
+  </div>
+
+  <!-- Legend -->
+  <div id="legendOverlay" class="screen" style="z-index:40">
+    <div class="card" style="align-items:stretch;text-align:left;gap:6px;max-height:90vh;overflow:auto;width:min(400px,100%)">
+      <div class="title" data-i18n="legend.title" style="font-size:24px;text-align:center">Legend</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;font-size:16px;line-height:1.2">
+        <div class="legendRow"><canvas class="legendSym" data-kind="outline"></canvas><span data-i18n="legend.dig"></span></div>
+        <div class="legendRow"><canvas class="legendSym" data-kind="dirt"></canvas><span data-i18n="legend.dirt"></span></div>
+        <div class="legendRow"><canvas class="legendSym" data-kind="gem0"></canvas><span data-i18n="legend.gem0"></span></div>
+        <div class="legendRow"><canvas class="legendSym" data-kind="gem1"></canvas><span data-i18n="legend.gem1"></span></div>
+        <div class="legendRow"><canvas class="legendSym" data-kind="rock"></canvas><span data-i18n="legend.rock"></span></div>
+        <div class="legendRow"><canvas class="legendSym" data-kind="rockfall"></canvas><span data-i18n="legend.rockfall"></span></div>
+        <div class="legendRow"><canvas class="legendSym" data-kind="battery"></canvas><span data-i18n="legend.battery"></span></div>
+        <div class="legendRow"><canvas class="legendSym" data-kind="shield"></canvas><span data-i18n="legend.shield"></span></div>
+        <div class="legendRow"><canvas class="legendSym" data-kind="magnet"></canvas><span data-i18n="legend.magnet"></span></div>
+        <div class="legendRow"><canvas class="legendSym" data-kind="doubler"></canvas><span data-i18n="legend.doubler"></span></div>
+        <div class="legendRow"><canvas class="legendSym" data-kind="bomb"></canvas><span data-i18n="legend.bomb"></span></div>
+        <div class="legendRow"><canvas class="legendSym" data-kind="speedPick"></canvas><span data-i18n="legend.speedPick"></span></div>
+        <div class="legendRow"><canvas class="legendSym" data-kind="geode"></canvas><span data-i18n="legend.geode"></span></div>
+      </div>
+      <div style="font-size:16px;color:var(--muted);margin-top:6px;line-height:1.4" data-i18n="legend.note"></div>
+      <button id="legendClose" class="btn" style="margin-top:8px"></button>
+    </div>
+  </div>
+
+  <!-- Play (canvas only) -->
+  <div id="play" class="screen play"></div>
+
+  <button id="legendRunBtn" class="btn" style="position:fixed;top:6px;left:8px;z-index:7;padding:6px 10px;font-size:15px;min-width:36px;opacity:.85">?</button>
+
+  <!-- Dead -->
+  <div id="dead" class="screen dead">
+    <div id="replay" class="replay"></div>
+    <div class="card" style="align-items:center;text-align:center;gap:8px">
+      <div class="deadLabel" data-i18n="dead.title">Run over</div>
+      <div id="deadMsg"></div>
+      <div id="deadScore">0</div>
+      <div id="deadDepth"></div>
+      <div style="display:flex;gap:14px;justify-content:center;flex-wrap:wrap">
+        <div id="deadLongest" style="font-size:16px;font-weight:700"></div>
+        <div id="deadBreakdown" style="font-size:16px;color:var(--muted);font-weight:700"></div>
+      </div>
+      <div id="deadChainStrip"></div>
+      <div id="deadRank" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:center;font-weight:700"></div>
+      <div id="deadTries"></div>
+      <div class="row" style="margin-top:8px">
+        <button id="shareBtn" class="btn btnPrimary"></button>
+        <button id="againBtn" class="btn"></button>
+        <button id="countriesBtn" class="btn"></button>
+        <button id="homeBtn" class="btn"></button>
+        <button id="mpAgainBtn" class="btn" style="display:none">Play with others</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Country -->
+  <div id="country" class="screen country">
+    <div class="row" style="width:100%;max-width:400px;justify-content:flex-start">
+      <button id="countryBack" class="btn" style="min-width:40px;padding:6px 10px"></button>
+    </div>
+    <div id="countryList" style="display:flex;flex-direction:column;gap:8px;width:100%;align-items:center;flex:1;justify-content:center"></div>
+    <div id="roomCountryBox" style="width:100%;max-width:400px;margin-top:8px;display:none">
+      <div style="font-weight:700;margin-bottom:6px;text-align:center">Best countries (rooms)</div>
+      <div id="roomCountryList" style="display:flex;flex-direction:column;gap:6px;align-items:center"></div>
+    </div>
+  </div>
+
+  <!-- Picker -->
+  <div id="picker" class="screen picker">
+    <div class="row" style="width:100%;max-width:400px;justify-content:flex-start">
+      <button id="pickerBack" class="btn" style="min-width:40px;padding:6px 10px"></button>
+    </div>
+    <div id="pickerGrid"></div>
+    <button id="pickerSkip" class="btn"></button>
+  </div>
+</div>
+<div id="mpWaiting" class="screen" style="z-index:50;background:var(--bg)">
+  <div class="card" style="align-items:center;text-align:center">
+    <div id="mpWaitingText">Looking for players...</div>
+    <div id="mpWaitingCount"></div>
+    <button id="mpCancelBtn" class="btn">Cancel</button>
+  </div>
+</div>
+<div id="joinCodeOverlay" class="screen" style="z-index:55;background:var(--bg)">
+  <div class="card" style="align-items:center;text-align:center;gap:12px;max-width:320px">
+    <div style="font-size:18px;font-weight:700">Join with code</div>
+    <input id="joinCodeInput" type="text" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" style="font-size:32px;letter-spacing:6px;text-align:center;text-transform:uppercase;width:160px;padding:8px;border-radius:10px;border:1px solid #5a4a3e;background:var(--panel);color:var(--text)">
+    <div id="joinCodeMsg" style="font-size:16px;opacity:.8;min-height:16px"></div>
+    <div class="row">
+      <button id="joinCodeSubmit" class="btn">Join</button>
+      <button id="joinCodeCancel" class="btn">Cancel</button>
+    </div>
+  </div>
+</div>
+<div id="updateNotice" class="overlayNotice" role="alert">
+  <div class="card" style="max-width:320px;align-items:center;text-align:center;gap:12px">
+    <div style="font-size:18px;font-weight:700" data-i18n="update.title">New version available</div>
+    <div style="font-size:16px;opacity:.85" data-i18n="update.body">VEIN was updated. Refresh to load the new mine and keep your streak.</div>
+    <button id="updateReloadBtn" class="btn btnBig" data-i18n="update.btn" style="font-size:18px;padding:12px 24px">Refresh</button>
+  </div>
+</div>
+<div id="toast"></div>
+<div id="scoreHint" style="position:fixed;inset:0;display:flex;align-items:flex-end;justify-content:center;padding-bottom:74px;z-index:25;pointer-events:none"></div>
+<div id="hand"></div>
+<script type="module">import('/app.690ad90a48.js').catch(e=>console.error('app load failed',e));</script>
+</body>
+</html>

@@ -53,7 +53,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:system-
 #app{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center}
 canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
 .screen{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:calc(env(safe-area-inset-top,0px) + 10px) 16px calc(env(safe-area-inset-bottom,0px) + 12px) 16px;z-index:10;overflow:auto}
-.screen.home{justify-content:flex-start;padding-top:calc(env(safe-area-inset-top,0px) + 18px);gap:10px}
+.screen.home{justify-content:center;padding-top:calc(env(safe-area-inset-top,0px) + 18px);gap:10px}
 .screen.active{display:flex}
 .screen.play{background:transparent;pointer-events:none;justify-content:flex-start;padding-top:0}
 .screen.home,.screen.dead,.screen.country,.screen.picker,.screen.howto{background:var(--bg)}
@@ -193,17 +193,19 @@ html,body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-sy
 .statBadgeIcon{color:var(--blue);font-weight:800}
 .homeTriesBlock{display:flex;flex-direction:column;align-items:center;gap:4px;margin:4px 0}
 .triesIcons{display:flex;gap:6px}
-.pickaxe{font-size:22px;line-height:1;opacity:.25;filter:grayscale(.6)}
-.pickaxe.filled{opacity:1;filter:none}
+.pickaxe{display:inline-flex;width:26px;height:26px;opacity:.22}
+.pickaxe svg{width:26px;height:26px;display:block}
+.pickaxe.filled{opacity:1;filter:drop-shadow(0 0 6px rgba(245,197,24,.45))}
 .triesCountWrap{display:flex;align-items:baseline;gap:6px}
 .triesCount{font-size:26px;font-weight:800;color:var(--gold2);line-height:1;font-variant-numeric:tabular-nums}
 .triesWord{font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
 .noTriesMsg{font-size:13px;font-weight:700;color:var(--danger);text-align:center;max-width:260px}
 .homeCountdown{display:flex;flex-direction:column;align-items:center;gap:2px;margin:4px 0}
-.clockRing{position:relative;width:44px;height:44px;display:flex;align-items:center;justify-content:center}
-.clockTrack{fill:none;stroke:#3a2b20;stroke-width:4}
-.clockArc{fill:none;stroke:var(--blue);stroke-width:4;stroke-linecap:round;transform:rotate(-90deg);transform-origin:50% 50%;stroke-dasharray:113;stroke-dashoffset:30}
-.clockTime{position:absolute;font-size:11px;font-weight:800;color:var(--text);font-variant-numeric:tabular-nums}
+.clockRing{position:relative;width:72px;height:72px;display:flex;align-items:center;justify-content:center}
+.clockRing svg{width:72px;height:72px}
+.clockTrack{fill:none;stroke:#3a2b20;stroke-width:5}
+.clockArc{fill:none;stroke:var(--blue);stroke-width:5;stroke-linecap:round;transform:rotate(-90deg);transform-origin:50% 50%;stroke-dasharray:169;stroke-dashoffset:50}
+.clockTime{position:absolute;font-size:15px;font-weight:800;color:var(--text);font-variant-numeric:tabular-nums;letter-spacing:-.3px}
 .clockLabel{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
 </style>
 </head>
@@ -272,9 +274,9 @@ html,body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-sy
       </div>
       <div class="homeCountdown">
         <div class="clockRing">
-          <svg viewBox="0 0 44 44" width="44" height="44">
-            <circle cx="22" cy="22" r="18" class="clockTrack"/>
-            <circle cx="22" cy="22" r="18" class="clockArc"/>
+          <svg viewBox="0 0 72 72" width="72" height="72">
+            <circle cx="36" cy="36" r="27" class="clockTrack"/>
+            <circle cx="36" cy="36" r="27" class="clockArc"/>
           </svg>
           <span id="countdown" class="clockTime">00:00</span>
         </div>

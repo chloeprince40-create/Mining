@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+
+Sitemap: https://vein-7uzt2z.freebuff.site/sitemap.xml
