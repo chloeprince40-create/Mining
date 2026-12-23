@@ -2,43 +2,54 @@
 // Patterns are arrays of milliseconds (or a single number) for navigator.vibrate.
 
 export function digPattern() {
-  return [10];
+  return [14];
 }
 
 export function rockHitPattern(hit, total) {
   hit = Math.max(1, Number(hit) || 1);
   total = Math.max(1, Number(total) || 1);
-  if (hit >= total) return [50];
-  return [5 + hit * 10];
+  if (hit >= total) return [60];
+  if (hit === 1) return [20];
+  if (hit === 2) return [30];
+  return [40];
 }
 
 export function rockBreakPattern() {
-  return [50];
+  return [60];
 }
 
 export function rockfallWarningPattern() {
-  return [100, 50, 100];
+  return [120, 60, 120];
 }
 
 export function rockfallHitPattern() {
-  return [80];
+  return [90];
 }
 
 export function itemPickupPattern(enhanced) {
-  const base = [10, 40, 10];
-  return enhanced ? base.concat([40, 15]) : base.slice();
+  const base = [14, 50, 14];
+  return enhanced ? base.concat([50, 20]) : base.slice();
 }
 
 export function chainPattern() {
-  return [10, 30, 10, 30, 10];
+  return [14, 40, 14, 40, 14];
 }
 
 export function runEndPattern() {
-  return [100, 80, 200];
+  return [150, 100, 250];
 }
 
 export function magnetTickPattern() {
   return [5];
+}
+
+export function mergePatterns(list) {
+  const out = [];
+  for (const p of (list || [])) {
+    const arr = Array.isArray(p) ? p : [p];
+    for (const v of arr) out.push(v);
+  }
+  return out;
 }
 
 export function patternFor(action, ...args) {
