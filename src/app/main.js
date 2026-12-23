@@ -2468,7 +2468,7 @@ function resumeSavedRun() {
       chainColor: game.state.chain.color,
       depth: game.state.depth * CONFIG.metersPerRow,
     });
-    showGoal();
+    if (!S.dailyGoal || S.dailyGoal.date !== todayUtc()) S.dailyGoal = { items: 0, date: todayUtc() };
     const glr = $('goalLine');
     if (glr) { glr.style.display = ''; glr.textContent = i18n.t('goal'); }
     const day = S.days[date];
