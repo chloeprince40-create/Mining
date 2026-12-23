@@ -927,12 +927,9 @@ export class Renderer {
           const targetTile = TILE.GEM0 + game.state.chain.color;
           if (tile === targetTile) {
             const pulse = 0.5 + 0.5 * Math.sin(now / 180);
-            ctx.strokeStyle = 'rgba(255,255,255,' + (0.55 + 0.35 * pulse) + ')';
-            ctx.lineWidth = 3;
-            ctx.strokeRect(x + 1.5, y + 1.5, T - 3, T - 3);
-            ctx.strokeStyle = 'rgba(255,255,255,' + (0.35 + 0.25 * pulse) + ')';
+            ctx.strokeStyle = 'rgba(180,220,255,' + (0.35 + 0.25 * pulse) + ')';
             ctx.lineWidth = 1.5;
-            ctx.strokeRect(x + 4, y + 4, T - 8, T - 8);
+            ctx.strokeRect(x + 2, y + 2, T - 4, T - 4);
           }
         }
         // depth shading
@@ -1056,12 +1053,9 @@ export class Renderer {
         const x = tc * T;
         const y = tr * T - camY;
         const pulse = 0.5 + 0.5 * Math.sin(now / 150);
-        ctx.strokeStyle = 'rgba(255,255,255,' + (0.5 + 0.2 * pulse) + ')';
-        ctx.lineWidth = 3;
+        ctx.strokeStyle = 'rgba(180,220,255,' + (0.45 + 0.2 * pulse) + ')';
+        ctx.lineWidth = 2;
         ctx.strokeRect(x + 1, y + 1, T - 2, T - 2);
-        ctx.strokeStyle = 'rgba(255,255,255,' + (0.15 + 0.15 * pulse) + ')';
-        ctx.lineWidth = 6;
-        ctx.strokeRect(x - 2, y - 2, T + 4, T + 4);
       }
     }
 
