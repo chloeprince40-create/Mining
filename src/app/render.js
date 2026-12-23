@@ -1279,19 +1279,51 @@ export class Renderer {
       bodyGrad.addColorStop(1, '#ff6a00');
       ctx.fillStyle = bodyGrad;
       ctx.fillRect(0, 0, W, Math.max(0, lavaY));
-      // wavy surface
+      // wavy surface, bright rim and drips below the front
       ctx.save();
-      ctx.fillStyle = '#ff9a1a';
+      const waveAt = (x) => Math.sin(x * 0.07 + now * 0.011) * (T * 0.22) + Math.sin(x * 0.028 + now * 0.006) * (T * 0.14) + Math.sin(x * 0.14 + now * 0.02) * (T * 0.05);
+      // soft heat glow below the front
+      const under = ctx.createLinearGradient(0, lavaY, 0, lavaY + T * 1.1);
+      under.addColorStop(0, 'rgba(255,110,0,0.55)');
+      under.addColorStop(1, 'rgba(255,80,0,0)');
+      ctx.fillStyle = under;
       ctx.beginPath();
       ctx.moveTo(0, lavaY);
-      for (let x = 0; x <= W; x += 4) {
-        const wave = Math.sin(x * 0.08 + now * 0.012) * (T * 0.12) + Math.sin(x * 0.03 + now * 0.007) * (T * 0.08);
-        ctx.lineTo(x, lavaY + wave);
-      }
-      ctx.lineTo(W, lavaY + T);
-      ctx.lineTo(0, lavaY + T);
+      for (let x = 0; x <= W; x += 4) ctx.lineTo(x, lavaY + waveAt(x));
+      ctx.lineTo(W, lavaY + T * 1.1);
+      ctx.lineTo(0, lavaY + T * 1.1);
       ctx.closePath();
       ctx.fill();
+      // molten body with the wavy edge
+      const molten = ctx.createLinearGradient(0, lavaY - T * 0.4, 0, lavaY + T * 0.5);
+      molten.addColorStop(0, '#ff7a10');
+      molten.addColorStop(0.55, '#ff8c1e');
+      molten.addColorStop(1, '#ff5a00');
+      ctx.fillStyle = molten;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      for (let x = 0; x <= W; x += 4) ctx.lineTo(x, lavaY + waveAt(x));
+      ctx.lineTo(W, 0);
+      ctx.closePath();
+      ctx.fill();
+      // bright rim along the edge
+      ctx.strokeStyle = 'rgba(255,232,150,0.95)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      for (let x = 0; x <= W; x += 4) {
+        const y = lavaY + waveAt(x);
+        if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      // drips
+      for (let i = 0; i < 7; i++) {
+        const dx = ((i * 141 + now * 0.02) % W);
+        const dl = T * (0.25 + 0.3 * ((i * 7) % 5) / 4) * (0.6 + 0.4 * Math.sin(now * 0.003 + i));
+        ctx.fillStyle = 'rgba(255,120,20,0.9)';
+        ctx.beginPath();
+        ctx.ellipse(dx, lavaY + waveAt(dx) + dl * 0.5, 3.5, dl * 0.7, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
       // bubbles
       ctx.fillStyle = 'rgba(255,220,120,0.85)';
       for (let i = 0; i < 14; i++) {
