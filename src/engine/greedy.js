@@ -35,10 +35,10 @@ export function greedyMove(state) {
     if (gem && gemColor(tile) === 1) s += 25; // blue gem: 5 free digs
     if (tile === T.BATTERY) s += state.energy < 20 ? 120 : 45;
     if (tile === T.ROCKFALL) s -= 60;
-    if (tile === T.ROCK) {
+    if (tile === T.ROCK || tile === T.HARDROCK) {
       // Rocks take 2-4 hits; prefer finishing a nearly-broken rock over starting a fresh one.
       const hits = (state.rockHits && state.rockHits.get(key)) || 0;
-      const hp = rockHpAt(state.seed, nr, nc);
+      const hp = rockHpAt(state.seed, nr, nc) + (tile === T.HARDROCK ? 2 : 0);
       const remaining = hp - hits;
       s -= remaining >= 3 ? 14 : remaining === 2 ? 9 : 3;
       if (state.energy <= CONFIG.cost.rock * remaining) s -= 1000;

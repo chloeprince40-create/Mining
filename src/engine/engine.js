@@ -325,10 +325,10 @@ export function hasLegalMove(state) {
       // A rock hit costs energy and leaves the miner in place until the rock breaks.
       const hits = (state.rockHits && state.rockHits.get(key)) || 0;
       const hp = rockHpAt(state.seed, nr, nc) + (tile === T.HARDROCK ? 2 : 0);
-      const hitCost = zoneFor(nr) === 0 ? 1 : CONFIG.cost.rock;
+      const hitCost = CONFIG.cost.rock;
       const last = hits + 1 >= hp;
       const total = last ? hitCost + CONFIG.cost.empty : hitCost;
-      if (last ? state.energy - total >= 0 : state.energy - total > 0) return true;
+      if (last ? state.energy - total >= 0 : state.energy - total >= 0) return true;
       continue;
     }
     let ne = state.energy - cost;
