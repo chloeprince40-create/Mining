@@ -84,9 +84,17 @@ function publishState() {
   publish({ t: 'state', pid: selfPid, country: selfCountry, score: lastPayload.score, depth: lastPayload.depth, chain: lastPayload.chain, alive: lastPayload.alive, row: lastPayload.row, col: lastPayload.col });
 }
 
+function publishHello() {
+  if (!code || role !== 'host' || roomSeed || !remoteInfo) return;
+  roomSeed = 'vein1|mp|' + code;
+  roomStartedAt = Date.now() + 1500;
+  roomStatus = 'playing';
+  publish({ t: 'hello', pid: selfPid, seed: roomSeed, startedAt: roomStartedAt, host: { pid: selfPid, country: selfCountry } });
+}
+
 function handleMsg(msg) {
   if (!msg || typeof msg !== 'object') return;
-  if (msg.pid && msg.pid === selfPid) return; // ignore own
+  if (msg.pid && msg.pid === selfPid) return; // ignore own (incl. echoed hello)
   lastRemoteMsg = Date.now();
   if (msg.t === 'bye') {
     if (!remoteLeft) {
@@ -107,12 +115,9 @@ function handleMsg(msg) {
     if (!remoteInfo) remoteInfo = { pid: msg.pid, country: msg.country };
     else { remoteInfo.pid = msg.pid; remoteInfo.country = msg.country; }
     remoteUpdate = { score: msg.score, depth: msg.depth, chain: msg.chain, alive: msg.alive, row: msg.row, col: msg.col };
-    // host: first state from guest triggers hello
+    // host: guest present -> publish hello (beacon handles repeats)
     if (role === 'host' && !roomSeed) {
-      roomSeed = 'vein1|mp|' + code;
-      roomStartedAt = Date.now() + 1500;
-      roomStatus = 'playing';
-      publish({ t: 'hello', seed: roomSeed, startedAt: roomStartedAt, host: { pid: selfPid, country: selfCountry } });
+      publishHello();
     }
   }
 }
@@ -157,16 +162,14 @@ export async function createRoom(pid, country) {
   brokerIndex = 0;
   await connectBroker();
   topic = topicFor(code);
-  client.subscribe(topic);
+  client.subscribe(topic, { qos: 0 });
   connected = true;
   role = 'host';
   roomStatus = 'waiting';
-  // publish hello periodically until guest arrives
+  // publish hello periodically until guest joins
   helloTimer = setInterval(() => {
-    if (role === 'host' && !roomSeed) {
-      // keep broker connection warm; nothing to send yet
-    }
-  }, 1000);
+    if (role === 'host' && !roomSeed) publishHello();
+  }, 500);
   // publish own state 10/s
   publishTimer = setInterval(publishState, 100);
   // heartbeat check
@@ -188,7 +191,7 @@ export async function joinRoom(codeArg, pid, country) {
   brokerIndex = 0;
   await connectBroker();
   topic = topicFor(code);
-  client.subscribe(topic);
+  client.subscribe(topic, { qos: 0 });
   connected = true;
   role = 'guest';
   roomStatus = 'waiting';
@@ -219,12 +222,9 @@ export async function joinRoom(codeArg, pid, country) {
 }
 
 export function getRoom(roomId, pid) {
-  // host maybe send hello already handled in handleMsg; ensure host sends hello when guest present
+  // host maybe send hello already handled; ensure host sends hello when guest present
   if (role === 'host' && remoteInfo && !roomSeed) {
-    roomSeed = 'vein1|mp|' + code;
-    roomStartedAt = Date.now() + 1500;
-    roomStatus = 'playing';
-    publish({ t: 'hello', seed: roomSeed, startedAt: roomStartedAt, host: { pid: selfPid, country: selfCountry } });
+    publishHello();
   }
   const members = [{ pid: selfPid, country: selfCountry, score: 0, depth: 0, chain: 0, alive: true, row: 0, col: 3 }];
   // patch self from lastPayload

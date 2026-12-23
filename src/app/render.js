@@ -42,8 +42,8 @@ export class Renderer {
     this.T = Math.floor(Math.min(w, 560) / 7);
     if (this.T < 40) this.T = 40;
     this.cssW = this.T * 7;
-    // Reserve the bottom stack: HUD + chain row (about 80px total).
-    this.cssH = Math.max(200, h - 80);
+    // Reserve the bottom stack: HUD + chain row + MP room strip (about 132px total).
+    this.cssH = Math.max(200, h - 132);
     this.canvas.style.width = this.cssW + 'px';
     this.canvas.style.height = this.cssH + 'px';
     this.canvas.style.left = (w - this.cssW) / 2 + 'px';
@@ -1209,7 +1209,7 @@ export class Renderer {
         const y = rr * T + T / 2 - camY;
         const code = String(rp.country || '').toUpperCase();
         // small flag badge in the tile corner, thin outline, does not cover tile
-        const badgeSize = Math.max(10, Math.floor(T * 0.42));
+        const badgeSize = Math.max(9, Math.floor(T * 0.36));
         const bx = cc * T + 2;
         const by = rr * T + 2 - camY;
         ctx.fillStyle = 'rgba(20,14,10,0.7)';

@@ -810,11 +810,7 @@ function startMpPolling() {
         const count = members.length;
         const cntEl = $('mpWaitingCount');
         if (cntEl) cntEl.textContent = count + ' player' + (count === 1 ? '' : 's');
-        // No automatic solo start: host waits for the joiner. After 30s show a hint.
-        if (p2p.getRole() === 'host' && count <= 1 && age >= 30000) {
-          const txt = $('mpWaitingText');
-          if (txt) txt.textContent = 'Could not connect. Tap Cancel and try again.';
-        }
+        // Host waits for the joiner; no automatic solo start.
       }
       // handle start
       if (room.status === 'playing' && room.startedAt) {
@@ -828,7 +824,7 @@ function startMpPolling() {
           if (ms <= 0) {
             showMpWaiting(false);
             if (mpPollTimer) { clearInterval(mpPollTimer); mpPollTimer = null; }
-            startMpGame(room.seed, mpRoomId);
+            try { startMpGame(room.seed, mpRoomId); } catch (e) {}
           }
         }
       }
