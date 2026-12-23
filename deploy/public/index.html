@@ -68,7 +68,6 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
 .energyNum{font-size:18px;font-weight:800;min-width:18px;font-variant-numeric:tabular-nums}
 .chainBarWrap{position:fixed;bottom:70px;left:50%;transform:translateX(-50%);width:min(480px,calc(100% - 16px));padding:0 14px;z-index:5;pointer-events:none;display:flex;align-items:center;gap:10px;justify-content:center}
 #chainGems{display:flex;gap:2px;align-items:center;min-width:20px}
-#chainText{font-size:16px;font-weight:700;color:var(--gold);text-align:center}
 #chainHint{font-size:16px;opacity:.7;margin-left:6px}
 #roomStrip{position:fixed;bottom:108px;left:50%;transform:translateX(-50%);max-width:480px;width:100%;padding:0 14px;z-index:5;display:none;gap:6px;overflow-x:auto;white-space:nowrap;pointer-events:auto;justify-content:flex-start}
 .roomChip{display:inline-flex;align-items:center;gap:3px;padding:2px 6px;border-radius:8px;background:rgba(20,14,10,0.78);font-size:16px;flex-shrink:0;border:1px solid #5a4a3e}
@@ -123,7 +122,6 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
 .homeFooter{display:flex;gap:16px;align-items:center;justify-content:center;margin-top:4px}
 .homeFooter a{font-size:16px;color:var(--muted);text-decoration:underline;font-weight:700}
 .privacyLink{margin-top:2px;font-size:16px;opacity:.65;color:var(--text);text-decoration:underline;pointer-events:auto}
-.chainStrip { position: fixed; bottom: 66px; left: 12px; transform: none; z-index: 5; padding: 5px 10px; background: rgba(20,14,10,0.9); border: 1px solid rgba(245,197,24,0.35); border-radius: 14px; font-size: 13px; font-weight: 800; color: #fff; pointer-events: none; display: none; max-width: calc(100% - 162px); text-align: left; line-height: 1.18; white-space: normal; overflow-wrap: break-word; box-shadow:0 6px 16px rgba(0,0,0,.35); }
 
 /* Dead screen */
 #deadScore{font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;font-size:72px;font-weight:700;line-height:1;color:var(--gold2);text-shadow:0 4px 0 #7a5a00,0 10px 20px rgba(0,0,0,.35)}
@@ -164,7 +162,6 @@ html,body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-sy
 .hud{background:rgba(14,10,8,0.9);border:1px solid #5a4533;border-radius:18px;box-shadow:var(--shadow);backdrop-filter:blur(8px)}
 .energyWrap{background:#1a120c;border-color:#5a4533}
 .energyBar{background:linear-gradient(90deg,#5ee39a 0%,#f5c518 60%,#ff6b5b 100%)}
-.chainStrip{background:rgba(14,10,8,0.92);border:1px solid rgba(245,197,24,0.45);border-radius:14px;color:#fff;box-shadow:0 8px 20px rgba(0,0,0,.4)}
 #goalBar{background:rgba(14,10,8,0.92);border:1px solid rgba(79,209,197,0.45);color:#7fe9dd;border-radius:14px}
 #twistBadge{background:rgba(255,107,91,0.16);border:1px solid rgba(255,107,91,0.4);color:#ff9a8f;border-radius:14px}
 .logo{color:#f7e7c6;text-shadow:0 4px 0 #5a3a1a,0 10px 24px rgba(0,0,0,.5)}
@@ -178,14 +175,12 @@ html,body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-sy
 <style id="bottomStackFix">
 /* Bottom stack: one full-width Bank bar, the chain line above it, the HUD under it.
    Nothing overlaps anything, and no text is cut. */
-#chainStrip{left:12px !important;right:12px !important;bottom:78px !important;max-width:none !important;width:auto !important;text-align:center !important;font-size:13px !important;padding:6px 12px !important;border-radius:12px !important}
 #tutorialPrompt{left:12px !important;right:12px !important;bottom:78px !important;width:auto !important;max-width:none !important;transform:none !important;font-size:15px !important;padding:8px 12px !important}
 .hud{bottom:8px !important}
 </style>
 </head>
 <body>
 <div id="app">
-  <div id="chainStrip" class="chainStrip" aria-live="polite"></div>
   <div id="goalBar" style="position:fixed;top:40px;left:10px;z-index:5;padding:5px 9px;background:rgba(20,14,10,0.85);border:1px solid rgba(120,200,255,0.35);border-radius:999px;font-size:12px;font-weight:800;color:#9ad6ff;pointer-events:none;display:none;max-width:calc(100% - 20px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div>
   <div id="twistBadge" style="position:fixed;top:6px;left:50%;transform:translateX(-50%);z-index:5;padding:4px 8px;background:rgba(228,87,46,.18);border:1px solid rgba(228,87,46,.35);border-radius:999px;font-size:16px;font-weight:800;color:#ff9a7a;pointer-events:none;display:none"></div>
   <canvas id="canvas"></canvas>

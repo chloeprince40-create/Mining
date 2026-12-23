@@ -76,28 +76,7 @@ export function setHud({ score, energy, maxEnergy, flag, rank, chainLen, chainCo
   if (rk) rk.textContent = rank != null ? '#' + rank : '';
   const dp = $('depthNum');
   if (dp) dp.textContent = depth != null ? depth + 'm' : '';
-  const len = chainLen || 0;
-  const hasColor = chainColor >= 0 && chainColor < 2;
-  const name = hasColor ? i18n.t(chainColor === 0 ? 'color.red' : 'color.blue') : i18n.t('color.gem');
-  let phrase = '';
-  if (len === 0) {
-    phrase = i18n.t(hasColor ? (chainColor === 0 ? 'chain.start.red' : 'chain.start.blue') : 'chain.start.gem');
-  } else {
-    let part = i18n.tn('chain.part', len, { color: name });
-    if (len >= 10) part += i18n.t('chain.triple');
-    else if (len >= 5) part += i18n.t('chain.double');
-    let goal = '';
-    if (len < 5) goal = i18n.t('chain.goal2', { n: 5 - len });
-    else if (len < 10) goal = i18n.t('chain.goal3', { n: 10 - len });
-    phrase = part + (goal ? ' · ' + goal : '');
-  }
-  const chainText = $('chainText');
-  if (chainText) chainText.textContent = phrase;
-  const strip = $('chainStrip');
-  if (strip) {
-    strip.textContent = phrase;
-    strip.style.display = phrase ? 'block' : 'none';
-  }
+  // chain hint strip removed from the play screen; nothing to render here
 }
 
 export function setAttemptDots(used) {

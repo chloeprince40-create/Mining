@@ -999,12 +999,6 @@ function updateItemStatus() {
   const now = (typeof performance !== 'undefined') ? performance.now() : 0;
   if (game && game.magnetUntil && now < game.magnetUntil) parts.push('🧲' + Math.ceil((game.magnetUntil - now) / 1000) + 's');
   if ((st.doublerCharges || 0) > 0) parts.push('×2:' + st.doublerCharges);
-  const cs = $('chainStrip');
-  if (cs) {
-    const base = cs.textContent.replace(/\s*×2:\d+/, '');
-    cs.textContent = (st.doublerCharges || 0) > 0 ? base + '  ×2:' + st.doublerCharges : base;
-    cs.classList.toggle('doublerOn', (st.doublerCharges || 0) > 0);
-  }
   if (game && game.speedUntil && now < game.speedUntil) parts.push('⚡' + Math.ceil((game.speedUntil - now) / 1000) + 's');
   el.textContent = parts.join(' ');
 }
@@ -1426,7 +1420,6 @@ function onRunEnd() {
     const energyEl = $('energyNum'); if (energyEl) energyEl.textContent = '';
     const flagEl = $('flag'); if (flagEl) flagEl.innerHTML = '';
     const rankEl = $('rank'); if (rankEl) rankEl.textContent = '';
-    const chainTextEl = $('chainText'); if (chainTextEl) chainTextEl.textContent = '';
     renderDeadCard();
   };
   if (game.state.caveIn) {
@@ -1490,7 +1483,6 @@ function replayRun() {
         const energyEl2 = $('energyNum'); if (energyEl2) energyEl2.textContent = '';
         const flagEl2 = $('flag'); if (flagEl2) flagEl2.innerHTML = '';
         const rankEl2 = $('rank'); if (rankEl2) rankEl2.textContent = '';
-        const chainTextEl2 = $('chainText'); if (chainTextEl2) chainTextEl2.textContent = '';
         renderDeadCard();
       }, delay);
       return;
@@ -1890,8 +1882,6 @@ function updateTutorialPrompt() {
   el.style.bottom = 'auto';
   el.style.top = (window.innerHeight - 168) + 'px';
   el.style.display = 'block';
-  const cs = document.querySelector('.chainStrip');
-  if (cs) cs.style.display = 'none';
 }
 
 function updateTutorialHand() {
