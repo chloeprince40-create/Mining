@@ -51,7 +51,8 @@ export class Renderer {
     this.canvas.width = Math.floor(this.cssW * this.dpr);
     this.canvas.height = Math.floor(this.cssH * this.dpr);
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    this.ctx.imageSmoothingEnabled = false;
+    this.ctx.imageSmoothingEnabled = true;
+    try { this.ctx.imageSmoothingQuality = 'high'; } catch {}
     this.buildSprites();
   }
 
@@ -70,8 +71,8 @@ export class Renderer {
     };
     // dirt: one calm, consistent tone with subtle texture and a clear border
     {
-      const c = off(T, T);
-      const x = c.getContext('2d');
+      const c = off(Math.round(T * this.dpr), Math.round(T * this.dpr));
+      const x = c.getContext('2d'); x.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
       const dg = x.createLinearGradient(0, 0, T, T);
       dg.addColorStop(0, '#5a4a3e');
       dg.addColorStop(1, '#3a2e24');
@@ -97,8 +98,8 @@ export class Renderer {
     }
     // mined tunnel: dark tunnel with pick marks
     {
-      const c = off(T, T);
-      const x = c.getContext('2d');
+      const c = off(Math.round(T * this.dpr), Math.round(T * this.dpr));
+      const x = c.getContext('2d'); x.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
       x.fillStyle = '#1a120e';
       x.fillRect(0, 0, T, T);
       x.strokeStyle = 'rgba(255,255,255,0.06)';
@@ -116,8 +117,8 @@ export class Renderer {
     }
     // rock: grey boulder with facets/cracks
     for (let v = 0; v < 2; v++) {
-      const c = off(T, T);
-      const x = c.getContext('2d');
+      const c = off(Math.round(T * this.dpr), Math.round(T * this.dpr));
+      const x = c.getContext('2d'); x.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
       const g = x.createLinearGradient(0, 0, T, T);
       g.addColorStop(0, v ? '#8a8680' : '#7a7670');
       g.addColorStop(1, v ? '#4e4a46' : '#44403c');
@@ -151,8 +152,8 @@ export class Renderer {
     }
     // hard rock: dark solid tile with a white cross
     {
-      const c = off(T, T);
-      const x = c.getContext('2d');
+      const c = off(Math.round(T * this.dpr), Math.round(T * this.dpr));
+      const x = c.getContext('2d'); x.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
       const g = x.createLinearGradient(0, 0, T, T);
       g.addColorStop(0, '#3a3a3a');
       g.addColorStop(1, '#1a1a1a');
@@ -181,8 +182,8 @@ export class Renderer {
     }
     // rubble: three or four small angular dark-grey rocks in a low pile (~0.8 tile)
     {
-      const c = off(T, T);
-      const x = c.getContext('2d');
+      const c = off(Math.round(T * this.dpr), Math.round(T * this.dpr));
+      const x = c.getContext('2d'); x.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
       const rocks = [
         { cx: T * 0.35, cy: T * 0.72, r: T * 0.16, rot: 0.2 },
         { cx: T * 0.55, cy: T * 0.68, r: T * 0.14, rot: -0.4 },
@@ -221,8 +222,8 @@ export class Renderer {
       { fill: '#2E86DE', light: '#7dc0ff', dark: '#145a9e', glow: 'rgba(90,170,255,0.55)', shape: 'sapphire' },
     ];
     for (let i = 0; i < 2; i++) {
-      const c = off(T, T);
-      const x = c.getContext('2d');
+      const c = off(Math.round(T * this.dpr), Math.round(T * this.dpr));
+      const x = c.getContext('2d'); x.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
       const cx = T / 2, cy = T / 2;
       const g = gemDefs[i];
       // glow
@@ -276,8 +277,8 @@ export class Renderer {
     }
     // battery: battery shape with + terminal and charge level
     {
-      const c = off(T, T);
-      const x = c.getContext('2d');
+      const c = off(Math.round(T * this.dpr), Math.round(T * this.dpr));
+      const x = c.getContext('2d'); x.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
       // body
       rr(x, 3, T * 0.18, T * 0.32, T * 0.6, T * 0.36);
       x.fillStyle = '#1e3a2a';
@@ -307,8 +308,8 @@ export class Renderer {
     { key: 'geode', color: '#FFD700', sym: '◇' },
     ];
     for (const bd of boostDefs) {
-      const c = off(T, T);
-      const x = c.getContext('2d');
+      const c = off(Math.round(T * this.dpr), Math.round(T * this.dpr));
+      const x = c.getContext('2d'); x.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
       const cx = T / 2, cy = T / 2, r = T * 0.4;
       // base disc with lamp-lit gradient
       const bg = x.createRadialGradient(cx - r * 0.3, cy - r * 0.3, r * 0.1, cx, cy, r);
@@ -414,8 +415,8 @@ export class Renderer {
       this.sprites[bd.key] = c;
     }
     // falling rock: cracked boulder lodged in the roof, with dust and a shadow.
-    const c = off(T, T);
-    const x = c.getContext('2d');
+    const c = off(Math.round(T * this.dpr), Math.round(T * this.dpr));
+    const x = c.getContext('2d'); x.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     // shadow on the tile below
     x.fillStyle = 'rgba(0,0,0,0.35)';
     x.beginPath();
@@ -670,8 +671,8 @@ export class Renderer {
       ctx.fillStyle = fade;
       ctx.fillRect(0, Math.max(0, topH - T * 0.6), W, T * 0.6);
     }
-    const firstRow = Math.ceil((camY + 130) / T);
-    const lastRow = firstRow + Math.ceil((H - 130 - 150) / T);
+    const firstRow = Math.max(0, Math.floor(camY / T));
+    const lastRow = Math.floor((camY + H) / T);
 
     // previous tunnel faint line
     if (game.prevTunnel && game.prevTunnel.length) {
@@ -856,10 +857,11 @@ export class Renderer {
           ctx.restore();
         }
         // Rock damage cracks (2-4 hits total). More hits = more cracks/chips.
-        const rh = (tile === TILE.ROCK && state.rockHits && state.rockHits.get(row * 7 + col)) || 0;
-        if (tile === TILE.ROCK && rh > 0) {
+        const isRock = tile === TILE.ROCK || tile === TILE.HARDROCK;
+        const rh = (isRock && state.rockHits && state.rockHits.get(row * 7 + col)) || 0;
+        if (isRock && rh > 0) {
           let hp = 3;
-        try { hp = rockHpAt(state.seed, row, col); } catch {}
+        try { hp = rockHpAt(state.seed, row, col) + (tile === TILE.HARDROCK ? 2 : 0); } catch {}
           ctx.save();
           ctx.strokeStyle = 'rgba(20,15,10,0.92)';
           ctx.lineWidth = Math.max(2, T * 0.06);

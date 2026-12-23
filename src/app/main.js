@@ -466,8 +466,6 @@ function refreshHome() {
   if (mineEl) mineEl.textContent = i18n.t('home.mine', { n: dayNumber(date) });
   const twistEl = $('homeTwist');
   if (twistEl) twistEl.textContent = 'Twist: ' + dailyTwist(date);
-  const tb = $('twistBadge');
-  if (tb) { tb.innerHTML = ui.icon('rockfall', 16); tb.title = dailyTwist(date); tb.style.display = 'block'; }
   const playBtn = $('playBtn');
   if (playBtn) {
     if (used >= CONFIG.maxAttempts) {
