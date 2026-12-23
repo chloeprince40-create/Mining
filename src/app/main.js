@@ -982,12 +982,12 @@ function applyMove(dir, auto = false) {
     if (e.type === 'shield') { try { ui.toast('Shield: blocks one falling rock'); } catch {} ; try { audio.soundPickup(); } catch {} }
     if (e.type === 'magnet') { try { ui.toast('Magnet: pulls nearby gems for 5 moves'); } catch {} ; try { audio.soundPickup(); } catch {} }
     if (e.type === 'magnetPull') { try { renderer.notifyScorePop(e.pts, e.row, e.col); } catch {} }
-    if (e.type === 'magnetPulled') { try { ui.toast('Magnet pulled ' + e.pts + ' pts'); } catch {} }
+    if (e.type === 'magnetPulled') { try { ui.toast('Magnet pulled ' + e.pts + ' pts'); } catch {} ; try { renderer.notifyFloat('PULL +' + e.pts, game.state.row, game.state.col, '#bfe7ff', 900); } catch {} }
     if (e.type === 'doubler') { try { ui.toast('Doubler: next 3 gems score x2'); } catch {} ; try { audio.soundPickup(); } catch {} }
-    if (e.type === 'doubled') { try { renderer.notifyFloat('x2', game.state.row, game.state.col, '#ffde5c', 700); } catch {} }
+    if (e.type === 'doubled') { try { renderer.notifyFloat('x2', game.state.row, game.state.col, '#bfe7ff', 700); } catch {} }
     if (e.type === 'bomb') { try { ui.toast('Bomb: clears rocks around you'); } catch {} ; try { audio.soundPickup(); } catch {} ; try { renderer.notifyShake(); } catch {} ; try { renderer.notifyFloat('BOOM', game.state.row, game.state.col, '#ff8a3a', 900); } catch {} }
-    if (e.type === 'bombClear') { try { ui.toast('Bomb cleared ' + e.count + ' rocks'); } catch {} ; try { renderer.notifyFloat('CLEARED ' + e.count, game.state.row, game.state.col, '#ff8a3a', 900); } catch {} }
-    if (e.type === 'speedPick') { try { ui.toast('Speed pick: faster swings'); } catch {} ; try { audio.soundPickup(); } catch {} }
+    if (e.type === 'bombClear') { try { ui.toast('Bomb cleared ' + e.count + ' rocks'); } catch {} ; try { renderer.notifyFloat('CLEARED ' + e.count, game.state.row, game.state.col, '#bfe7ff', 900); } catch {} }
+    if (e.type === 'speedPick') { try { ui.toast('Speed pick: faster swings'); } catch {} ; try { audio.soundPickup(); } catch {} ; try { renderer.notifyFloat('SPEED', game.state.row, game.state.col, '#bfe7ff', 900); } catch {} }
     if (e.type === 'shield' || e.type === 'magnet' || e.type === 'doubler' || e.type === 'bomb' || e.type === 'speedPick') {
       if (!S.dailyGoal) S.dailyGoal = { items: 0, date: todayUtc() };
       if ((S.dailyGoal.items || 0) < 1) S.dailyGoal.items = (S.dailyGoal.items || 0) + 1;
@@ -998,7 +998,7 @@ function applyMove(dir, auto = false) {
         else { gb.style.display = 'block'; gb.textContent = 'Goal: use 1 item (' + Math.min(1, (S.dailyGoal.items || 0)) + '/1)'; }
       }
     }
-    if (e.type === 'shieldBlock') { try { ui.toast('Shield blocked'); } catch {} }
+    if (e.type === 'shieldBlock') { try { ui.toast('Shield blocked'); } catch {} ; try { renderer.notifyFloat('SHIELD', game.state.row, game.state.col, '#bfe7ff', 900); } catch {} }
     if (e.type === 'blocked') {
       // tiny shake
       renderer.notifyShake();
@@ -1747,7 +1747,7 @@ function startTutorial() {
   const gl2 = $('goalLine');
   if (gl2) { gl2.style.display = ''; gl2.textContent = i18n.t('goal'); }
   const lrb2 = $('legendRunBtn');
-  if (lrb2) lrb2.style.display = '';
+  if (lrb2) lrb2.style.display = 'none';
   const gbT = $('goalBar');
   if (gbT) gbT.style.display = 'none';
   renderer.setGame(game);

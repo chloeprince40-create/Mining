@@ -958,7 +958,7 @@ export class Renderer {
         if (!mined && tile === 4) {
           const badgeFont = Math.max(11, Math.floor(T / 3.5));
           ctx.font = 'bold ' + badgeFont + 'px system-ui';
-          const badge = '+20';
+          const badge = '+' + (CONFIG.batteryGain || 0);
           const bw = Math.ceil(badge.length * (badgeFont * 0.6)) + 4;
           const bh = badgeFont + 3;
           ctx.fillStyle = 'rgba(0,0,0,0.6)';
@@ -1182,9 +1182,11 @@ export class Renderer {
     // player (miner): cartoon miner with helmet lamp, pickaxe swing, idle bob
     const pr = this.playerVisual.row;
     const pc = this.playerVisual.col;
-    const px = pc * T + T / 2;
-    const py = pr * T + T / 2 - camY;
     const m = T * 0.44;
+    const pxRaw = pc * T + T / 2;
+    // keep the miner (and his pickaxe) fully inside the board at edge columns
+    const px = Math.max(m * 1.1, Math.min(this.cssW - m * 1.1, pxRaw));
+    const py = pr * T + T / 2 - camY;
     const falling = !!(this.game && this.game.state && (this.game.state.caveIn || (this.game.state.pendingCaveIns && this.game.state.pendingCaveIns.length)));
     const digDur = (game && game.state && (game.state.speedPick || 0) > 0) ? 90 : 140;
     const digging = this.playerAnim && now - this.playerAnim.start < digDur;
