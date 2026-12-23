@@ -1,5 +1,6 @@
 import { T as TILE } from '../engine/gen.js';
 import { CONFIG } from '../engine/config.js';
+import { rockHpAt } from '../engine/engine.js';
 // Canvas 2D renderer. Pure view: reads a game object and draws.
 export class Renderer {
   constructor(canvas) {
@@ -17,6 +18,7 @@ export class Renderer {
     this.rockFalls = []; // {fromRow,toRow,col,start}
     this.remotePlayers = []; // [{pid,country,row,col,alive,score}]
     this.scorePops = [];
+    this.floats = [];
     this.shake = 0;
     this.shakeT = 0;
     this.reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -498,6 +500,18 @@ export class Renderer {
     this.scorePops.push({ pts, row, col, start: performance.now() });
   }
 
+  notifyFloat(text, row, col, color, dur) {
+    try {
+      let c = color;
+      if (c === '#gold') c = '#ffd700';
+      this.floats.push({ text: String(text), row: Number(row) || 0, col: Number(col) || 0, color: c || '#ffffff', start: performance.now(), dur: (dur && dur > 0) ? dur : 900 });
+    } catch {}
+  }
+
+  notifyRockDrop(row, col) {
+    try { this.shake = Math.max(this.shake, 4); this.shakeT = performance.now(); } catch {}
+  }
+
   notifyRockFall(fromRow, toRow, col) {
     const now = performance.now();
     this.rockDrops = this.rockDrops.filter(d => now - d.start < 260);
@@ -823,7 +837,8 @@ export class Renderer {
         // Rock damage cracks (2-4 hits total). More hits = more cracks/chips.
         const rh = (tile === TILE.ROCK && state.rockHits && state.rockHits.get(row * 7 + col)) || 0;
         if (tile === TILE.ROCK && rh > 0) {
-          const hp = rockHpAt(state.seed, row, col);
+          let hp = 3;
+        try { hp = rockHpAt(state.seed, row, col); } catch {}
           ctx.save();
           ctx.strokeStyle = 'rgba(20,15,10,0.92)';
           ctx.lineWidth = Math.max(2, T * 0.06);
@@ -1038,6 +1053,25 @@ export class Renderer {
       ctx.font = 'bold 16px system-ui';
       ctx.textAlign = 'center';
       ctx.fillText('+' + sp.pts, x, y);
+      ctx.globalAlpha = 1;
+    }
+
+    // floating text over tiles (rising + fading)
+    for (let i = this.floats.length - 1; i >= 0; i--) {
+      const f = this.floats[i];
+      const el = now - f.start;
+      if (el > f.dur) { this.floats.splice(i, 1); continue; }
+      const p = el / f.dur;
+      const alpha = 1 - p;
+      const rise = -40 * p;
+      const x = f.col * T + T / 2;
+      const y = f.row * T + T / 2 - camY + rise;
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = f.color;
+      ctx.font = 'bold 14px system-ui';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      try { ctx.fillText(f.text, x, y); } catch {}
       ctx.globalAlpha = 1;
     }
 
