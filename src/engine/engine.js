@@ -196,6 +196,7 @@ export function step(state, dir) {
   if (newMs > prevMs) {
     const bonus = 25 * (newMs - prevMs);
     state.score += bonus;
+    state.energy = Math.min(CONFIG.energyMax, state.energy + 4);
     events.push({ type: 'milestone', depth: state.depth, bonus });
   }
 

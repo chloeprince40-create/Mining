@@ -186,7 +186,7 @@ function renderDeadSummary(res) {
   }
   const bits = [];
   if (res && res.ok) {
-    if (Number.isFinite(res.percentile)) bits.push(i18n.t('rank.topPct', { pct: Math.max(1, 100 - res.percentile) }));
+    if (res.playersToday >= 2 && res.globalRank && res.globalRank < res.playersToday) bits.push(i18n.t('rank.topPct', { pct: Math.max(1, Math.min(99, Math.round((res.globalRank / res.playersToday) * 100))) }));
     if (res.playersToday) bits.push(i18n.tn('players', res.playersToday));
     if (res.countryRank) bits.push(i18n.t('rank.country', { rank: res.countryRank }));
     if (res.globalRank) bits.push(i18n.t('rank.world', { rank: res.globalRank }));
@@ -302,6 +302,7 @@ function paintLegend() {
     else if (kind === 'magnet') spr = sprites.magnet;
     else if (kind === 'doubler') spr = sprites.doubler;
     else if (kind === 'bomb') spr = sprites.bomb;
+    else if (kind === 'geode') spr = sprites.geode;
     else if (kind === 'rubble') spr = sprites.rubble;
     else if (kind === 'cracked') spr = sprites.rock0;
     else if (kind === 'outline') {
@@ -405,6 +406,8 @@ function goHome() {
   if (chainEl) chainEl.style.display = 'none';
   const glh = $('goalLine');
   if (glh) glh.style.display = 'none';
+  const gbb = $('goalBar');
+  if (gbb) { gbb.style.display = 'none'; gbb.textContent = ''; }
   const lrb = $('legendRunBtn');
   if (lrb) lrb.style.display = 'none';
   refreshHome();
@@ -611,7 +614,10 @@ function startRun(practice) {
   if (lrb0) lrb0.style.display = '';
   if (!S.dailyGoal || S.dailyGoal.date !== todayUtc()) S.dailyGoal = { items: 0, date: todayUtc() };
   const gb = $('goalBar');
-  if (gb) { gb.style.display = 'block'; gb.textContent = 'Goal: use 1 item (' + (S.dailyGoal.items || 0) + '/1)'; }
+  if (gb) {
+    if ((S.dailyGoal.items || 0) >= 1) { gb.style.display = 'none'; gb.textContent = ''; }
+    else { gb.style.display = 'block'; gb.textContent = 'Goal: use 1 item (' + Math.min(1, (S.dailyGoal.items || 0)) + '/1)'; }
+  }
   const tp2 = $('tutorialPrompt');
   if (tp2) tp2.style.display = 'none';
   const ts = $('tutorialSkip');
@@ -984,10 +990,13 @@ function applyMove(dir, auto = false) {
     if (e.type === 'speedPick') { try { ui.toast('Speed pick: faster swings'); } catch {} ; try { audio.soundPickup(); } catch {} }
     if (e.type === 'shield' || e.type === 'magnet' || e.type === 'doubler' || e.type === 'bomb' || e.type === 'speedPick') {
       if (!S.dailyGoal) S.dailyGoal = { items: 0, date: todayUtc() };
-      S.dailyGoal.items = (S.dailyGoal.items || 0) + 1;
+      if ((S.dailyGoal.items || 0) < 1) S.dailyGoal.items = (S.dailyGoal.items || 0) + 1;
       persist();
       const gb = $('goalBar');
-      if (gb) gb.textContent = 'Goal: use 1 item (' + (S.dailyGoal.items || 0) + '/1)';
+      if (gb) {
+        if ((S.dailyGoal.items || 0) >= 1) { gb.style.display = 'none'; gb.textContent = ''; }
+        else { gb.style.display = 'block'; gb.textContent = 'Goal: use 1 item (' + Math.min(1, (S.dailyGoal.items || 0)) + '/1)'; }
+      }
     }
     if (e.type === 'shieldBlock') { try { ui.toast('Shield blocked'); } catch {} }
     if (e.type === 'blocked') {
@@ -1534,7 +1543,7 @@ function renderDeadCard() {
     const bestScore = S.best || 0;
     const missed = Math.max(0, bestScore - game.state.score);
     if (missed > 0) bd.textContent += ' · So close: ' + missed + ' pts to beat your best';
-    if (game.state.longest) bd.textContent += ' · Best chain ' + game.state.longest;
+
   }
   const triesEl = $('deadTries');
   if (triesEl) {
@@ -2236,8 +2245,8 @@ function boot() {
     if (!S.dailyGoal || S.dailyGoal.date !== todayUtc()) S.dailyGoal = { items: 0, date: todayUtc() };
     const gb = $('goalBar');
     if (gb) {
-      gb.style.display = 'block';
-      gb.textContent = 'Goal: use 1 item (' + (S.dailyGoal.items || 0) + '/1)';
+      if ((S.dailyGoal.items || 0) >= 1) { gb.style.display = 'none'; gb.textContent = ''; }
+      else { gb.style.display = 'block'; gb.textContent = 'Goal: use 1 item (' + Math.min(1, (S.dailyGoal.items || 0)) + '/1)'; }
     }
   }
 

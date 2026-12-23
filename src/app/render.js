@@ -41,8 +41,8 @@ export class Renderer {
     this.T = Math.floor(Math.min(w, 560) / 7);
     if (this.T < 40) this.T = 40;
     this.cssW = this.T * 7;
-    // Reserve the bottom stack: HUD (72px) + the chain/message row (58px).
-    this.cssH = Math.max(200, h - 130);
+    // Reserve the bottom stack: HUD + chain row (about 80px total).
+    this.cssH = Math.max(200, h - 80);
     this.canvas.style.width = this.cssW + 'px';
     this.canvas.style.height = this.cssH + 'px';
     this.canvas.style.left = (w - this.cssW) / 2 + 'px';
