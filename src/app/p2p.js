@@ -6,6 +6,7 @@ let role = null; // 'host' | 'guest'
 let code = null;
 let selfPid = null;
 let selfCountry = null;
+let selfColors = null;
 let remoteInfo = null;
 let remoteUpdate = null;
 let remoteLeft = false;
@@ -81,7 +82,7 @@ function publishState() {
   if (!lastPayload) {
     lastPayload = { score: 0, depth: 0, chain: 0, alive: true, row: 0, col: 3 };
   }
-  publish({ t: 'state', pid: selfPid, country: selfCountry, score: lastPayload.score, depth: lastPayload.depth, chain: lastPayload.chain, alive: lastPayload.alive, row: lastPayload.row, col: lastPayload.col });
+  publish({ t: 'state', pid: selfPid, country: selfCountry, colors: selfColors, score: lastPayload.score, depth: lastPayload.depth, chain: lastPayload.chain, alive: lastPayload.alive, row: lastPayload.row, col: lastPayload.col });
 }
 
 function publishHello() {
@@ -89,7 +90,7 @@ function publishHello() {
   roomSeed = 'vein1|mp|' + code;
   roomStartedAt = Date.now() + 1500;
   roomStatus = 'playing';
-  publish({ t: 'hello', pid: selfPid, seed: roomSeed, startedAt: roomStartedAt, host: { pid: selfPid, country: selfCountry } });
+  publish({ t: 'hello', pid: selfPid, seed: roomSeed, startedAt: roomStartedAt, host: { pid: selfPid, country: selfCountry, colors: selfColors } });
 }
 
 function handleMsg(msg) {
@@ -107,14 +108,14 @@ function handleMsg(msg) {
     roomSeed = msg.seed;
     roomStartedAt = msg.startedAt;
     roomStatus = 'playing';
-    if (msg.host) remoteInfo = { pid: msg.host.pid, country: msg.host.country };
+    if (msg.host) remoteInfo = { pid: msg.host.pid, country: msg.host.country, colors: msg.host.colors || null };
     if (resolveJoin) { try { resolveJoin({ ok: true, roomId: code, status: 'playing', startedAt: roomStartedAt }); } catch {} resolveJoin = null; rejectJoin = null; if (joinWaitTimer) { clearTimeout(joinWaitTimer); joinWaitTimer = null; } }
     return;
   }
   if (msg.t === 'state') {
-    if (!remoteInfo) remoteInfo = { pid: msg.pid, country: msg.country };
-    else { remoteInfo.pid = msg.pid; remoteInfo.country = msg.country; }
-    remoteUpdate = { score: msg.score, depth: msg.depth, chain: msg.chain, alive: msg.alive, row: msg.row, col: msg.col };
+    if (!remoteInfo) remoteInfo = { pid: msg.pid, country: msg.country, colors: msg.colors || null };
+    else { remoteInfo.pid = msg.pid; remoteInfo.country = msg.country; if (msg.colors) remoteInfo.colors = msg.colors; }
+    remoteUpdate = { score: msg.score, depth: msg.depth, chain: msg.chain, alive: msg.alive, row: msg.row, col: msg.col, colors: msg.colors || (remoteInfo && remoteInfo.colors) || null };
     // host: guest present -> publish hello (beacon handles repeats)
     if (role === 'host' && !roomSeed) {
       publishHello();
@@ -154,9 +155,10 @@ function connectBroker() {
   });
 }
 
-export async function createRoom(pid, country) {
+export async function createRoom(pid, country, colors) {
   cancel();
   selfPid = pid; selfCountry = country;
+  selfColors = colors || null;
   code = genCode();
   createdAt = Date.now();
   brokerIndex = 0;
@@ -182,11 +184,12 @@ export async function createRoom(pid, country) {
   return { ok: true, roomId: code, code, status: 'waiting' };
 }
 
-export async function joinRoom(codeArg, pid, country) {
+export async function joinRoom(codeArg, pid, country, colors) {
   cancel();
   const target = String(codeArg || '').trim().toUpperCase();
   if (!target) throw new Error('NO_CODE');
   selfPid = pid; selfCountry = country;
+  selfColors = colors || null;
   code = target;
   brokerIndex = 0;
   await connectBroker();
@@ -226,7 +229,7 @@ export function getRoom(roomId, pid) {
   if (role === 'host' && remoteInfo && !roomSeed) {
     publishHello();
   }
-  const members = [{ pid: selfPid, country: selfCountry, score: 0, depth: 0, chain: 0, alive: true, row: 0, col: 3 }];
+  const members = [{ pid: selfPid, country: selfCountry, colors: selfColors, score: 0, depth: 0, chain: 0, alive: true, row: 0, col: 3 }];
   // patch self from lastPayload
   if (lastPayload) {
     members[0].score = lastPayload.score || 0;
@@ -235,10 +238,11 @@ export function getRoom(roomId, pid) {
     members[0].alive = lastPayload.alive !== false;
     members[0].row = lastPayload.row || 0;
     members[0].col = lastPayload.col || 3;
+    if (lastPayload.colors) members[0].colors = lastPayload.colors;
   }
   if (remoteInfo) {
     const ru = remoteUpdate || {};
-    members.push({ pid: remoteInfo.pid, country: remoteInfo.country, score: ru.score || 0, depth: ru.depth || 0, chain: ru.chain || 0, alive: ru.alive !== false, row: ru.row || 0, col: ru.col || 3 });
+    members.push({ pid: remoteInfo.pid, country: remoteInfo.country, colors: ru.colors || remoteInfo.colors || null, score: ru.score || 0, depth: ru.depth || 0, chain: ru.chain || 0, alive: ru.alive !== false, row: ru.row || 0, col: ru.col || 3 });
   }
   return { room: { status: roomStatus, createdAt, startedAt: roomStartedAt, seed: roomSeed }, members, remoteLeft, connected };
 }

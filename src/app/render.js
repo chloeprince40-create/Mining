@@ -1,3 +1,27 @@
+
+function hexToRgb(h) {
+  if (!h) return null;
+  h = h.replace('#','');
+  if (h.length === 3) h = h.split('').map(c=>c+c).join('');
+  const n = parseInt(h,16);
+  return { r:(n>>16)&255, g:(n>>8)&255, b:n&255 };
+}
+function colorDist(a,b) {
+  const ra=hexToRgb(a), rb=hexToRgb(b);
+  if (!ra || !rb) return 999;
+  return Math.sqrt((ra.r-rb.r)**2+(ra.g-rb.g)**2+(ra.b-rb.b)**2);
+}
+// ensure opponent readable: if their suit/helmet too close to ours, use cyan/magenta accent
+export function pickContrastAccent(selfColors, oppColors) {
+  const selfSuit = (selfColors && selfColors.suit) || '#4a74b8';
+  const oppSuit = (oppColors && oppColors.suit) || '#4a74b8';
+  const oppHelmet = (oppColors && oppColors.helmet) || '#ffe06a';
+  const close = colorDist(selfSuit, oppSuit) < 90 || colorDist(selfSuit, oppHelmet) < 90;
+  if (!close) return oppHelmet || '#ffe06a';
+  // pick cyan or magenta whichever is farther from self suit
+  const cyan = '#00e5ff', mag = '#ff4fd8';
+  return colorDist(selfSuit, cyan) > colorDist(selfSuit, mag) ? cyan : mag;
+}
 import { T as TILE } from '../engine/gen.js';
 import { CONFIG } from '../engine/config.js';
 import { rockHpAt } from '../engine/engine.js';
@@ -17,6 +41,7 @@ export class Renderer {
     this.gems = []; // {x,y,t0}
     this.rockFalls = []; // {fromRow,toRow,col,start}
     this.remotePlayers = []; // [{pid,country,row,col,alive,score}]
+    this.minerColors = null;
     this.scorePops = [];
     this.floats = [];
     this.shake = 0;
@@ -1236,188 +1261,29 @@ export class Renderer {
       }
     }
 
-    // player (miner): cartoon miner with helmet lamp, pickaxe swing, idle bob
-    const pr = this.playerVisual.row;
-    const pc = this.playerVisual.col;
-    const m = T * 0.44;
-    const pxRaw = pc * T + T / 2;
-    // keep the miner (and his pickaxe) fully inside the board at edge columns
-    const px = Math.max(m * 1.1, Math.min(this.cssW - m * 1.1, pxRaw));
-    const py = pr * T + T / 2 - camY;
-    const falling = !!(this.game && this.game.state && (this.game.state.caveIn || (this.game.state.pendingCaveIns && this.game.state.pendingCaveIns.length)));
-    const speedActive = !!(game && game.state && game.state.fastUntil !== undefined && game.state.fastUntil > game.state.moves.length);
-    const digDur = speedActive ? 45 : 140;
-    const digging = this.playerAnim && now - this.playerAnim.start < digDur;
-    const digT = digging ? (now - this.playerAnim.start) / digDur : 0;
-    const bob = falling ? 0 : Math.sin(now / 220) * (T * 0.035);
-    const squash = digging ? 1 + Math.sin(digT * Math.PI) * 0.06 : 1;
-    const bodyY = py + bob;
-    // magnet pull curve
-    if (game && game.magnetUntil && now < game.magnetUntil) {
-      ctx.save();
-      ctx.strokeStyle = 'rgba(191,231,255,0.9)';
-      ctx.lineWidth = Math.max(2, T * 0.05);
-      ctx.beginPath();
-      for (let i = 0; i < 12; i++) {
-        const a = (i / 12) * Math.PI * 2;
-        const r = m * 0.7 + Math.sin(a * 3 + now * 0.01) * m * 0.15;
-        const x = px + Math.cos(a) * r;
-        const y = bodyY + Math.sin(a) * r;
-        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-      }
-      ctx.closePath();
-      ctx.stroke();
-      ctx.restore();
-    }
-    // shield ring
-    if (game && game.state && (game.state.shield || 0) > 0) {
-      ctx.strokeStyle = 'rgba(120,220,255,0.9)';
-      ctx.lineWidth = Math.max(2, T * 0.06);
-      ctx.beginPath();
-      if (ctx.ellipse) ctx.ellipse(px, bodyY, m * 0.95, m * 0.95, 0, 0, Math.PI * 2);
-      else ctx.arc(px, bodyY, m * 0.95, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-    // shield pop flash
-    if (this.shieldPop) {
-      const el = now - this.shieldPop.start;
-      if (el > 600) this.shieldPop = null;
-      else {
-        const p = el / 600;
-        const rad = m * (0.95 + p * 1.4);
-        ctx.save();
-        ctx.globalAlpha = 1 - p;
-        ctx.strokeStyle = '#bfe7ff';
-        ctx.lineWidth = Math.max(2, T * 0.08);
-        ctx.beginPath();
-        if (ctx.ellipse) ctx.ellipse(px, bodyY, rad, rad, 0, 0, Math.PI * 2);
-        else ctx.arc(px, bodyY, rad, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
+    // opponent miners (multiplayer): drawn behind self
+    if (this.remotePlayers && this.remotePlayers.length) {
+      for (const rp of this.remotePlayers) {
+        if (!rp || !rp.alive) continue;
+        const rr = rp.row, cc = rp.col;
+        if (rr < 0 || cc < 0) continue;
+        // contrast accent
+        const accent = pickContrastAccent(this.minerColors, rp.colors);
+        const cols = rp.colors || {};
+        const merged = { skin: cols.skin, suit: cols.suit, suitDark: cols.suitDark, helmet: cols.helmet, helmetDark: cols.helmetDark, lamp: cols.lamp, lampCore: cols.lampCore };
+        // fill defaults
+        if (!merged.skin) merged.skin = '#f2d6b3';
+        if (!merged.suit) merged.suit = '#4a74b8';
+        if (!merged.suitDark) merged.suitDark = '#24457a';
+        if (!merged.helmet) merged.helmet = '#ffe06a';
+        if (!merged.helmetDark) merged.helmetDark = '#e0a800';
+        if (!merged.lamp) merged.lamp = '#fff9d6';
+        if (!merged.lampCore) merged.lampCore = '#ffde5c';
+        this.drawMiner(rr, cc, merged, now, { isOpponent: true, opacity: 0.75, ringColor: accent, digging: false, speedActive: false });
       }
     }
-    // speed pick lightning indicator
-    if (game && game.state && game.state.fastUntil !== undefined && game.state.fastUntil > game.state.moves.length) {
-      ctx.save();
-      ctx.strokeStyle = '#bfe7ff';
-      ctx.lineWidth = Math.max(2, T * 0.06);
-      ctx.beginPath();
-      ctx.moveTo(px + m * 0.9, bodyY - m * 0.6);
-      ctx.lineTo(px + m * 1.15, bodyY - m * 0.2);
-      ctx.lineTo(px + m * 0.95, bodyY - m * 0.2);
-      ctx.lineTo(px + m * 1.2, bodyY + m * 0.2);
-      ctx.stroke();
-      ctx.restore();
-      // remaining taps count
-      try {
-        const taps = Math.floor((game.state.fastUntil - game.state.moves.length) / 2);
-        ctx.save();
-        ctx.fillStyle = '#bfe7ff';
-        ctx.font = 'bold ' + Math.max(10, Math.floor(T * 0.32)) + 'px sans-serif';
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(String(taps), px + m * 1.25, bodyY);
-        ctx.restore();
-      } catch (e) {}
-    }
-    // ground shadow
-    ctx.fillStyle = 'rgba(0,0,0,0.28)';
-    ctx.beginPath();
-    if (ctx.ellipse) ctx.ellipse(px, py + m * 0.78, m * 0.55, m * 0.18, 0, 0, Math.PI * 2);
-    else ctx.arc(px, py + m * 0.78, m * 0.35, 0, Math.PI * 2);
-    ctx.fill();
-    // lamp glow
-    const lampGlow = ctx.createRadialGradient(px, bodyY - m * 0.2, T * 0.1, px, bodyY - m * 0.1, T * 0.95);
-    lampGlow.addColorStop(0, 'rgba(255,244,190,0.22)');
-    lampGlow.addColorStop(1, 'rgba(255,244,190,0)');
-    ctx.fillStyle = lampGlow;
-    ctx.fillRect(px - T, bodyY - T, T * 2, T * 2);
-    ctx.save();
-    ctx.translate(px, bodyY);
-    if (ctx.scale) ctx.scale(1 / squash, squash);
-    const br = (x,y,w,h,r)=>{ctx.beginPath(); if(ctx.roundRect) ctx.roundRect(x,y,w,h,r); else ctx.rect(x,y,w,h); ctx.fill();};
-    // boots
-    ctx.fillStyle = '#2a1a10';
-    br(-m*0.52, m*0.5, m*0.42, m*0.24, 3);
-    br(m*0.1, m*0.5, m*0.42, m*0.24, 3);
-    // legs
-    ctx.fillStyle = '#314f86';
-    br(-m*0.42, m*0.18, m*0.3, m*0.38, 3);
-    br(m*0.12, m*0.18, m*0.3, m*0.38, 3);
-    // body / overalls
-    const bodyGrad = ctx.createLinearGradient(-m*0.55, -m*0.15, m*0.55, m*0.55);
-    bodyGrad.addColorStop(0, '#4a74b8'); bodyGrad.addColorStop(1, '#24457a');
-    ctx.fillStyle = bodyGrad;
-    br(-m*0.56, -m*0.05, m*1.12, m*0.72, 7);
-    ctx.strokeStyle = '#162a4a'; ctx.lineWidth = 1.6; ctx.stroke();
-    // straps
-    ctx.fillStyle = '#3b649f';
-    br(-m*0.34, -m*0.12, m*0.16, m*0.34, 2);
-    br(m*0.18, -m*0.12, m*0.16, m*0.34, 2);
-    // belt
-    ctx.fillStyle = '#7a4a22';
-    br(-m*0.56, m*0.38, m*1.12, m*0.14, 2);
-    ctx.fillStyle = '#F5C518';
-    br(-m*0.1, m*0.36, m*0.2, m*0.18, 2);
-    // arms
-    const armSwing = digging ? Math.sin(digT * Math.PI) * (m * 0.35) : 0;
-    ctx.fillStyle = '#3d67a8';
-    ctx.save(); ctx.translate(-m*0.62, m*0.05); ctx.rotate(falling ? -0.9 : 0.15);
-    br(-m*0.1, 0, m*0.22, m*0.46, 4); ctx.restore();
-    ctx.save(); ctx.translate(m*0.62, m*0.05 - armSwing*0.3); ctx.rotate(falling ? 0.9 : -0.15 - armSwing*0.02);
-    br(-m*0.12, -armSwing*0.2, m*0.22, m*0.46 + armSwing*0.3, 4); ctx.restore();
-    // hands
-    ctx.fillStyle = '#f2d6b3';
-    ctx.beginPath(); ctx.arc(-m*0.7, m*0.5 + (falling?-m*0.2:0), m*0.12, 0, Math.PI*2); ctx.fill();
-    ctx.beginPath(); ctx.arc(m*0.7, m*0.5 - armSwing*0.5 + (falling?-m*0.2:0), m*0.12, 0, Math.PI*2); ctx.fill();
-    // head
-    ctx.fillStyle = '#f2d6b3';
-    ctx.beginPath(); ctx.arc(0, -m*0.44, m*0.42, 0, Math.PI*2); ctx.fill();
-    ctx.strokeStyle = '#8a5a3a'; ctx.lineWidth = 1.2; ctx.stroke();
-    // eyes
-    ctx.fillStyle = '#1a120e';
-    ctx.beginPath(); ctx.arc(-m*0.15, -m*0.48, m*0.075, 0, Math.PI*2); ctx.fill();
-    ctx.beginPath(); ctx.arc(m*0.15, -m*0.48, m*0.075, 0, Math.PI*2); ctx.fill();
-    ctx.fillStyle = '#fff';
-    ctx.beginPath(); ctx.arc(-m*0.12, -m*0.51, m*0.025, 0, Math.PI*2); ctx.fill();
-    ctx.beginPath(); ctx.arc(m*0.18, -m*0.51, m*0.025, 0, Math.PI*2); ctx.fill();
-    // smile
-    ctx.strokeStyle = '#5a2e1a'; ctx.lineWidth = 1.4; ctx.lineCap='round';
-    ctx.beginPath(); ctx.arc(0, -m*0.36, m*0.16, 0.15*Math.PI, 0.85*Math.PI); ctx.stroke();
-    // cheeks
-    ctx.fillStyle = 'rgba(235,120,120,0.28)';
-    ctx.beginPath(); ctx.arc(-m*0.28, -m*0.38, m*0.09, 0, Math.PI*2); ctx.fill();
-    ctx.beginPath(); ctx.arc(m*0.28, -m*0.38, m*0.09, 0, Math.PI*2); ctx.fill();
-    // helmet
-    const hg = ctx.createLinearGradient(-m*0.4, -m*0.95, m*0.4, -m*0.5);
-    hg.addColorStop(0,'#ffe06a'); hg.addColorStop(1,'#e0a800');
-    ctx.fillStyle = hg;
-    ctx.beginPath(); ctx.arc(0, -m*0.74, m*0.46, Math.PI, 0); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#f5c518';
-    br(-m*0.54, -m*0.76, m*1.08, m*0.16, 4);
-    ctx.strokeStyle = '#8a5a00'; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.arc(0, -m*0.74, m*0.46, Math.PI, 0); ctx.stroke();
-    // lamp
-    ctx.shadowColor = 'rgba(255,247,214,0.95)'; ctx.shadowBlur = T * 0.5;
-    ctx.fillStyle = '#fff9d6'; ctx.beginPath(); ctx.arc(0, -m*0.9, m*0.13, 0, Math.PI*2); ctx.fill();
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = '#ffde5c'; ctx.beginPath(); ctx.arc(0, -m*0.9, m*0.08, 0, Math.PI*2); ctx.fill();
-    ctx.strokeStyle = '#8a5a00'; ctx.lineWidth = 1; ctx.stroke();
-    // pickaxe - positioned below head to avoid face overlap
-    const pickAngle = digging ? -1.0 + digT * 1.7 : -0.45;
-    ctx.save();
-    ctx.translate(m*0.58, m*0.18 - armSwing*0.2);  // shifted down 0.13T to clear the head
-    ctx.rotate(pickAngle);
-    ctx.strokeStyle = '#7a5630'; ctx.lineWidth = 3; ctx.lineCap='round';
-    ctx.beginPath(); ctx.moveTo(0, m*0.15); ctx.lineTo(m*0.05, -m*0.66); ctx.stroke();
-    ctx.fillStyle = '#d8d8d8';
-    ctx.beginPath();
-    ctx.moveTo(-m*0.28, -m*0.72); ctx.lineTo(m*0.34, -m*0.72); ctx.lineTo(m*0.42, -m*0.56); ctx.lineTo(m*0.06, -m*0.44);
-    ctx.lineTo(-m*0.06, -m*0.44); ctx.lineTo(-m*0.38, -m*0.56); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = '#666'; ctx.lineWidth = 1; ctx.stroke();
-    ctx.restore();
-    ctx.restore();
-
+    // self miner
+    this.drawMiner(this.playerVisual.row, this.playerVisual.col, this.minerColors, now, { isOpponent: false, opacity: 1, digging: this.playerAnim && (now - this.playerAnim.start < ( (this.game && this.game.state && this.game.state.fastUntil !== undefined && this.game.state.fastUntil > this.game.state.moves.length) ? 45 : 140)), speedActive: !!(this.game && this.game.state && this.game.state.fastUntil !== undefined && this.game.state.fastUntil > this.game.state.moves.length) });
     // low-energy pulse indicator handled by DOM; nothing here.
 
     // Compact surface edge: dark rock ceiling with wooden mine entrance beam + lamp.
@@ -1569,5 +1435,226 @@ export class Renderer {
     ctx.fillRect(0, 0, W, H);
 
     ctx.restore();
+  }
+  drawMiner(row, col, _colors, now, opts) {
+    opts = opts || {};
+    if (_colors && !opts.colors) opts.colors = _colors;
+    // player (miner): cartoon miner with helmet lamp, pickaxe swing, idle bob
+    const ctx = this.ctx;
+    ctx.save();
+    const _op = (opts && opts.opacity != null) ? opts.opacity : 1;
+    if (_op !== 1) ctx.globalAlpha = _op;
+    const T = this.T;
+    const camY = this.camY;
+    const pr = row;
+    const pc = col;
+    const colors = opts && opts.colors ? opts.colors : (this.minerColors || { skin:'#f2d6b3', suit:'#4a74b8', suitDark:'#24457a', helmet:'#ffe06a', helmetDark:'#e0a800', lamp:'#fff9d6', lampCore:'#ffde5c' });
+    const skin = colors.skin || '#f2d6b3';
+    const suit = colors.suit || '#4a74b8';
+    const suitDark = colors.suitDark || '#24457a';
+    const helmet = colors.helmet || '#ffe06a';
+    const helmetDark = colors.helmetDark || '#e0a800';
+    const lamp = colors.lamp || '#fff9d6';
+    const lampCore = colors.lampCore || '#ffde5c';
+    const m = T * 0.44;
+    const pxRaw = pc * T + T / 2;
+    // keep the miner (and his pickaxe) fully inside the board at edge columns
+    const px = Math.max(m * 1.1, Math.min(this.cssW - m * 1.1, pxRaw));
+    const py = pr * T + T / 2 - camY;
+    const falling = (opts && opts.isOpponent) ? false : !!(this.game && this.game.state && (this.game.state.caveIn || (this.game.state.pendingCaveIns && this.game.state.pendingCaveIns.length)));
+    const speedActive = (opts && opts.isOpponent) ? false : !!(this.game && this.game.state && this.game.state.fastUntil !== undefined && this.game.state.fastUntil > this.game.state.moves.length);
+    const digDur = speedActive ? 45 : 140;
+    const digging = (opts && opts.isOpponent) ? false : !!(this.playerAnim && now - this.playerAnim.start < digDur);
+    const digT = digging ? (now - this.playerAnim.start) / digDur : 0;
+    const bob = falling ? 0 : Math.sin(now / 220) * (T * 0.035);
+    const squash = digging ? 1 + Math.sin(digT * Math.PI) * 0.06 : 1;
+    const bodyY = py + bob;
+    // magnet pull curve
+    if (this.game && this.game.magnetUntil && now < game.magnetUntil) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(191,231,255,0.9)';
+      ctx.lineWidth = Math.max(2, T * 0.05);
+      ctx.beginPath();
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        const r = m * 0.7 + Math.sin(a * 3 + now * 0.01) * m * 0.15;
+        const x = px + Math.cos(a) * r;
+        const y = bodyY + Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.stroke();
+      ctx.restore();
+    }
+    // shield ring
+    if (this.game && this.game.state && (this.game.state.shield || 0) > 0) {
+      ctx.strokeStyle = 'rgba(120,220,255,0.9)';
+      ctx.lineWidth = Math.max(2, T * 0.06);
+      ctx.beginPath();
+      if (ctx.ellipse) ctx.ellipse(px, bodyY, m * 0.95, m * 0.95, 0, 0, Math.PI * 2);
+      else ctx.arc(px, bodyY, m * 0.95, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    // shield pop flash
+    if (this.shieldPop) {
+      const el = now - this.shieldPop.start;
+      if (el > 600) this.shieldPop = null;
+      else {
+        const p = el / 600;
+        const rad = m * (0.95 + p * 1.4);
+        ctx.save();
+        ctx.globalAlpha = 1 - p;
+        ctx.strokeStyle = '#bfe7ff';
+        ctx.lineWidth = Math.max(2, T * 0.08);
+        ctx.beginPath();
+        if (ctx.ellipse) ctx.ellipse(px, bodyY, rad, rad, 0, 0, Math.PI * 2);
+        else ctx.arc(px, bodyY, rad, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+    // speed pick lightning indicator
+    if (this.game && this.game.state && this.game.state.fastUntil !== undefined && this.game.state.fastUntil > this.game.state.moves.length) {
+      ctx.save();
+      ctx.strokeStyle = '#bfe7ff';
+      ctx.lineWidth = Math.max(2, T * 0.06);
+      ctx.beginPath();
+      ctx.moveTo(px + m * 0.9, bodyY - m * 0.6);
+      ctx.lineTo(px + m * 1.15, bodyY - m * 0.2);
+      ctx.lineTo(px + m * 0.95, bodyY - m * 0.2);
+      ctx.lineTo(px + m * 1.2, bodyY + m * 0.2);
+      ctx.stroke();
+      ctx.restore();
+      // remaining taps count
+      try {
+        const taps = Math.floor((game.state.fastUntil - game.state.moves.length) / 2);
+        ctx.save();
+        ctx.fillStyle = '#bfe7ff';
+        ctx.font = 'bold ' + Math.max(10, Math.floor(T * 0.32)) + 'px sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(taps), px + m * 1.25, bodyY);
+        ctx.restore();
+      } catch (e) {}
+    }
+    // ground shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.beginPath();
+    if (ctx.ellipse) ctx.ellipse(px, py + m * 0.78, m * 0.55, m * 0.18, 0, 0, Math.PI * 2);
+    else ctx.arc(px, py + m * 0.78, m * 0.35, 0, Math.PI * 2);
+    ctx.fill();
+    // lamp glow
+    const lampGlow = ctx.createRadialGradient(px, bodyY - m * 0.2, T * 0.1, px, bodyY - m * 0.1, T * 0.95);
+    lampGlow.addColorStop(0, 'rgba(255,244,190,0.22)');
+    lampGlow.addColorStop(1, 'rgba(255,244,190,0)');
+    ctx.fillStyle = lampGlow;
+    ctx.fillRect(px - T, bodyY - T, T * 2, T * 2);
+    ctx.save();
+    ctx.translate(px, bodyY);
+    if (ctx.scale) ctx.scale(1 / squash, squash);
+    const br = (x,y,w,h,r)=>{ctx.beginPath(); if(ctx.roundRect) ctx.roundRect(x,y,w,h,r); else ctx.rect(x,y,w,h); ctx.fill();};
+    // boots
+    ctx.fillStyle = '#2a1a10';
+    br(-m*0.52, m*0.5, m*0.42, m*0.24, 3);
+    br(m*0.1, m*0.5, m*0.42, m*0.24, 3);
+    // legs
+    ctx.fillStyle = suit;
+    br(-m*0.42, m*0.18, m*0.3, m*0.38, 3);
+    br(m*0.12, m*0.18, m*0.3, m*0.38, 3);
+    // body / overalls
+    const bodyGrad = ctx.createLinearGradient(-m*0.55, -m*0.15, m*0.55, m*0.55);
+    bodyGrad.addColorStop(0, suit); bodyGrad.addColorStop(1, suitDark);
+    ctx.fillStyle = bodyGrad;
+    br(-m*0.56, -m*0.05, m*1.12, m*0.72, 7);
+    ctx.strokeStyle = '#162a4a'; ctx.lineWidth = 1.6; ctx.stroke();
+    // straps
+    ctx.fillStyle = suit;
+    br(-m*0.34, -m*0.12, m*0.16, m*0.34, 2);
+    br(m*0.18, -m*0.12, m*0.16, m*0.34, 2);
+    // belt
+    ctx.fillStyle = '#7a4a22';
+    br(-m*0.56, m*0.38, m*1.12, m*0.14, 2);
+    ctx.fillStyle = '#F5C518';
+    br(-m*0.1, m*0.36, m*0.2, m*0.18, 2);
+    // arms
+    const armSwing = digging ? Math.sin(digT * Math.PI) * (m * 0.35) : 0;
+    ctx.fillStyle = suit;
+    ctx.save(); ctx.translate(-m*0.62, m*0.05); ctx.rotate(falling ? -0.9 : 0.15);
+    br(-m*0.1, 0, m*0.22, m*0.46, 4); ctx.restore();
+    ctx.save(); ctx.translate(m*0.62, m*0.05 - armSwing*0.3); ctx.rotate(falling ? 0.9 : -0.15 - armSwing*0.02);
+    br(-m*0.12, -armSwing*0.2, m*0.22, m*0.46 + armSwing*0.3, 4); ctx.restore();
+    // hands
+    ctx.fillStyle = skin;
+    ctx.beginPath(); ctx.arc(-m*0.7, m*0.5 + (falling?-m*0.2:0), m*0.12, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(m*0.7, m*0.5 - armSwing*0.5 + (falling?-m*0.2:0), m*0.12, 0, Math.PI*2); ctx.fill();
+    // head
+    ctx.fillStyle = skin;
+    ctx.beginPath(); ctx.arc(0, -m*0.44, m*0.42, 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle = skin; ctx.lineWidth = 1.2; ctx.stroke();
+    // eyes
+    ctx.fillStyle = '#1a120e';
+    ctx.beginPath(); ctx.arc(-m*0.15, -m*0.48, m*0.075, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(m*0.15, -m*0.48, m*0.075, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(-m*0.12, -m*0.51, m*0.025, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(m*0.18, -m*0.51, m*0.025, 0, Math.PI*2); ctx.fill();
+    // smile
+    ctx.strokeStyle = '#5a2e1a'; ctx.lineWidth = 1.4; ctx.lineCap='round';
+    ctx.beginPath(); ctx.arc(0, -m*0.36, m*0.16, 0.15*Math.PI, 0.85*Math.PI); ctx.stroke();
+    // cheeks
+    ctx.fillStyle = 'rgba(235,120,120,0.28)';
+    ctx.beginPath(); ctx.arc(-m*0.28, -m*0.38, m*0.09, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(m*0.28, -m*0.38, m*0.09, 0, Math.PI*2); ctx.fill();
+    // helmet
+    const hg = ctx.createLinearGradient(-m*0.4, -m*0.95, m*0.4, -m*0.5);
+    hg.addColorStop(0,helmet); hg.addColorStop(1,helmetDark);
+    ctx.fillStyle = hg;
+    ctx.beginPath(); ctx.arc(0, -m*0.74, m*0.46, Math.PI, 0); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = helmet;
+    br(-m*0.54, -m*0.76, m*1.08, m*0.16, 4);
+    ctx.strokeStyle = helmetDark; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(0, -m*0.74, m*0.46, Math.PI, 0); ctx.stroke();
+    // lamp
+    ctx.shadowColor = 'rgba(255,247,214,0.95)'; ctx.shadowBlur = T * 0.5;
+    ctx.fillStyle = lamp; ctx.beginPath(); ctx.arc(0, -m*0.9, m*0.13, 0, Math.PI*2); ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = lampCore; ctx.beginPath(); ctx.arc(0, -m*0.9, m*0.08, 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle = helmetDark; ctx.lineWidth = 1; ctx.stroke();
+    // pickaxe - positioned below head to avoid face overlap
+    const pickAngle = digging ? -1.0 + digT * 1.7 : -0.45;
+    ctx.save();
+    ctx.translate(m*0.58, m*0.18 - armSwing*0.2);  // shifted down 0.13T to clear the head
+    ctx.rotate(pickAngle);
+    ctx.strokeStyle = '#7a5630'; ctx.lineWidth = 3; ctx.lineCap='round';
+    ctx.beginPath(); ctx.moveTo(0, m*0.15); ctx.lineTo(m*0.05, -m*0.66); ctx.stroke();
+    ctx.fillStyle = '#d8d8d8';
+    ctx.beginPath();
+    ctx.moveTo(-m*0.28, -m*0.72); ctx.lineTo(m*0.34, -m*0.72); ctx.lineTo(m*0.42, -m*0.56); ctx.lineTo(m*0.06, -m*0.44);
+    ctx.lineTo(-m*0.06, -m*0.44); ctx.lineTo(-m*0.38, -m*0.56); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#666'; ctx.lineWidth = 1; ctx.stroke();
+    ctx.restore();
+    ctx.restore();
+    // opponent marker ring + arrow
+    if (opts && opts.isOpponent) {
+      ctx.restore();
+      ctx.save();
+      if (_op !== 1) ctx.globalAlpha = _op;
+      ctx.strokeStyle = (opts.ringColor || '#00ffff');
+      ctx.lineWidth = Math.max(2, T * 0.05);
+      ctx.beginPath();
+      ctx.arc(px, bodyY, m * 1.05, 0, Math.PI * 2);
+      ctx.stroke();
+      // arrow above
+      ctx.fillStyle = (opts.ringColor || '#00ffff');
+      ctx.beginPath();
+      ctx.moveTo(px, bodyY - m * 1.35);
+      ctx.lineTo(px - m * 0.25, bodyY - m * 1.05);
+      ctx.lineTo(px + m * 0.25, bodyY - m * 1.05);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+
   }
 }

@@ -87,8 +87,8 @@ export async function sendEvents(events, pid) {
 export async function mpJoin(payload) {
   if (!mpEnabled()) return { ok: false, offline: true, error: 'MP_DISABLED' };
   if (p2p.mpEnabled()) {
-    if (payload && payload.code) return p2p.joinRoom(payload.code, payload.pid, payload.country);
-    return p2p.createRoom(payload.pid, payload.country);
+    if (payload && payload.code) return p2p.joinRoom(payload.code, payload.pid, payload.country, payload.colors);
+    return p2p.createRoom(payload.pid, payload.country, payload.colors);
   }
   return postJson(API.mpJoin, payload);
 }

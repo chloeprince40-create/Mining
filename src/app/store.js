@@ -31,6 +31,7 @@ function defaults() {
     run: null,
     pending: [],
     record: { bestScore: 0, bestDepth: 0, bestChain: 0, vsWins: 0, vsLosses: 0 },
+    colors: { skin: '#f2d6b3', suit: '#4a74b8', suitDark: '#24457a', helmet: '#ffe06a', helmetDark: '#e0a800', lamp: '#fff9d6', lampCore: '#ffde5c' },
   };
 }
 
@@ -90,6 +91,19 @@ function sanitize(raw) {
       bestChain: Number(raw.record.bestChain) || 0,
       vsWins: Number(raw.record.vsWins) || 0,
       vsLosses: Number(raw.record.vsLosses) || 0,
+    };
+  }
+  if (raw.colors && typeof raw.colors === 'object') {
+    const c = raw.colors;
+    const hex = (v, fb) => (typeof v === 'string' && /^#[0-9a-f]{3,6}$/i.test(v)) ? v : fb;
+    out.colors = {
+      skin: hex(c.skin, out.colors.skin),
+      suit: hex(c.suit, out.colors.suit),
+      suitDark: hex(c.suitDark, out.colors.suitDark),
+      helmet: hex(c.helmet, out.colors.helmet),
+      helmetDark: hex(c.helmetDark, out.colors.helmetDark),
+      lamp: hex(c.lamp, out.colors.lamp),
+      lampCore: hex(c.lampCore, out.colors.lampCore),
     };
   }
   return out;

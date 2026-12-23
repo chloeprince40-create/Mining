@@ -200,6 +200,14 @@ const STRINGS = {
   'update.title': { en: 'New version available', es: 'Nueva versión disponible', pt: 'Nova versão disponível', fr: 'Nouvelle version disponible' },
   'update.body': { en: 'VEIN was updated. Refresh to load the new mine and keep your streak.', es: 'VEIN se actualizó. Actualiza para cargar la nueva mina y conservar tu racha.', pt: 'O VEIN foi atualizado. Atualize para carregar a nova mina e manter sua sequência.', fr: 'VEIN a été mis à jour. Actualise pour charger la nouvelle mine et garder ta série.' },
   'update.btn': { en: 'Refresh', es: 'Actualizar', pt: 'Atualizar', fr: 'Actualiser' },
+  'miner.btn': { en: 'Miner', es: 'Minero', pt: 'Mineiro', fr: 'Mineur' },
+  'miner.title': { en: 'Customise miner', es: 'Personalizar minero', pt: 'Personalizar mineiro', fr: 'Personnaliser le mineur' },
+  'miner.helmet': { en: 'Helmet', es: 'Casco', pt: 'Capacete', fr: 'Casque' },
+  'miner.suit': { en: 'Suit', es: 'Traje', pt: 'Traje', fr: 'Tenue' },
+  'miner.skin': { en: 'Skin', es: 'Piel', pt: 'Pele', fr: 'Peau' },
+  'miner.preset': { en: 'Presets', es: 'Preajustes', pt: 'Predefinições', fr: 'Préréglages' },
+  'miner.save': { en: 'Save', es: 'Guardar', pt: 'Salvar', fr: 'Enregistrer' },
+  'miner.cancel': { en: 'Cancel', es: 'Cancelar', pt: 'Cancelar', fr: 'Annuler' },
 };
 
 const LANG_LABELS = { en: 'EN', es: 'ES', pt: 'PT', fr: 'FR' };

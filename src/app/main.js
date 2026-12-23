@@ -504,6 +504,7 @@ function setBtn(id, iconName, text, size = 18) {
 
 function applyButtonLabels() {
   setBtn('legendBtn', 'globe', i18n.t('home.legend'));
+  setBtn('minerBtn', 'pickaxe', i18n.t('miner.btn'));
   setBtn('practiceBtn', 'practice', i18n.t('home.practice'));
   setBtn('howtoBtn', 'home', i18n.t('home.howto'));
   setBtn('flagBtn', 'flag', i18n.t('home.myCountry'));
@@ -899,7 +900,7 @@ async function handleMultiplayer() {
   const cntEl = $('mpWaitingCount');
   if (cntEl) cntEl.textContent = '';
   try {
-    const res = await net.mpJoin({ pid: S.pid, country: S.country });
+    const res = await net.mpJoin({ pid: S.pid, country: S.country, colors: S.colors });
     if (!res || !res.ok) { cancelMp(); goHome(); return; }
     mpRoomId = res.roomId;
     if (res.code) {
@@ -958,7 +959,7 @@ async function handleJoinWithCode(codeArg) {
   const cntEl = $('mpWaitingCount');
   if (cntEl) cntEl.textContent = '';
   try {
-    const res = await net.mpJoin({ pid: S.pid, country: S.country, code });
+    const res = await net.mpJoin({ pid: S.pid, country: S.country, code, colors: S.colors });
     if (!res || !res.ok) throw new Error((res && res.error) || 'JOIN_FAILED');
     mpRoomId = res.roomId;
     const overlay = $('joinCodeOverlay');
@@ -1555,6 +1556,16 @@ function updateRoomStrip() {
     chip.className = 'roomChip';
     chip.style.fontSize = '10px';
     chip.style.padding = '1px 4px';
+    const dot = document.createElement('span');
+    dot.style.display = 'inline-block';
+    dot.style.width = '8px';
+    dot.style.height = '8px';
+    dot.style.borderRadius = '50%';
+    dot.style.marginRight = '3px';
+    dot.style.verticalAlign = 'middle';
+    const col = (m.colors && m.colors.suit) ? m.colors.suit : '#4a74b8';
+    dot.style.background = col;
+    chip.appendChild(dot);
     const fi = flagImg(m.country);
     if (fi) { fi.width = 10; fi.height = 7; chip.appendChild(fi); }
     const t = document.createElement('span');
@@ -2159,6 +2170,86 @@ function openPicker() {
   });
 }
 
+const HELMET_COLORS = ['#ffe06a','#ff6b6b','#6bcfff','#7cff6b','#c084fc','#ff9f43','#ffffff','#2d2d2d'];
+const SUIT_COLORS = ['#4a74b8','#2e86de','#e4572e','#27ae60','#8e44ad','#d35400','#1a1a1a','#f5f5f5'];
+const SKIN_COLORS = ['#f2d6b3','#d4a574','#8d5524','#3b2211'];
+
+function openMinerPicker() {
+  const overlay = $('minerPickerOverlay');
+  if (!overlay) return;
+  overlay.style.display = 'flex';
+  const defaults = { skin:'#f2d6b3', suit:'#4a74b8', suitDark:'#24457a', helmet:'#ffe06a', helmetDark:'#e0a800', lamp:'#fff9d6', lampCore:'#ffde5c' };
+  const draft = JSON.parse(JSON.stringify(S.colors || defaults));
+  const preview = $('minerPreview');
+  preview.innerHTML = '';
+  const pcvs = document.createElement('canvas');
+  pcvs.width = 120; pcvs.height = 120;
+  pcvs.style.borderRadius = '8px';
+  preview.appendChild(pcvs);
+  const pr = new Renderer(pcvs);
+  pr.T = 40; pr.cssW = 120; pr.cssH = 120; pr.camY = 0;
+  function refreshPreview() {
+    const ctx = pcvs.getContext('2d');
+    ctx.clearRect(0,0,120,120);
+    ctx.fillStyle = '#1a120e'; ctx.fillRect(0,0,120,120);
+    pr.drawMiner(1, 1.5, draft, performance.now(), { isOpponent:false, opacity:1, digging:false, speedActive:false });
+  }
+  const container = $('minerSwatches');
+  container.innerHTML = '';
+  function makeRow(labelKey, draftKey, colors) {
+    const row = document.createElement('div');
+    row.style.marginBottom = '10px';
+    const lbl = document.createElement('div');
+    lbl.textContent = i18n.t(labelKey); lbl.style.fontSize = '12px'; lbl.style.marginBottom = '4px'; lbl.style.fontWeight = '700';
+    row.appendChild(lbl);
+    const sw = document.createElement('div');
+    sw.style.display = 'flex'; sw.style.gap = '6px'; sw.style.flexWrap = 'wrap';
+    for (const c of colors) {
+      const b = document.createElement('button');
+      b.style.width = '28px'; b.style.height = '28px'; b.style.borderRadius = '50%';
+      b.style.background = c; b.style.border = '2px solid #555'; b.style.cursor = 'pointer'; b.style.padding = '0';
+      b.addEventListener('click', () => { draft[draftKey] = c; refreshPreview(); });
+      sw.appendChild(b);
+    }
+    row.appendChild(sw);
+    return row;
+  }
+  container.appendChild(makeRow('miner.helmet', 'helmet', HELMET_COLORS));
+  container.appendChild(makeRow('miner.suit', 'suit', SUIT_COLORS));
+  container.appendChild(makeRow('miner.skin', 'skin', SKIN_COLORS));
+  // presets
+  const presetRow = document.createElement('div');
+  presetRow.style.marginTop = '8px';
+  const pl = document.createElement('div'); pl.textContent = i18n.t('miner.preset'); pl.style.fontSize = '12px'; pl.style.marginBottom = '4px'; pl.style.fontWeight = '700';
+  presetRow.appendChild(pl);
+  const psw = document.createElement('div'); psw.style.display = 'flex'; psw.style.gap = '6px'; psw.style.flexWrap = 'wrap';
+  const presets = [
+    { name: 'Default', colors: { skin:'#f2d6b3', suit:'#4a74b8', suitDark:'#24457a', helmet:'#ffe06a', helmetDark:'#e0a800', lamp:'#fff9d6', lampCore:'#ffde5c' } },
+    { name: 'Red', colors: { skin:'#f2d6b3', suit:'#e4572e', suitDark:'#a8321a', helmet:'#ff6b6b', helmetDark:'#c0392b', lamp:'#fff9d6', lampCore:'#ffde5c' } },
+    { name: 'Green', colors: { skin:'#f2d6b3', suit:'#27ae60', suitDark:'#1e8449', helmet:'#7cff6b', helmetDark:'#27ae60', lamp:'#fff9d6', lampCore:'#ffde5c' } },
+    { name: 'Purple', colors: { skin:'#f2d6b3', suit:'#8e44ad', suitDark:'#6c3483', helmet:'#c084fc', helmetDark:'#7d3c98', lamp:'#fff9d6', lampCore:'#ffde5c' } },
+  ];
+  for (const prs of presets) {
+    const b = document.createElement('button'); b.className = 'btn'; b.textContent = prs.name; b.style.fontSize = '11px'; b.style.padding = '4px 8px';
+    b.addEventListener('click', () => { Object.assign(draft, prs.colors); refreshPreview(); });
+    psw.appendChild(b);
+  }
+  presetRow.appendChild(psw);
+  container.appendChild(presetRow);
+  refreshPreview();
+  const title = $('minerPickerTitle');
+  if (title) title.textContent = i18n.t('miner.title');
+  const cancelBtn = $('minerPickerCancel');
+  if (cancelBtn) { cancelBtn.textContent = i18n.t('miner.cancel'); cancelBtn.onclick = () => { overlay.style.display = 'none'; }; }
+  const saveBtn = $('minerPickerSave');
+  if (saveBtn) { saveBtn.textContent = i18n.t('miner.save'); saveBtn.onclick = () => {
+    S.colors = draft;
+    persist();
+    if (renderer) renderer.minerColors = S.colors;
+    overlay.style.display = 'none';
+  }; }
+}
+
 function handlePlay() {
   if (mode !== 'home') return;
   if (!S.tutorialDone) {
@@ -2277,6 +2368,7 @@ function boot() {
 
   const canvas = $('canvas');
   renderer = new Renderer(canvas);
+  try { renderer.minerColors = S.colors; } catch {}
   initInput(canvas, {
     left: () => { moveQueue.push(0); },
     right: () => { moveQueue.push(1); },
@@ -2421,6 +2513,7 @@ function boot() {
   bindClick('howtoBtn', () => { ui.showScreen('howto'); });
   bindClick('howtoBack', goHome);
   bindClick('legendBtn', showLegend);
+  bindClick('minerBtn', openMinerPicker);
   bindClick('legendClose', hideLegend);
   bindClick('legendRunBtn', showLegend);
   bindClick('langBtn', switchLanguage);
