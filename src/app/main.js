@@ -354,6 +354,8 @@ function goHome() {
   if (game && game._rockTimers) {
     game._rockTimers.forEach((t) => clearTimeout(t));
     game._rockTimers = [];
+    if (game.rockWarnings) game.rockWarnings = [];
+    game.rockWarning = null;
   }
   const tp = $('tutorialPrompt');
   if (tp) tp.style.display = 'none';
@@ -641,6 +643,7 @@ function startRun(practice) {
   moveQueue = [];
   ui.setAttemptDots(practice ? 0 : (day ? day.attempts.length : 0));
   game.rockWarning = null;
+  game.rockWarnings = [];
   game._rockTimers = [];
   startLoop();
   scheduleRockfall(9000);
@@ -679,6 +682,8 @@ function cancelMp() {
   if (game && game._rockTimers) {
     game._rockTimers.forEach((t) => clearTimeout(t));
     game._rockTimers = [];
+    if (game.rockWarnings) game.rockWarnings = [];
+    game.rockWarning = null;
   }
   if (mpPollTimer) { clearInterval(mpPollTimer); mpPollTimer = null; }
   mpRoomId = null;
@@ -784,6 +789,7 @@ function startMpGame(seed, roomId) {
     depth: game.state.depth * CONFIG.metersPerRow,
   });
   game.rockWarning = null;
+  game.rockWarnings = [];
   game._rockTimers = game._rockTimers || [];
   startLoop();
   scheduleRockfall(9000);
@@ -1125,16 +1131,55 @@ function applyMove(dir, auto = false) {
   }
 }
 
+function rockfallThreat(depth) {
+  const d = Math.max(0, Number(depth) || 0);
+  const count = Math.min(4, 1 + Math.floor(d / 6));
+  const interval = Math.max(3200, 9000 - d * 260);
+  return { count, interval };
+}
+
+function pickRockfallCols(state, count) {
+  const cols = [];
+  const center = Math.max(0, Math.min(CONFIG.cols - 1, Number(state.col) || 0));
+  const offsets = [0, 2, -2, 3, -3, 1, -1];
+  for (let i = 0; i < offsets.length && cols.length < count; i++) {
+    let c = center + offsets[i];
+    if (c < 0) c = 0;
+    if (c >= CONFIG.cols) c = CONFIG.cols - 1;
+    if (cols.indexOf(c) === -1) cols.push(c);
+  }
+  for (let c = 0; c < CONFIG.cols && cols.length < count; c++) {
+    if (cols.indexOf(c) === -1) cols.push(c);
+  }
+  return cols;
+}
+
 function scheduleRockfall(delay) {
   if (!game || game.state.over) return;
   const t = setTimeout(() => {
     if (!game || game.state.over) return;
-    const col = game.state.col;
-    game.rockWarning = { col: col, until: Date.now() + 1200 };
+    const threat = rockfallThreat(game.state.depth);
+    const cols = pickRockfallCols(game.state, threat.count);
+    const now0 = Date.now();
+    game.rockWarnings = cols.map((c) => ({ col: c, until: now0 + 1200 }));
+    // visible rock fall for each warned column
+    const visibleRows = Math.max(4, Math.ceil((renderer.cssH || 400) / (renderer.T || 40)));
+    for (const c of cols) {
+      try { renderer.notifyRockFall(-1, visibleRows, c, 1200); } catch {}
+    }
+    try { audio.soundRockfall(); } catch {}
     const t2 = setTimeout(() => {
-      if (!game || game.state.over) { if (game) game.rockWarning = null; return; }
-      game.rockWarning = null;
-      if (game.state.col === col) {
+      if (!game || game.state.over) { if (game) { game.rockWarnings = []; } return; }
+      game.rockWarnings = [];
+      let hit = false;
+      const minerCol = game.state.col;
+      for (const c of cols) {
+        if (minerCol === c) {
+          hit = true;
+          break;
+        }
+      }
+      if (hit) {
         game.state.energy = Math.max(0, game.state.energy - (CONFIG.cost.rockfall || 5));
         if (game.state.chain && game.state.chain.len > 0) closeChain(game.state, []);
         try { audio.soundRockfall(); } catch {}
@@ -1160,7 +1205,8 @@ function scheduleRockfall(delay) {
       } else {
         try { ui.toast('Rock missed'); } catch {}
       }
-      scheduleRockfall(10000);
+      const nextThreat = rockfallThreat(game.state.depth);
+      scheduleRockfall(nextThreat.interval);
     }, 1200);
     if (!game._rockTimers) game._rockTimers = [];
     game._rockTimers.push(t2);
@@ -1170,9 +1216,12 @@ function scheduleRockfall(delay) {
 }
 
 function onRunEnd() {
+  if (renderer) renderer.rockFalls = [];
   if (game && game._rockTimers) {
     game._rockTimers.forEach((t) => clearTimeout(t));
     game._rockTimers = [];
+    if (game.rockWarnings) game.rockWarnings = [];
+    game.rockWarning = null;
   }
   if (game && game.multiplayer && mpRoomId) {
     net.mpUpdate({ roomId: mpRoomId, pid: S.pid, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, chain: game.state.longest || 0, alive: false, row: game.state.row, col: game.state.col }).catch(() => {});
@@ -1195,6 +1244,8 @@ function onRunEnd() {
   if (game && game._rockTimers) {
     game._rockTimers.forEach((t) => clearTimeout(t));
     game._rockTimers = [];
+    if (game.rockWarnings) game.rockWarnings = [];
+    game.rockWarning = null;
   }
   if (renderer) {
     renderer.moveAnim = null;
@@ -1286,6 +1337,7 @@ function replayRun() {
   const chainEl = document.querySelector('.chainBarWrap');
   if (chainEl) chainEl.style.display = 'none';
   renderer.setGame(replayGame);
+  renderer.rockFalls = [];
   renderer.playerVisual.row = st.row;
   renderer.playerVisual.col = st.col;
   renderer.playerVisual.t = 1;

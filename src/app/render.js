@@ -512,7 +512,7 @@ export class Renderer {
     try { this.shake = Math.max(this.shake, 4); this.shakeT = performance.now(); } catch {}
   }
 
-  notifyRockFall(fromRow, toRow, col) {
+  notifyRockFall(fromRow, toRow, col, durOverride) {
     const now = performance.now();
     this.rockDrops = this.rockDrops.filter(d => now - d.start < 260);
     let start = now;
@@ -523,7 +523,7 @@ export class Renderer {
     }
     const dist = Math.max(1, toRow - fromRow + 1);
     // Miner-column falls (from the ceiling) resolve after the same duration plus a small buffer.
-    const dur = Math.max(650, dist * 90) + (fromRow < 0 ? 100 : 0);
+    const dur = (durOverride && durOverride > 0) ? durOverride : (Math.max(650, dist * 90) + (fromRow < 0 ? 100 : 0));
     this.rockFalls.push({ fromRow, toRow, col, start, dur, landed: false });
   }
 
@@ -1125,21 +1125,24 @@ export class Renderer {
     ctx.fillStyle = vg;
     ctx.fillRect(0, 0, W, H);
 
-    // falling-rock warning column
-    if (game && game.rockWarning && !game.state.over) {
-      const col = game.rockWarning.col;
-      const x = col * T;
+    // falling-rock warning columns
+    if (game && Array.isArray(game.rockWarnings) && game.rockWarnings.length && !game.state.over) {
       const pulse = 0.5 + 0.5 * Math.sin(now / 120);
-      ctx.fillStyle = 'rgba(230,57,70,' + (0.12 + 0.12 * pulse) + ')';
-      ctx.fillRect(x, 0, T, H);
-      ctx.strokeStyle = 'rgba(230,57,70,' + (0.6 + 0.3 * pulse) + ')';
-      ctx.lineWidth = 3;
-      ctx.strokeRect(x + 1, 0, T - 2, H);
-      ctx.fillStyle = '#ff6b5b';
-      ctx.font = 'bold 18px system-ui';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'top';
-      ctx.fillText('!', x + T / 2, 4);
+      for (const rw of game.rockWarnings) {
+        if (!rw) continue;
+        const col = rw.col;
+        const x = col * T;
+        ctx.fillStyle = 'rgba(230,57,70,' + (0.12 + 0.12 * pulse) + ')';
+        ctx.fillRect(x, 0, T, H);
+        ctx.strokeStyle = 'rgba(230,57,70,' + (0.6 + 0.3 * pulse) + ')';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(x + 1, 0, T - 2, H);
+        ctx.fillStyle = '#ff6b5b';
+        ctx.font = 'bold 18px system-ui';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        ctx.fillText('!', x + T / 2, 4);
+      }
     }
 
     // remote players (multiplayer): small flag markers
@@ -1374,7 +1377,7 @@ export class Renderer {
       const landed = p >= 1;
       // ease-in: slow start, faster at the end
       const e = p * p;
-      const fromY = rf.fromRow < 0 ? bottomY2 : (rf.fromRow * T + T / 2 - camY);
+      const fromY = rf.fromRow < 0 ? -T : (rf.fromRow * T + T / 2 - camY);
       const toY = rf.toRow * T + T / 2 - camY;
       const y = fromY + (toY - fromY) * e;
       const x = rf.col * T + T / 2;

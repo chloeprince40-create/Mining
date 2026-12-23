@@ -1,5 +1,5 @@
 export const CONFIG = {
-  ruleVersion: 26,
+  ruleVersion: 27,
   cols: 7,
   startCol: 3,
   chunkRows: 16,
