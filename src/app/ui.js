@@ -104,9 +104,11 @@ export function setAttemptDots(used) {
   const el = $('attempts');
   if (!el) return;
   el.innerHTML = '';
+  const remaining = Math.max(0, 3 - (used || 0));
   for (let i = 0; i < 3; i++) {
     const d = document.createElement('span');
-    d.className = 'dot' + (i < used ? ' used' : '');
+    d.className = 'pickaxe' + (i < remaining ? ' filled' : ' used');
+    d.textContent = '\u26CF';
     el.appendChild(d);
   }
 }

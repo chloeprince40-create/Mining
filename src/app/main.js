@@ -545,16 +545,21 @@ function refreshHome() {
   ui.setAttemptDots(used);
   ui.setBest(day.best || 0);
   ui.setStreak(S.streak.n);
-  const mineEl = $('homeMine');
-  if (mineEl) mineEl.textContent = i18n.t('home.mine', { n: dayNumber(date) });
-  const twist = dailyTwist(date);
-  const twistKey = 'twist.' + twist.replace(/\s+/g, '');
-  const twistLabel = i18n.t(twistKey);
-  const twistEl = $('homeTwist');
-  if (twistEl) twistEl.textContent = twistLabel;
-  const twistIcon = $('homeTwistIcon');
-  const iconMap = { 'gem rush': '💎', 'rockfall rising': '🪨', 'rock storm': '🌪️', 'power hour': '⚡' };
-  if (twistIcon) twistIcon.textContent = iconMap[twist] || '⛏️';
+  const bestEl = $('homeStatBest');
+  if (bestEl) bestEl.textContent = String(day.best || 0);
+  const rec = S.record || { bestScore: 0, bestDepth: 0, bestChain: 0 };
+  const recScoreEl = $('homeStatRecord');
+  if (recScoreEl) recScoreEl.textContent = String(rec.bestScore || 0);
+  const depthEl = $('homeStatDepth');
+  if (depthEl) depthEl.textContent = String(rec.bestDepth || 0) + 'm';
+  const chainEl = $('homeStatChain');
+  if (chainEl) chainEl.textContent = 'x' + String(rec.bestChain || 0);
+  const streakBadge = $('homeStatStreak');
+  if (streakBadge) streakBadge.textContent = (S.streak && S.streak.n > 0) ? ('🔥' + S.streak.n) : '';
+  const triesCount = $('triesCount');
+  if (triesCount) triesCount.textContent = Math.max(0, CONFIG.maxAttempts - used) + '/' + CONFIG.maxAttempts;
+  const noTries = $('noTriesMsg');
+  if (noTries) noTries.style.display = used >= CONFIG.maxAttempts ? '' : 'none';
   const playBtn = $('playBtn');
   if (playBtn) {
     if (used >= CONFIG.maxAttempts) {
@@ -566,7 +571,7 @@ function refreshHome() {
     }
   }
   const country = S.country;
-  const flagEl = $('homeFlag');
+  const flagEl = $('homeStatFlag');
   if (flagEl) {
     flagEl.innerHTML = '';
     const fi = country ? flagImg(country) : null;
@@ -575,6 +580,8 @@ function refreshHome() {
       const code = document.createElement('span');
       code.textContent = country;
       code.style.marginLeft = '4px';
+      code.style.fontSize = '11px';
+      code.style.fontWeight = '700';
       flagEl.appendChild(code);
       flagEl.style.display = '';
     } else {
@@ -582,20 +589,22 @@ function refreshHome() {
       flagEl.style.display = '';
     }
   }
-  const rankEl = $('homeRank');
-  if (rankEl) { rankEl.innerHTML = ''; rankEl.style.display = 'none'; }
-  const streakEl = $('streak');
-  if (streakEl) streakEl.style.display = S.streak.n > 0 ? '' : 'none';
-  const bestEl = $('best');
-  if (bestEl) bestEl.style.display = (day.best || 0) > 0 ? '' : 'none';
+  const rankEl = $('homeStatRank');
+  if (rankEl) { rankEl.textContent = '—'; }
   updateCountdown();
   // fetch country rank
   if (country) {
     net.fetchDaily(todayUtc()).then((data) => {
-      const rEl = $('homeRank');
+      const rEl = $('homeStatRank');
       if (!rEl) return;
-      renderRankSlot(rEl, data, country);
-      if (rEl.textContent && rEl.textContent.trim()) rEl.style.display = '';
+      const minPlayers = (data && data.minPlayers) || 5;
+      const countries = (data && data.countries) || [];
+      const ranked = countries.filter((c) => (c.n || 0) >= minPlayers).slice().sort((a, b) => (b.shrunk || b.avg || 0) - (a.shrunk || a.avg || 0));
+      const own = countries.find((c) => c.c === country);
+      const idx = ranked.findIndex((c) => c.c === country);
+      if (own && idx >= 0) rEl.textContent = '#' + (idx + 1);
+      else if (own && (own.n || 0) >= minPlayers) rEl.textContent = '#' + (ranked.length + 1);
+      else rEl.textContent = '—';
     }).catch(() => {});
   }
 }
@@ -608,11 +617,7 @@ function updateCountdown() {
   const h = Math.floor(ms / 3600000);
   const m = Math.floor((ms % 3600000) / 60000);
   const t = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-  if ((day.attempts || []).length >= CONFIG.maxAttempts) {
-    ui.setCountdown(`${i18n.t('home.mine', { n: dayNumber(date) })} · ${t}`);
-  } else {
-    ui.setCountdown(`⏱ ${t}`);
-  }
+  ui.setCountdown(t);
 }
 
 function resumeRunIfAny() {
@@ -2402,7 +2407,6 @@ function boot() {
   bindClick('practiceBtn', handlePractice);
   bindClick('flagBtn', openPicker);
   bindClick('countryBtn', openCountry);
-  bindClick('homeRankingLink', openCountry);
   bindClick('howtoBtn', () => { ui.showScreen('howto'); });
   bindClick('howtoBack', goHome);
   bindClick('legendBtn', showLegend);
