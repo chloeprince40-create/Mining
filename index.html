@@ -58,8 +58,11 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
 .screen.play{background:transparent;pointer-events:none;justify-content:flex-start;padding-top:0}
 .screen.home,.screen.dead,.screen.country,.screen.picker,.screen.howto{background:var(--bg)}
 /* HUD */
-.hud{position:fixed;bottom:10px;left:50%;transform:translateX(-50%);width:min(480px,calc(100% - 16px));display:flex;align-items:center;justify-content:space-between;padding:10px 14px;gap:10px;z-index:5;pointer-events:none;background:rgba(20,14,10,0.82);border:1px solid rgba(90,74,62,.9);border-radius:16px;backdrop-filter:blur(6px);box-shadow:var(--shadow)}
-.hud .left,.hud .right{display:flex;align-items:center;gap:8px;pointer-events:auto}
+.hud{position:fixed;bottom:10px;left:50%;transform:translateX(-50%);width:min(480px,calc(100% - 16px));display:flex;align-items:center;justify-content:space-between;padding:10px 14px;gap:10px;z-index:5;pointer-events:none;background:rgba(20,14,10,0.82);border:1px solid rgba(90,74,62,.9);border-radius:16px;backdrop-filter:blur(6px);box-shadow:var(--shadow);flex-wrap:wrap;box-sizing:border-box;overflow:visible}
+.hud .left,.hud .right{display:flex;align-items:center;gap:8px;pointer-events:auto;flex-wrap:wrap;min-width:0;max-width:100%}
+.hud .right{justify-content:flex-end}
+.hud #soundBtn{flex-shrink:0}
+.hud #itemStatus{white-space:normal;overflow-wrap:anywhere;min-width:0}
 .hud .mid{font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;font-size:34px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:1px;text-shadow:0 2px 0 rgba(0,0,0,.35)}
 .energyWrap{width:96px;height:14px;background:#2d1f16;border-radius:999px;overflow:hidden;border:1px solid #6a5645;box-shadow:inset 0 2px 4px rgba(0,0,0,.5)}
 .energyBar{height:100%;background:linear-gradient(90deg,#2ECC71 0%,#b7d84a 45%,#F5C518 70%,#E4572E 100%);width:0%;transition:width .12s linear;box-shadow:0 0 8px rgba(245,197,24,.35)}
@@ -144,6 +147,12 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
   .logo{font-size:48px}
   .btnBig{min-width:200px;font-size:20px}
   .card{padding:16px}
+  .hud{padding:8px 10px;gap:6px}
+  .hud .left,.hud .right{gap:6px}
+  .hud .mid{font-size:26px}
+  .hud #soundBtn{min-width:38px;padding:6px 8px;font-size:14px}
+  .hud #itemStatus{font-size:12px}
+  #depthNum{font-size:13px}
 }
 
 /* ---- Premium redesign overrides ---- */

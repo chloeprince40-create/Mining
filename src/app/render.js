@@ -483,7 +483,8 @@ export class Renderer {
       this.playerVisual.t = 1;
       return;
     }
-    this.moveAnim = { fromRow, fromCol, toRow, toCol, start: performance.now(), dur: 90 };
+    const speedActive = !!(this.game && this.game.speedUntil && performance.now() < this.game.speedUntil);
+    this.moveAnim = { fromRow, fromCol, toRow, toCol, start: performance.now(), dur: speedActive ? 30 : 90 };
     this.playerVisual.row = fromRow;
     this.playerVisual.col = fromCol;
     this.playerVisual.t = 0;
@@ -1245,7 +1246,7 @@ export class Renderer {
     const py = pr * T + T / 2 - camY;
     const falling = !!(this.game && this.game.state && (this.game.state.caveIn || (this.game.state.pendingCaveIns && this.game.state.pendingCaveIns.length)));
     const speedActive = !!(game && game.speedUntil && now < game.speedUntil);
-    const digDur = speedActive ? 90 : 140;
+    const digDur = speedActive ? 45 : 140;
     const digging = this.playerAnim && now - this.playerAnim.start < digDur;
     const digT = digging ? (now - this.playerAnim.start) / digDur : 0;
     const bob = falling ? 0 : Math.sin(now / 220) * (T * 0.035);
