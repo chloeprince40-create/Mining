@@ -269,6 +269,7 @@ function homeFromPause() {
   try { pauseGame(); } catch {}
   // close multiplayer room with leave message
   try { if (mpRoomId) { try { net.mpUpdate({ roomId: mpRoomId, pid: S.pid, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, chain: game.state.longest || 0, alive: false, row: game.state.row, col: game.state.col }); } catch {} } } catch {}
+  const po = $('pauseOverlay'); if (po) po.classList.remove('active');
   goHome();
 }
 
@@ -481,6 +482,7 @@ function goHome() {
   mpWaitingShown = false;
   mode = 'home';
   game = null;
+  const _po = $('pauseOverlay'); if (_po) _po.classList.remove('active');
   if (mpRoomId) cancelMp();
   const rs = $('roomStrip');
   if (rs) { rs.style.display = 'none'; rs.innerHTML = ''; }
