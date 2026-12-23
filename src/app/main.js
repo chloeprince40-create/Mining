@@ -2233,17 +2233,18 @@ function openMinerPicker() {
   let stageAnim = null;
   function refreshStage() {
     const ctx = scvs.getContext('2d');
-    ctx.clearRect(0,0,220,160);
+    ctx.clearRect(0,0,260,190);
     // lit stage
-    const g = ctx.createRadialGradient(110, 90, 10, 110, 90, 120);
+    const g = ctx.createRadialGradient(130, 95, 10, 130, 95, 130);
     g.addColorStop(0, 'rgba(245,197,24,0.18)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = '#1a120e'; ctx.fillRect(0,0,220,160);
-    ctx.fillStyle = g; ctx.fillRect(0,0,220,160);
-    // rock ledge
-    ctx.fillStyle = '#3a2e24'; ctx.fillRect(40, 118, 140, 18);
-    ctx.fillStyle = '#2a1e16'; ctx.fillRect(40, 136, 140, 6);
+    ctx.fillStyle = '#1a120e'; ctx.fillRect(0,0,260,190);
+    ctx.fillStyle = g; ctx.fillRect(0,0,260,190);
+    // rock ledge (full width, under boots)
+    ctx.fillStyle = '#3a2e24'; ctx.fillRect(0, 132, 260, 22);
+    ctx.fillStyle = '#2a1e16'; ctx.fillRect(0, 154, 260, 8);
+    ctx.fillStyle = 'rgba(255,255,255,0.05)'; ctx.fillRect(0, 132, 260, 2);
     sr.minerColors = draft;
-    sr.drawMiner(1.1, 2.0, draft, performance.now(), { isOpponent:false, opacity:1, digging:false, speedActive:false });
+    sr.drawMiner(1.15, 1.32, draft, performance.now(), { isOpponent:false, opacity:1, digging:false, speedActive:false });
   }
   refreshStage();
   stageAnim = setInterval(refreshStage, 60);
@@ -2251,7 +2252,7 @@ function openMinerPicker() {
 
   const container = $('minerSwatches');
   container.innerHTML = '';
-  container.style.paddingBottom = '110px';
+  container.style.paddingBottom = '140px';
   const mkLabel = (txt) => { const d = document.createElement('div'); d.textContent = txt; d.style.fontSize = '13px'; d.style.fontWeight = '700'; d.style.color = '#f5e6c8'; d.style.margin = '10px 0 4px'; d.style.display = 'flex'; d.style.alignItems = 'center'; d.style.gap = '6px'; return d; };
   const mkRow = (items, selectedFn, onSelect, renderBtn) => {
     const row = document.createElement('div');
@@ -2319,7 +2320,7 @@ function openMinerPicker() {
       { v:'cyan', t:'Cyan', lamp:'#bfe7ff', core:'#00e5ff' },
       { v:'pink', t:'Pink', lamp:'#ffd6f0', core:'#ff4fd8' },
     ];
-    container.appendChild(mkRow(glows, (it)=>draft.lampCore===it.core, (it)=>{ draft.lamp=it.lamp; draft.lampCore=it.core; }, (b,it)=>{ const sw=document.createElement('span'); sw.style.width='24px'; sw.style.height='24px'; sw.style.borderRadius='50%'; sw.style.background=it.core; sw.style.display='inline-block'; sw.style.boxShadow='0 0 8px '+it.core; b.appendChild(sw); b.innerHTML += '<span>'+it.t+'</span>'; } ));
+    container.appendChild(mkRow(glows, (it)=>draft.lampCore===it.core, (it)=>{ draft.lamp=it.lamp; draft.lampCore=it.core; }, (b,it)=>{ const sw=document.createElement('span'); sw.style.width='24px'; sw.style.height='24px'; sw.style.borderRadius='50%'; sw.style.background=it.core; sw.style.display='inline-block'; sw.style.boxShadow='0 0 8px '+it.core; b.appendChild(sw); const lbl=document.createElement('span'); lbl.textContent=it.t; b.appendChild(lbl); } ));
     // presets
     container.appendChild(mkLabel(i18n.t('miner.presets')));
     const presetRow = document.createElement('div');
