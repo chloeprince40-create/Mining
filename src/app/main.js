@@ -2198,7 +2198,7 @@ function openMinerPicker() {
   container.innerHTML = '';
   function makeRow(labelKey, draftKey, colors) {
     const row = document.createElement('div');
-    row.style.marginBottom = '10px';
+    row.style.marginBottom = '6px';
     const lbl = document.createElement('div');
     lbl.textContent = i18n.t(labelKey); lbl.style.fontSize = '12px'; lbl.style.marginBottom = '4px'; lbl.style.fontWeight = '700';
     row.appendChild(lbl);
