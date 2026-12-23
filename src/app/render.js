@@ -30,6 +30,14 @@ export class Renderer {
   constructor(canvas) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
+    // track canvas save/restore depth so drawMiner can verify balance
+    const _ctx = this.ctx;
+    let _depth = 0;
+    const _save = _ctx.save.bind(_ctx);
+    const _restore = _ctx.restore.bind(_ctx);
+    _ctx.save = () => { _depth++; return _save(); };
+    _ctx.restore = () => { _depth--; return _restore(); };
+    this._saveDepth = () => _depth;
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.T = 32;
     this.cssW = 0;
@@ -1442,6 +1450,7 @@ export class Renderer {
     if (_colors && !opts.colors) opts.colors = _colors;
     // player (miner): cartoon miner with helmet lamp, pickaxe swing, idle bob
     const ctx = this.ctx;
+    const _depthBefore = this._saveDepth ? this._saveDepth() : 0;
     ctx.save();
     const _op = (opts && opts.opacity != null) ? opts.opacity : 1;
     if (_op !== 1) ctx.globalAlpha = _op;
@@ -1471,7 +1480,7 @@ export class Renderer {
     const squash = digging ? 1 + Math.sin(digT * Math.PI) * 0.06 : 1;
     const bodyY = py + bob;
     // magnet pull curve
-    if (this.game && this.game.magnetUntil && now < game.magnetUntil) {
+    if (this.game && this.game.magnetUntil && now < this.game.magnetUntil) {
       ctx.save();
       ctx.strokeStyle = 'rgba(191,231,255,0.9)';
       ctx.lineWidth = Math.max(2, T * 0.05);
@@ -1528,7 +1537,7 @@ export class Renderer {
       ctx.restore();
       // remaining taps count
       try {
-        const taps = Math.floor((game.state.fastUntil - game.state.moves.length) / 2);
+        const taps = Math.floor((this.game.state.fastUntil - this.game.state.moves.length) / 2);
         ctx.save();
         ctx.fillStyle = '#bfe7ff';
         ctx.font = 'bold ' + Math.max(10, Math.floor(T * 0.32)) + 'px sans-serif';
@@ -1641,7 +1650,6 @@ export class Renderer {
     ctx.restore();
     // opponent marker ring + arrow
     if (opts && opts.isOpponent) {
-      ctx.restore();
       ctx.save();
       if (_op !== 1) ctx.globalAlpha = _op;
       ctx.strokeStyle = (opts.ringColor || '#00ffff');
