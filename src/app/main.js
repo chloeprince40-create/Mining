@@ -2182,6 +2182,7 @@ function boot() {
   bindClick('practiceBtn', handlePractice);
   bindClick('flagBtn', openPicker);
   bindClick('countryBtn', openCountry);
+  bindClick('homeRankingLink', openCountry);
   bindClick('howtoBtn', () => { ui.showScreen('howto'); });
   bindClick('howtoBack', goHome);
   bindClick('legendBtn', showLegend);
