@@ -77,6 +77,7 @@ function sanitize(raw) {
       salt: Number.isInteger(raw.run.salt) ? raw.run.salt : 0,
       practice: !!raw.run.practice,
       moves: raw.run.moves,
+      magnetPulls: Array.isArray(raw.run.magnetPulls) ? raw.run.magnetPulls : [],
     };
   }
   if (Array.isArray(raw.pending)) {

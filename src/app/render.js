@@ -752,7 +752,10 @@ export class Renderer {
           ctx.fill();
         }
         let drawX = x, drawY = y;
-        if (state.magnetMoves > 0 && (tile === 5 || tile === 6) && Math.abs(row - state.row) <= 1 && Math.abs(col - state.col) <= 1 && !(row === state.row && col === state.col)) {
+        const magnetActive = !!(game && game.magnetUntil && now < game.magnetUntil);
+        const chainColor = state && state.chain ? state.chain.color : -1;
+        const gemColor = (tile === 5) ? 0 : (tile === 6) ? 1 : -1;
+        if (magnetActive && (tile === 5 || tile === 6) && chainColor >= 0 && gemColor === chainColor && Math.abs(row - state.row) <= 1 && Math.abs(col - state.col) <= 1 && !(row === state.row && col === state.col)) {
           drawX += (state.col - col) * 3;
           drawY += (state.row - row) * 3;
         }
@@ -1241,16 +1244,17 @@ export class Renderer {
     const px = Math.max(m * 1.1, Math.min(this.cssW - m * 1.1, pxRaw));
     const py = pr * T + T / 2 - camY;
     const falling = !!(this.game && this.game.state && (this.game.state.caveIn || (this.game.state.pendingCaveIns && this.game.state.pendingCaveIns.length)));
-    const digDur = (game && game.state && (game.state.speedPick || 0) > 0) ? 90 : 140;
+    const speedActive = !!(game && game.speedUntil && now < game.speedUntil);
+    const digDur = speedActive ? 90 : 140;
     const digging = this.playerAnim && now - this.playerAnim.start < digDur;
     const digT = digging ? (now - this.playerAnim.start) / digDur : 0;
     const bob = falling ? 0 : Math.sin(now / 220) * (T * 0.035);
     const squash = digging ? 1 + Math.sin(digT * Math.PI) * 0.06 : 1;
     const bodyY = py + bob;
     // magnet pull curve
-    if (game && game.state && (game.state.magnetMoves || 0) > 0) {
+    if (game && game.magnetUntil && now < game.magnetUntil) {
       ctx.save();
-      ctx.strokeStyle = 'rgba(255,220,80,0.8)';
+      ctx.strokeStyle = 'rgba(191,231,255,0.9)';
       ctx.lineWidth = Math.max(2, T * 0.05);
       ctx.beginPath();
       for (let i = 0; i < 12; i++) {
@@ -1292,9 +1296,9 @@ export class Renderer {
       }
     }
     // speed pick lightning indicator
-    if (game && game.state && (game.state.speedPick || 0) > 0) {
+    if (game && game.speedUntil && now < game.speedUntil) {
       ctx.save();
-      ctx.strokeStyle = '#F5C518';
+      ctx.strokeStyle = '#bfe7ff';
       ctx.lineWidth = Math.max(2, T * 0.06);
       ctx.beginPath();
       ctx.moveTo(px + m * 0.9, bodyY - m * 0.6);

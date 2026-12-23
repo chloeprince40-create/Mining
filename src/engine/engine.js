@@ -139,26 +139,8 @@ export function step(state, dir) {
   // v23: items
   if (tile === T.SHIELD) { state.shield = (state.shield || 0) + 1; events.push({ type: 'shield' }); }
   if (tile === T.MAGNET) {
-    state.magnet = (state.magnet || 0) + 1; state.magnetMoves = (state.magnetMoves || 0) + 5; events.push({ type: 'magnet' });
-    // Pull nearby gems to the miner: score them and clear them.
-    let pulled = 0;
-    for (let dr = -1; dr <= 1; dr++) {
-      for (let dc = -1; dc <= 1; dc++) {
-        if (dr === 0 && dc === 0) continue;
-        const rr = nr + dr, cc = nc + dc;
-      if (rr < 0 || cc < 0 || cc >= COLS) continue;
-      const key2 = rr * COLS + cc;
-      if (state.mined && state.mined.has(key2)) continue;
-      const t2 = state.tileAt(state.seed, rr, cc);
-      if (!isGem(t2)) continue;
-      state.mined.add(key2);
-      const pts = 3;
-      state.score += pts;
-      pulled += pts;
-      events.push({ type: 'magnetPull', row: rr, col: cc, pts });
-      }
-    }
-    if (pulled > 0) events.push({ type: 'magnetPulled', pts: pulled });
+    state.magnet = (state.magnet || 0) + 1;
+    events.push({ type: 'magnet' });
   }
   if (tile === T.DOUBLER) { state.doublerCharges = (state.doublerCharges || 0) + 3; events.push({ type: 'doubler' }); }
   if (tile === T.BOMB) {
@@ -247,6 +229,37 @@ export function step(state, dir) {
   if (state.magnetMoves && state.magnetMoves > 0) state.magnetMoves--;
   // 5. End check. The battery effect runs before this check.
   endIfDrained(state, events);
+  return events;
+}
+
+
+// Apply one magnet pull of a gem at (row,col) to the miner. Used by the app
+// timer; keeps scoring identical to a normal same-colour gem.
+export function magnetPull(state, row, col) {
+  const events = [];
+  if (!state || state.over) return events;
+  if (state.chain.color < 0) return events;
+  const key = row * COLS + col;
+  if (!state.mined) state.mined = new Set();
+  if (state.mined.has(key)) return events;
+  const tile = state.tileAt(state.seed, row, col);
+  if (!isGem(tile)) return events;
+  if (gemColor(tile) !== state.chain.color) return events;
+  state.mined.add(key);
+  const c = state.chain.color;
+  state.chain.len++;
+  const len = state.chain.len;
+  let pts = len * multFor(len);
+  if (state.doublerCharges && state.doublerCharges > 0) {
+    pts *= 2;
+    state.doublerCharges--;
+    events.push({ type: 'doubled' });
+  }
+  state.score += pts;
+  state.chain.value = (state.chain.value || 0) + pts;
+  if (len > state.longest) state.longest = len;
+  events.push({ type: 'magnetPull', row, col, pts });
+  events.push({ type: 'gem', color: c, len, pts });
   return events;
 }
 
@@ -346,13 +359,23 @@ export function resolveCaveIn(state) {
 const INVALID = { valid: false, score: 0, depth: 0, longest: 0, moves: 0, chains: [] };
 
 // simulate(seedStr, moveStr) re-plays a move string. depth is in meters.
-export function simulate(seedStr, moveStr) {
+export function simulate(seedStr, moveStr, pulls = []) {
   const moves = decodeMoves(moveStr);
   if (!moves) return { ...INVALID, chains: [] };
   const state = createState(seedStr);
-  for (const dir of moves) {
+  const sorted = Array.isArray(pulls) ? pulls.slice().sort((a, b) => (a.i || 0) - (b.i || 0)) : [];
+  let pi = 0;
+  for (let mi = 0; mi < moves.length; mi++) {
     if (state.over) return { ...INVALID, chains: [] };
-    step(state, dir);
+    while (pi < sorted.length && (sorted[pi].i || 0) <= mi) {
+      magnetPull(state, sorted[pi].r, sorted[pi].c);
+      pi++;
+    }
+    step(state, moves[mi]);
+  }
+  while (pi < sorted.length) {
+    magnetPull(state, sorted[pi].r, sorted[pi].c);
+    pi++;
   }
   resolveCaveIn(state);
   return {

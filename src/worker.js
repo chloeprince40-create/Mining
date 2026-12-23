@@ -231,10 +231,12 @@ async function handleScore(request, env) {
   } catch {
     return err('BAD_JSON', 400);
   }
-  const { date, pid, salt, moves, country: clientCountry, ruleVersion } = body || {};
+  const { date, pid, salt, moves, pulls, country: clientCountry, ruleVersion } = body || {};
   if (!validDate(date)) return err('BAD_DATE', 400);
   if (typeof pid !== 'string' || !LOOSE_PID_RE.test(pid)) return err('BAD_PID', 400);
   if (typeof moves !== 'string' || moves.length > 2048) return err('BAD_MOVES', 400);
+  const pullList = Array.isArray(pulls) ? pulls : [];
+  if (pullList.length > 500) return err('BAD_PULLS', 400);
 
   // Version handshake: an old cached client must not silently lose its run.
   if (ruleVersion !== undefined && Number(ruleVersion) !== CONFIG.ruleVersion) {
@@ -260,7 +262,7 @@ async function handleScore(request, env) {
   if (count > 30) return err('RATE_LIMITED', 429);
 
   const seed = dailySeed(date, serverSalt);
-  const res = simulate(seed, moves);
+  const res = simulate(seed, moves, pullList);
   if (!res.valid) return err('INVALID_MOVES', 400);
 
   // attempts

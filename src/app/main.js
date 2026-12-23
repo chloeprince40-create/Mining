@@ -1,6 +1,6 @@
 import { CONFIG } from '../engine/config.js';
 import { dailySalt, dailySeed, dailyTwist } from '../engine/daily.js';
-import { createState, step, simulate, encodeMoves, decodeMoves, hasLegalMove, closeChain } from '../engine/engine.js';
+import { createState, step, simulate, encodeMoves, decodeMoves, hasLegalMove, closeChain, magnetPull } from '../engine/engine.js';
 import { getTile, T, kindOf } from '../engine/gen.js';
 import { COUNTRY_BY_CODE } from '../engine/countries.js';
 import * as store from './store.js';
@@ -233,6 +233,51 @@ function startLoop() {
         applyMove(moveQueue.shift(), false);
       try { updateItemStatus(); } catch {}
       }
+    } catch (e) {
+      noteRenderError(e);
+    }
+    // Time-based magnet pulls: one chain-colour gem at a time while active.
+    try {
+      if (mode === 'play' && game && game.state && !game.state.over && game.magnetUntil) {
+        const now = performance.now();
+        if (now < game.magnetUntil) {
+          if (!game.nextMagnetPullAt || now >= game.nextMagnetPullAt) {
+            const st = game.state;
+            if ((st.chain && st.chain.color) >= 0) {
+              let best = null, bestDist = 99;
+              for (let dr = -1; dr <= 1; dr++) {
+                for (let dc = -1; dc <= 1; dc++) {
+                  if (dr === 0 && dc === 0) continue;
+                  const rr = st.row + dr, cc = st.col + dc;
+                  if (rr < 0 || cc < 0 || cc >= (CONFIG.cols || 7)) continue;
+                  const key = rr * (CONFIG.cols || 7) + cc;
+                  if (st.mined && st.mined.has(key)) continue;
+                  const t2 = st.tileAt(st.seed, rr, cc);
+                  if (t2 !== (T.GEM0 + st.chain.color)) continue;
+                  const d = Math.abs(dr) + Math.abs(dc);
+                  if (d < bestDist) { bestDist = d; best = { r: rr, c: cc }; }
+                }
+              }
+              if (best) {
+                const evs = magnetPull(st, best.r, best.c);
+                if (!game.magnetPulls) game.magnetPulls = [];
+                game.magnetPulls.push({ i: (game.moves || []).length, r: best.r, c: best.c });
+                for (const e of evs) {
+                  if (e.type === 'magnetPull') {
+                    try { renderer.notifyScorePop(e.pts, e.row, e.col); } catch {}
+                    try { renderer.notifyGem(e.row, e.col, st.chain.color, st.chain.len); } catch {}
+                  }
+                }
+                try { ui.setHud({ score: st.score, energy: st.energy, maxEnergy: CONFIG.energyMax, flag: S.country || '', rank: null, chainLen: st.chain.len, chainColor: st.chain.color, depth: st.depth * CONFIG.metersPerRow }); } catch {}
+              }
+            }
+            game.nextMagnetPullAt = now + 450;
+          }
+        } else {
+          game.magnetUntil = 0;
+        }
+      }
+      try { updateItemStatus(); } catch {}
     } catch (e) {
       noteRenderError(e);
     }
@@ -920,7 +965,8 @@ function updateItemStatus() {
   const st = game.state;
   const parts = [];
   if ((st.shield || 0) > 0) parts.push('🛡' + st.shield);
-  if ((st.magnetMoves || 0) > 0) parts.push('🧲' + st.magnetMoves);
+  const now = (typeof performance !== 'undefined') ? performance.now() : 0;
+  if (game && game.magnetUntil && now < game.magnetUntil) parts.push('🧲' + Math.ceil((game.magnetUntil - now) / 1000) + 's');
   if ((st.doublerCharges || 0) > 0) parts.push('×2:' + st.doublerCharges);
   const cs = $('chainStrip');
   if (cs) {
@@ -928,7 +974,7 @@ function updateItemStatus() {
     cs.textContent = (st.doublerCharges || 0) > 0 ? base + '  ×2:' + st.doublerCharges : base;
     cs.classList.toggle('doublerOn', (st.doublerCharges || 0) > 0);
   }
-  if ((st.speedPick || 0) > 0) parts.push('⚡' + st.speedPick);
+  if (game && game.speedUntil && now < game.speedUntil) parts.push('⚡' + Math.ceil((game.speedUntil - now) / 1000) + 's');
   el.textContent = parts.join(' ');
 }
 
@@ -1028,14 +1074,14 @@ function applyMove(dir, auto = false) {
       }
     }
     if (e.type === 'shield') { try { ui.toast(i18n.t('toast.shield')); } catch {} ; try { audio.soundPickup(); } catch {} ; firstTimeHint('shield', 'hint.shield', game.state.row, game.state.col); }
-    if (e.type === 'magnet') { try { ui.toast(i18n.t('toast.magnet')); } catch {} ; try { audio.soundPickup(); } catch {} ; firstTimeHint('magnet', 'hint.magnet', game.state.row, game.state.col); }
+    if (e.type === 'magnet') { try { ui.toast(i18n.t('toast.magnet')); } catch {} ; try { audio.soundPickup(); } catch {} ; firstTimeHint('magnet', 'hint.magnet', game.state.row, game.state.col); try { game.magnetUntil = performance.now() + 8000; game.magnetPulls = game.magnetPulls || []; game.nextMagnetPullAt = performance.now() + 400; } catch {} }
     if (e.type === 'magnetPull') { try { renderer.notifyScorePop(e.pts, e.row, e.col); } catch {} ; try { const t = game.state.tileAt(game.state.seed, e.row, e.col); const color = (t === T.GEM1) ? 1 : 0; renderer.notifyGem(e.row, e.col, color, game.state.chain.len); } catch {} }
     if (e.type === 'magnetPulled') { try { ui.toast(i18n.t('toast.magnetPulled', { n: e.pts })); } catch {} ; try { renderer.notifyFloat('PULL +' + e.pts, game.state.row, game.state.col, '#bfe7ff', 900); } catch {} }
     if (e.type === 'doubler') { try { ui.toast(i18n.t('toast.doubler')); } catch {} ; try { audio.soundPickup(); } catch {} ; firstTimeHint('doubler', 'hint.doubler', game.state.row, game.state.col); }
     if (e.type === 'doubled') { try { renderer.notifyFloat('x2', game.state.row, game.state.col, '#bfe7ff', 700); } catch {} }
     if (e.type === 'bomb') { try { game._cancelNextRockfall = true; } catch {} ; try { ui.toast(i18n.t('toast.bomb')); } catch {} ; try { audio.soundPickup(); } catch {} ; try { renderer.notifyShake(); } catch {} ; try { renderer.notifyBlast(game.state.row, game.state.col); } catch {} ; try { renderer.notifyFloat('BOOM', game.state.row, game.state.col, '#ff8a3a', 900); } catch {} ; firstTimeHint('bomb', 'hint.bomb', game.state.row, game.state.col); }
     if (e.type === 'bombClear') { try { ui.toast(i18n.t('toast.bombCleared', { n: e.count })); } catch {} ; try { renderer.notifyFloat('CLEARED ' + e.count, game.state.row, game.state.col, '#bfe7ff', 900); } catch {} }
-    if (e.type === 'speedPick') { try { ui.toast(i18n.t('toast.speedPick')); } catch {} ; try { audio.soundPickup(); } catch {} ; try { renderer.notifyFloat('SPEED', game.state.row, game.state.col, '#bfe7ff', 900); } catch {} ; firstTimeHint('speedPick', 'hint.speedPick', game.state.row, game.state.col); }
+    if (e.type === 'speedPick') { try { ui.toast(i18n.t('toast.speedPick')); } catch {} ; try { audio.soundPickup(); } catch {} ; try { renderer.notifyFloat('SPEED', game.state.row, game.state.col, '#bfe7ff', 900); } catch {} ; firstTimeHint('speedPick', 'hint.speedPick', game.state.row, game.state.col); try { game.speedUntil = performance.now() + 8000; } catch {} }
     if (e.type === 'shield' || e.type === 'magnet' || e.type === 'doubler' || e.type === 'bomb' || e.type === 'speedPick') {
       if (!S.dailyGoal) S.dailyGoal = { items: 0, date: todayUtc() };
       if ((S.dailyGoal.items || 0) < 1) S.dailyGoal.items = (S.dailyGoal.items || 0) + 1;
@@ -1099,9 +1145,10 @@ function applyMove(dir, auto = false) {
     const st = game.state;
     const bits = [];
     if ((st.shield || 0) > 0) bits.push('Shield ' + st.shield);
-    if ((st.magnetMoves || 0) > 0) bits.push('Magnet ' + st.magnetMoves);
+    const now2 = (typeof performance !== 'undefined') ? performance.now() : 0;
+    if (game && game.magnetUntil && now2 < game.magnetUntil) bits.push('Magnet ' + Math.ceil((game.magnetUntil - now2) / 1000) + 's');
     if ((st.doublerCharges || 0) > 0) bits.push('Doubler ' + st.doublerCharges);
-    if ((st.speedPick || 0) > 0) bits.push('Speed ' + st.speedPick);
+    if (game && game.speedUntil && now2 < game.speedUntil) bits.push('Speed ' + Math.ceil((game.speedUntil - now2) / 1000) + 's');
     itemStatus.textContent = bits.join(' · ');
   }
   // record move
@@ -1150,6 +1197,7 @@ function applyMove(dir, auto = false) {
     salt: game.practice ? 0 : game.salt,
     practice: game.practice,
     moves: encodeMoves(game.moves),
+    magnetPulls: Array.isArray(game.magnetPulls) ? game.magnetPulls : [],
   };
   persist();
   // check end: energy depleted OR no legal move remains
@@ -1751,6 +1799,7 @@ async function submitBestIfNeeded() {
     salt: day.salt,
     country: S.country,
     moves: last.moves,
+    pulls: (game && Array.isArray(game.magnetPulls)) ? game.magnetPulls : [],
     ruleVersion: CONFIG.ruleVersion,
   };
   try {
@@ -2395,11 +2444,16 @@ function boot() {
       // replay moves
       try {
         const moves = decodeMoves(S.run.moves);
-        for (const m of moves) {
+        const pulls = Array.isArray(S.run.magnetPulls) ? S.run.magnetPulls.slice().sort((a,b)=>(a.i||0)-(b.i||0)) : [];
+        let pi = 0;
+        for (let mi = 0; mi < moves.length; mi++) {
           if (game.state.over) break;
-          step(game.state, m);
-          game.moves.push(m);
+          while (pi < pulls.length && (pulls[pi].i || 0) <= mi) { magnetPull(game.state, pulls[pi].r, pulls[pi].c); pi++; }
+          step(game.state, moves[mi]);
+          game.moves.push(moves[mi]);
         }
+        while (pi < pulls.length) { magnetPull(game.state, pulls[pi].r, pulls[pi].c); pi++; }
+        game.magnetPulls = pulls;
       } catch {}
       game.attemptConsumed = game.moves.length > 0;
       mode = 'play';

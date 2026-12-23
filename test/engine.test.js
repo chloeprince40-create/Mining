@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { CONFIG } from '../src/engine/config.js';
 import { rng, h01 } from '../src/engine/rng.js';
 import { T, getTile, chunkCells, clearCache, TUTORIAL_SEED, isGem } from '../src/engine/gen.js';
-import { createState, step, simulate, encodeMoves, decodeMoves, multFor, resolveCaveIn, hasLegalMove } from '../src/engine/engine.js';
+import { createState, step, simulate, encodeMoves, decodeMoves, multFor, resolveCaveIn, hasLegalMove, magnetPull } from '../src/engine/engine.js';
 import { dailySalt, dailySeed } from '../src/engine/daily.js';
 import { greedyRun } from '../src/engine/greedy.js';
 
@@ -362,4 +362,24 @@ test('rock cost: energy is charged per hit and the rock opens on the final hit',
   assert.ok(hits >= 2 && hits <= 4);
   assert.equal(hits, hp);
   assert.equal(st.energy, e0 - CONFIG.cost.rock * hits - CONFIG.cost.empty);
+});
+
+
+test('magnetPull pulls only the chain colour and scores like a gem', () => {
+  const tileAt = (seed, row, col) => {
+    if (row === 0 && col === 4) return T.GEM0;
+    if (row === 0 && col === 2) return T.GEM1;
+    return T.DIRT;
+  };
+  const st = createState('test', tileAt);
+  st.row = 0; st.col = 3;
+  st.chain.color = 0; st.chain.len = 1;
+  const before = st.score;
+  const evSame = magnetPull(st, 0, 4);
+  assert.ok(evSame.some((e) => e.type === 'magnetPull'), 'same colour should pull');
+  assert.ok(st.mined.has(0 * 7 + 4));
+  assert.ok(st.score > before);
+  const evOther = magnetPull(st, 0, 2);
+  assert.equal(evOther.length, 0, 'other colour should not pull');
+  assert.ok(!st.mined.has(0 * 7 + 2));
 });
