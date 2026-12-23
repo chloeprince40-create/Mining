@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { CONFIG } from '../src/engine/config.js';
 import { rng, h01 } from '../src/engine/rng.js';
 import { T, getTile, chunkCells, clearCache, TUTORIAL_SEED, isGem } from '../src/engine/gen.js';
-import { createState, step, simulate, encodeMoves, decodeMoves, multFor, resolveCaveIn, hasLegalMove, magnetPull, lavaSpeed } from '../src/engine/engine.js';
+import { createState, step, simulate, encodeMoves, decodeMoves, multFor, resolveCaveIn, hasLegalMove, magnetPull } from '../src/engine/engine.js';
 import { dailySalt, dailySeed } from '../src/engine/daily.js';
 import { greedyRun } from '../src/engine/greedy.js';
 
@@ -384,9 +384,3 @@ test('magnetPull pulls only the chain colour and scores like a gem', () => {
   assert.ok(!st.mined.has(0 * 7 + 2));
 });
 
-
-test('lava speeds up with depth', () => {
-  assert.ok(lavaSpeed(0) < lavaSpeed(30));
-  assert.equal(lavaSpeed(0), 0.25);
-  assert.ok(Math.abs(lavaSpeed(30) - 1.5) < 1e-9);
-});
