@@ -464,8 +464,14 @@ function refreshHome() {
   ui.setStreak(S.streak.n);
   const mineEl = $('homeMine');
   if (mineEl) mineEl.textContent = i18n.t('home.mine', { n: dayNumber(date) });
+  const twist = dailyTwist(date);
+  const twistKey = 'twist.' + twist.replace(/\s+/g, '');
+  const twistLabel = i18n.t(twistKey);
   const twistEl = $('homeTwist');
-  if (twistEl) twistEl.textContent = 'Twist: ' + dailyTwist(date);
+  if (twistEl) twistEl.textContent = twistLabel;
+  const twistIcon = $('homeTwistIcon');
+  const iconMap = { 'gem rush': '💎', 'rockfall rising': '🪨', 'rock storm': '🌪️', 'power hour': '⚡' };
+  if (twistIcon) twistIcon.textContent = iconMap[twist] || '⛏️';
   const playBtn = $('playBtn');
   if (playBtn) {
     if (used >= CONFIG.maxAttempts) {

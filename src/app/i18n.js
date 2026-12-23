@@ -114,6 +114,10 @@ const STRINGS = {
   'hint.speedPick': { en: 'Speed pick: faster swings', es: 'Pico rápido: golpes más rápidos', pt: 'Picareta rápida: golpes mais rápidos', fr: 'Pioche rapide : coups plus rapides' },
   'hint.geode': { en: 'Geode: +50 treasure', es: 'Geoda: +50 tesoro', pt: 'Geodo: +50 tesouro', fr: 'Géode : +50 trésor' },
   'hint.battery': { en: 'Battery: +30 energy', es: 'Batería: +30 energía', pt: 'Bateria: +30 energia', fr: 'Batterie : +30 énergie' },
+  'twist.gemrush': { en: 'Gem rush', es: 'Fiebre de gemas', pt: 'Febre de gemas', fr: 'Ruée de gemmes' },
+  'twist.rockfallrising': { en: 'Rockfall rising', es: 'Caída de rocas', pt: 'Queda de rochas', fr: 'Chute de roches' },
+  'twist.rockstorm': { en: 'Rock storm', es: 'Tormenta de rocas', pt: 'Tempestade de rochas', fr: 'Tempête de roches' },
+  'twist.powerhour': { en: 'Power hour', es: 'Hora de poder', pt: 'Hora do poder', fr: 'Heure de pouvoir' },
   'dead.title': { en: 'Run over', es: 'Fin de la partida', pt: 'Fim da partida', fr: 'Partie terminée' },
   'dead.reasonCeiling': {
     en: 'The ceiling caught you. Dig faster next time.',
