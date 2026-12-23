@@ -25,6 +25,7 @@ export class Renderer {
     this.particles = [];
     this.maxParticles = 80;
     this.rockDrops = [];
+    this.shieldPop = null;
     this.dust = null;
     this.sprites = {};
     this.lastFrame = 0;
@@ -298,122 +299,137 @@ export class Renderer {
       x.fillRect(T * 0.44, T * 0.25, T * 0.12, T * 0.04);
       this.sprites.battery = c;
     }
-    // boost sprites
-    const boostDefs = [
-      { key: 'speedPick', color: '#F5C518', sym: '⚡' },
-      { key: 'shield', color: '#2E86DE', sym: '🛡' },
-      { key: 'magnet', color: '#9b59b6', sym: '🧲' },
-      { key: 'doubler', color: '#E4572E', sym: '×2' },
-      { key: 'bomb', color: '#555', sym: '💣' },
-    { key: 'geode', color: '#FFD700', sym: '◇' },
-    ];
-    for (const bd of boostDefs) {
+    // item sprites: distinct silhouettes (not round gems)
+    const make = (draw) => {
       const c = off(Math.round(T * this.dpr), Math.round(T * this.dpr));
       const x = c.getContext('2d'); x.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-      const cx = T / 2, cy = T / 2, r = T * 0.4;
-      // base disc with lamp-lit gradient
-      const bg = x.createRadialGradient(cx - r * 0.3, cy - r * 0.3, r * 0.1, cx, cy, r);
-      bg.addColorStop(0, bd.color);
-      bg.addColorStop(1, '#111');
-      x.fillStyle = bg;
-      x.beginPath();
-      x.arc(cx, cy, r, 0, Math.PI * 2);
-      x.fill();
-      x.strokeStyle = 'rgba(255,255,255,0.7)';
-      x.lineWidth = 1.5;
-      x.stroke();
-      x.strokeStyle = 'rgba(0,0,0,0.5)';
-      x.lineWidth = 2;
-      x.beginPath();
-      x.arc(cx, cy, r - 1, 0, Math.PI * 2);
-      x.stroke();
-      // vector icon
-      x.fillStyle = '#fff';
-      x.strokeStyle = '#fff';
+      draw(x);
+      return c;
+    };
+
+    this.sprites.speedPick = make((x) => {
+      // lightning bolt
+      x.fillStyle = '#F5C518';
+      x.strokeStyle = '#7a5a00';
       x.lineWidth = Math.max(1.5, T * 0.06);
+      x.beginPath();
+      x.moveTo(T * 0.55, T * 0.08);
+      x.lineTo(T * 0.35, T * 0.42);
+      x.lineTo(T * 0.5, T * 0.42);
+      x.lineTo(T * 0.4, T * 0.92);
+      x.lineTo(T * 0.68, T * 0.5);
+      x.lineTo(T * 0.52, T * 0.5);
+      x.closePath();
+      x.fill();
+      x.stroke();
+    });
+
+    this.sprites.shield = make((x) => {
+      // shield shape
+      x.fillStyle = '#2E86DE';
+      x.strokeStyle = '#ffffff';
+      x.lineWidth = Math.max(2, T * 0.07);
+      x.beginPath();
+      x.moveTo(T * 0.5, T * 0.1);
+      x.quadraticCurveTo(T * 0.85, T * 0.2, T * 0.85, T * 0.45);
+      x.quadraticCurveTo(T * 0.85, T * 0.8, T * 0.5, T * 0.92);
+      x.quadraticCurveTo(T * 0.15, T * 0.8, T * 0.15, T * 0.45);
+      x.quadraticCurveTo(T * 0.15, T * 0.2, T * 0.5, T * 0.1);
+      x.closePath();
+      x.fill();
+      x.stroke();
+      x.strokeStyle = '#bfe7ff';
+      x.lineWidth = Math.max(2, T * 0.06);
+      x.beginPath();
+      x.moveTo(T * 0.35, T * 0.5);
+      x.lineTo(T * 0.47, T * 0.62);
+      x.lineTo(T * 0.68, T * 0.38);
+      x.stroke();
+    });
+
+    this.sprites.magnet = make((x) => {
+      // horseshoe magnet
+      x.strokeStyle = '#9b59b6';
+      x.lineWidth = Math.max(4, T * 0.14);
       x.lineCap = 'round';
-      x.lineJoin = 'round';
-      if (bd.key === 'speedPick') {
+      x.beginPath();
+      x.moveTo(T * 0.25, T * 0.2);
+      x.lineTo(T * 0.25, T * 0.62);
+      x.quadraticCurveTo(T * 0.25, T * 0.85, T * 0.5, T * 0.85);
+      x.quadraticCurveTo(T * 0.75, T * 0.85, T * 0.75, T * 0.62);
+      x.lineTo(T * 0.75, T * 0.2);
+      x.stroke();
+      // tips
+      x.fillStyle = '#ff6b5b';
+      x.fillRect(T * 0.18, T * 0.12, T * 0.14, T * 0.14);
+      x.fillStyle = '#4fd1c5';
+      x.fillRect(T * 0.68, T * 0.12, T * 0.14, T * 0.14);
+    });
+
+    this.sprites.doubler = make((x) => {
+      // diamond badge with x2
+      x.fillStyle = '#E4572E';
+      x.strokeStyle = '#ffffff';
+      x.lineWidth = Math.max(2, T * 0.07);
+      x.beginPath();
+      x.moveTo(T * 0.5, T * 0.08);
+      x.lineTo(T * 0.88, T * 0.5);
+      x.lineTo(T * 0.5, T * 0.92);
+      x.lineTo(T * 0.12, T * 0.5);
+      x.closePath();
+      x.fill();
+      x.stroke();
+      x.fillStyle = '#ffffff';
+      x.font = 'bold ' + Math.floor(T * 0.34) + 'px system-ui';
+      x.textAlign = 'center';
+      x.textBaseline = 'middle';
+      x.fillText('2x', T * 0.5, T * 0.52);
+    });
+
+    this.sprites.bomb = make((x) => {
+      // bomb with fuse
+      x.fillStyle = '#333';
+      x.strokeStyle = '#fff';
+      x.lineWidth = Math.max(2, T * 0.07);
+      x.beginPath();
+      x.arc(T * 0.5, T * 0.58, T * 0.3, 0, Math.PI * 2);
+      x.fill();
+      x.stroke();
+      // fuse
+      x.strokeStyle = '#f5c518';
+      x.lineWidth = Math.max(2, T * 0.08);
+      x.beginPath();
+      x.moveTo(T * 0.5, T * 0.28);
+      x.quadraticCurveTo(T * 0.62, T * 0.12, T * 0.55, T * 0.06);
+      x.stroke();
+      x.fillStyle = '#ff6b5b';
+      x.beginPath();
+      x.arc(T * 0.55, T * 0.06, T * 0.06, 0, Math.PI * 2);
+      x.fill();
+    });
+
+    this.sprites.geode = make((x) => {
+      // cluster of small gems
+      const pts = [[0.5,0.35],[0.32,0.55],[0.68,0.55],[0.42,0.78],[0.6,0.8]];
+      for (const [px,py] of pts) {
+        x.fillStyle = '#FFD700';
+        x.strokeStyle = '#7a5a00';
+        x.lineWidth = 1;
         x.beginPath();
-        x.moveTo(cx - T * 0.05, cy - T * 0.28);
-        x.lineTo(cx + T * 0.18, cy - T * 0.05);
-        x.lineTo(cx - T * 0.02, cy - T * 0.05);
-        x.lineTo(cx + T * 0.08, cy + T * 0.3);
-        x.lineTo(cx - T * 0.18, cy + T * 0.05);
-        x.lineTo(cx + T * 0.02, cy + T * 0.05);
-        x.closePath();
-        x.fill();
-      } else if (bd.key === 'shield') {
-        x.beginPath();
-        x.moveTo(cx, cy - T * 0.3);
-        x.quadraticCurveTo(cx + T * 0.3, cy - T * 0.22, cx + T * 0.3, cy + T * 0.05);
-        x.quadraticCurveTo(cx + T * 0.3, cy + T * 0.28, cx, cy + T * 0.36);
-        x.quadraticCurveTo(cx - T * 0.3, cy + T * 0.28, cx - T * 0.3, cy + T * 0.05);
-        x.quadraticCurveTo(cx - T * 0.3, cy - T * 0.22, cx, cy - T * 0.3);
-        x.closePath();
-        x.stroke();
-        x.beginPath();
-        x.moveTo(cx - T * 0.12, cy);
-        x.lineTo(cx - T * 0.02, cy + T * 0.12);
-        x.lineTo(cx + T * 0.16, cy - T * 0.1);
-        x.stroke();
-      } else if (bd.key === 'magnet') {
-        x.beginPath();
-        x.moveTo(cx - T * 0.22, cy - T * 0.28);
-        x.lineTo(cx - T * 0.22, cy + T * 0.05);
-        x.quadraticCurveTo(cx - T * 0.22, cy + T * 0.28, cx, cy + T * 0.28);
-        x.quadraticCurveTo(cx + T * 0.22, cy + T * 0.28, cx + T * 0.22, cy + T * 0.05);
-        x.lineTo(cx + T * 0.22, cy - T * 0.28);
-        x.stroke();
-        // red/blue tips
-        x.fillStyle = '#ff6b5b';
-        x.fillRect(cx - T * 0.28, cy - T * 0.32, T * 0.12, T * 0.12);
-        x.fillStyle = '#4fd1c5';
-        x.fillRect(cx + T * 0.16, cy - T * 0.32, T * 0.12, T * 0.12);
-      } else if (bd.key === 'doubler') {
-        x.font = 'bold ' + Math.floor(T * 0.34) + 'px system-ui';
-        x.textAlign = 'center';
-        x.textBaseline = 'middle';
-        x.fillText('2×', cx, cy + 1);
-      } else if (bd.key === 'bomb') {
-        x.fillStyle = '#fff';
-        x.beginPath();
-        x.arc(cx, cy + T * 0.05, T * 0.22, 0, Math.PI * 2);
-        x.fill();
-        x.fillStyle = '#111';
-        x.beginPath();
-        x.arc(cx, cy + T * 0.05, T * 0.22, 0, Math.PI * 2);
-        x.stroke();
-        // fuse
-        x.strokeStyle = '#f5c518';
-        x.lineWidth = Math.max(2, T * 0.08);
-        x.beginPath();
-        x.moveTo(cx, cy - T * 0.17);
-        x.quadraticCurveTo(cx + T * 0.12, cy - T * 0.32, cx + T * 0.05, cy - T * 0.38);
-        x.stroke();
-        x.fillStyle = '#ff6b5b';
-        x.beginPath();
-        x.arc(cx + T * 0.05, cy - T * 0.4, T * 0.06, 0, Math.PI * 2);
-        x.fill();
-      } else if (bd.key === 'geode') {
-        x.fillStyle = '#fff';
-        x.beginPath();
-        const r2 = T * 0.28;
+        const cx = T * px, cy = T * py, r = T * 0.12;
         for (let k = 0; k < 8; k++) {
-          const a = (Math.PI / 4) * k - Math.PI / 2;
-          const rr = k % 2 === 0 ? r2 : r2 * 0.6;
-          const px = cx + rr * Math.cos(a);
-          const py = cy + rr * Math.sin(a);
-          if (k === 0) x.moveTo(px, py); else x.lineTo(px, py);
+          const a = (Math.PI / 4) * k;
+          const rr = k % 2 === 0 ? r : r * 0.6;
+          const xx = cx + rr * Math.cos(a);
+          const yy = cy + rr * Math.sin(a);
+          if (k === 0) x.moveTo(xx, yy); else x.lineTo(xx, yy);
         }
         x.closePath();
         x.fill();
-        x.strokeStyle = '#111';
-        x.lineWidth = 1.5;
         x.stroke();
       }
-      this.sprites[bd.key] = c;
-    }
+    });
+
     // falling rock: cracked boulder lodged in the roof, with dust and a shadow.
     const c = off(Math.round(T * this.dpr), Math.round(T * this.dpr));
     const x = c.getContext('2d'); x.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
@@ -494,6 +510,12 @@ export class Renderer {
 
   notifyShake() {
     this.shake = 8;
+    this.shakeT = performance.now();
+  }
+
+  notifyShieldPop(row, col) {
+    this.shieldPop = { row, col, start: performance.now() };
+    this.shake = Math.max(this.shake, 6);
     this.shakeT = performance.now();
   }
 
@@ -729,7 +751,12 @@ export class Renderer {
           else ctx.arc(x + T / 2, y + T * 0.85, T * 0.2, 0, Math.PI * 2);
           ctx.fill();
         }
-        if (sprite) ctx.drawImage(sprite, x, y, T, T);
+        let drawX = x, drawY = y;
+        if (state.magnetMoves > 0 && (tile === 5 || tile === 6) && Math.abs(row - state.row) <= 1 && Math.abs(col - state.col) <= 1 && !(row === state.row && col === state.col)) {
+          drawX += (state.col - col) * 3;
+          drawY += (state.row - row) * 3;
+        }
+        if (sprite) ctx.drawImage(sprite, drawX, drawY, T, T);
         // bevel/depth on tiles
         if (tile !== 0 && !(state.mined && state.mined.has(row * 7 + col))) {
           ctx.save();
@@ -1245,6 +1272,24 @@ export class Renderer {
       if (ctx.ellipse) ctx.ellipse(px, bodyY, m * 0.95, m * 0.95, 0, 0, Math.PI * 2);
       else ctx.arc(px, bodyY, m * 0.95, 0, Math.PI * 2);
       ctx.stroke();
+    }
+    // shield pop flash
+    if (this.shieldPop) {
+      const el = now - this.shieldPop.start;
+      if (el > 600) this.shieldPop = null;
+      else {
+        const p = el / 600;
+        const rad = m * (0.95 + p * 1.4);
+        ctx.save();
+        ctx.globalAlpha = 1 - p;
+        ctx.strokeStyle = '#bfe7ff';
+        ctx.lineWidth = Math.max(2, T * 0.08);
+        ctx.beginPath();
+        if (ctx.ellipse) ctx.ellipse(px, bodyY, rad, rad, 0, 0, Math.PI * 2);
+        else ctx.arc(px, bodyY, rad, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
     }
     // speed pick lightning indicator
     if (game && game.state && (game.state.speedPick || 0) > 0) {

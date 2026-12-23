@@ -142,8 +142,10 @@ export function step(state, dir) {
     state.magnet = (state.magnet || 0) + 1; state.magnetMoves = (state.magnetMoves || 0) + 5; events.push({ type: 'magnet' });
     // Pull nearby gems to the miner: score them and clear them.
     let pulled = 0;
-    for (const [dr, dc] of [[-1,0],[1,0],[0,-1],[0,1]]) {
-      const rr = nr + dr, cc = nc + dc;
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        if (dr === 0 && dc === 0) continue;
+        const rr = nr + dr, cc = nc + dc;
       if (rr < 0 || cc < 0 || cc >= COLS) continue;
       const key2 = rr * COLS + cc;
       if (state.mined && state.mined.has(key2)) continue;
@@ -154,6 +156,7 @@ export function step(state, dir) {
       state.score += pts;
       pulled += pts;
       events.push({ type: 'magnetPull', row: rr, col: cc, pts });
+      }
     }
     if (pulled > 0) events.push({ type: 'magnetPulled', pts: pulled });
   }

@@ -916,6 +916,12 @@ function updateItemStatus() {
   if ((st.shield || 0) > 0) parts.push('🛡' + st.shield);
   if ((st.magnetMoves || 0) > 0) parts.push('🧲' + st.magnetMoves);
   if ((st.doublerCharges || 0) > 0) parts.push('×2:' + st.doublerCharges);
+  const cs = $('chainStrip');
+  if (cs) {
+    const base = cs.textContent.replace(/\s*×2:\d+/, '');
+    cs.textContent = (st.doublerCharges || 0) > 0 ? base + '  ×2:' + st.doublerCharges : base;
+    cs.classList.toggle('doublerOn', (st.doublerCharges || 0) > 0);
+  }
   if ((st.speedPick || 0) > 0) parts.push('⚡' + st.speedPick);
   el.textContent = parts.join(' ');
 }
@@ -1017,7 +1023,7 @@ function applyMove(dir, auto = false) {
     }
     if (e.type === 'shield') { try { ui.toast(i18n.t('toast.shield')); } catch {} ; try { audio.soundPickup(); } catch {} ; firstTimeHint('shield', 'hint.shield', game.state.row, game.state.col); }
     if (e.type === 'magnet') { try { ui.toast(i18n.t('toast.magnet')); } catch {} ; try { audio.soundPickup(); } catch {} ; firstTimeHint('magnet', 'hint.magnet', game.state.row, game.state.col); }
-    if (e.type === 'magnetPull') { try { renderer.notifyScorePop(e.pts, e.row, e.col); } catch {} }
+    if (e.type === 'magnetPull') { try { renderer.notifyScorePop(e.pts, e.row, e.col); } catch {} ; try { const t = game.state.tileAt(game.state.seed, e.row, e.col); const color = (t === T.GEM1) ? 1 : 0; renderer.notifyGem(e.row, e.col, color, game.state.chain.len); } catch {} }
     if (e.type === 'magnetPulled') { try { ui.toast(i18n.t('toast.magnetPulled', { n: e.pts })); } catch {} ; try { renderer.notifyFloat('PULL +' + e.pts, game.state.row, game.state.col, '#bfe7ff', 900); } catch {} }
     if (e.type === 'doubler') { try { ui.toast(i18n.t('toast.doubler')); } catch {} ; try { audio.soundPickup(); } catch {} ; firstTimeHint('doubler', 'hint.doubler', game.state.row, game.state.col); }
     if (e.type === 'doubled') { try { renderer.notifyFloat('x2', game.state.row, game.state.col, '#bfe7ff', 700); } catch {} }
@@ -1034,7 +1040,7 @@ function applyMove(dir, auto = false) {
         else { gb.style.display = 'block'; gb.textContent = 'Goal: use 1 item (' + Math.min(1, (S.dailyGoal.items || 0)) + '/1)'; }
       }
     }
-    if (e.type === 'shieldBlock') { try { ui.toast(i18n.t('toast.shieldBlocked')); } catch {} ; try { renderer.notifyFloat('SHIELD', game.state.row, game.state.col, '#bfe7ff', 900); } catch {} }
+    if (e.type === 'shieldBlock') { try { ui.toast(i18n.t('toast.shieldBlocked')); } catch {} ; try { renderer.notifyShieldPop(game.state.row, game.state.col); } catch {} ; try { renderer.notifyFloat('SHIELD', game.state.row, game.state.col, '#bfe7ff', 900); } catch {} }
     if (e.type === 'blocked') {
       // tiny shake
       renderer.notifyShake();
