@@ -60,7 +60,7 @@ function flagImg(code) {
   const c = String(code || '').toLowerCase();
   if (!/^[a-z]{2}$/.test(c)) return null;
   const img = document.createElement('img');
-  img.src = '/flags/' + c + '.svg';
+  img.src = './flags/' + c + '.svg';
   img.width = 24;
   img.height = 16;
   img.alt = c.toUpperCase();

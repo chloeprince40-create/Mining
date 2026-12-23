@@ -64,7 +64,7 @@ export function setHud({ score, energy, maxEnergy, flag, rank, chainLen, chainCo
     const c = String(flag || '').toUpperCase();
     if (/^[A-Z]{2}$/.test(c)) {
       const img = document.createElement('img');
-      img.src = '/flags/' + c.toLowerCase() + '.svg';
+      img.src = './flags/' + c.toLowerCase() + '.svg';
       img.width = 20;
       img.height = 14;
       img.alt = c;
