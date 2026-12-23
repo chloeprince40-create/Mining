@@ -393,3 +393,11 @@ export function lavaSpeed(depth) {
   const d = Math.max(0, depth || 0);
   return Math.min(2.5, 0.25 + (d / 30) * 1.25);
 }
+
+// Crossy Road style lava: grace window (seconds from last downward move to death)
+// shrinks with depth: ~6s at the top down to ~3.5s by 150m (30 rows).
+export function lavaGrace(depth) {
+  const d = Math.max(0, depth || 0);
+  const t = Math.min(1, d / 30);
+  return 6 - t * 2.5;
+}

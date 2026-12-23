@@ -1,6 +1,6 @@
 import { CONFIG } from '../engine/config.js';
 import { dailySalt, dailySeed, dailyTwist } from '../engine/daily.js';
-import { createState, step, simulate, encodeMoves, decodeMoves, hasLegalMove, closeChain, magnetPull, lavaSpeed } from '../engine/engine.js';
+import { createState, step, simulate, encodeMoves, decodeMoves, hasLegalMove, closeChain, magnetPull, lavaGrace } from '../engine/engine.js';
 import { getTile, T, kindOf } from '../engine/gen.js';
 import { COUNTRY_BY_CODE } from '../engine/countries.js';
 import * as store from './store.js';
@@ -281,40 +281,50 @@ function startLoop() {
     } catch (e) {
       noteRenderError(e);
     }
-    // Lava chase: real-time front that forces downward progress.
+    // Lava chase (Crossy Road style): idle timer, not a constant front.
     try {
       if (mode === 'play' && game && game.state && !game.state.over && !game.tutorial) {
         const now = performance.now();
-        if (!game.lavaStartAt) game.lavaStartAt = now + 8000;
-        if (now < game.lavaStartAt) {
-          game.lavaRow = -6;
-          game.state.lavaRow = -6;
-          game._lastLavaTick = now;
-        } else {
-          if (!game._lastLavaTick) game._lastLavaTick = now;
-          const dt = Math.max(0, (now - game._lastLavaTick) / 1000);
-          game._lastLavaTick = now;
-          const depth = game.state.depth || 0;
-          const speed = lavaSpeed(depth);
-          game.lavaRow = (game.lavaRow == null ? -6 : game.lavaRow) + speed * dt;
-          game.state.lavaRow = game.lavaRow;
-          game.heatWarning = game.lavaRow >= game.state.row - 2;
-          if (!(game._lavaCooldown && now < game._lavaCooldown) && game.lavaRow >= game.state.row) {
-            if ((game.state.shield || 0) > 0) {
-              game.state.shield--;
-              game.lavaRow = game.state.row - 6;
-              game.state.lavaRow = game.lavaRow;
-              game._lavaCooldown = now + 600;
-              try { renderer.notifyShieldPop(game.state.row, game.state.col); } catch {}
-              try { renderer.notifyFloat('SHIELD', game.state.row, game.state.col, '#bfe7ff', 900); } catch {}
-            } else {
-              game.state.over = true;
-              game.lavaDeath = true;
-              game.state.caveIn = false;
-              try { renderer.notifyLavaDeath(game.state.row, game.state.col); } catch {}
-              try { ui.toast('The lava caught you'); } catch {}
-              try { onRunEnd(); } catch {}
-            }
+        if (game.lastDownAt == null) game.lastDownAt = now;
+        if (game.lavaRow == null) game.lavaRow = game.state.row - 4;
+        if (game._lastLavaTick == null) game._lastLavaTick = now;
+        const dt = Math.max(0, (now - game._lastLavaTick) / 1000);
+        game._lastLavaTick = now;
+        const minerRow = game.state.row;
+        const depth = game.state.depth || 0;
+        const grace = lavaGrace(depth);
+        // Follow the miner down with a smooth lag: lava sits ~4 rows above.
+        const target = minerRow - 4;
+        if (game.lavaRow < target) {
+          game.lavaRow = Math.min(target, game.lavaRow + 2 * dt);
+        }
+        const idle = (now - game.lastDownAt) / 1000;
+        game.lavaCreeping = idle >= 2.5;
+        if (game.lavaCreeping) {
+          const creepTime = idle - 2.5;
+          const base = 4 / Math.max(0.5, grace - 2.5);
+          const speed = base * (1 + 0.4 * creepTime);
+          game.lavaRow = game.lavaRow + speed * dt;
+        }
+        game.state.lavaRow = game.lavaRow;
+        game.heatWarning = game.lavaRow >= minerRow - 2;
+        if (!(game._lavaCooldown && now < game._lavaCooldown) && game.lavaRow >= minerRow) {
+          if ((game.state.shield || 0) > 0) {
+            game.state.shield--;
+            game.lavaRow = minerRow - 6;
+            game.state.lavaRow = game.lavaRow;
+            game._lavaCooldown = now + 600;
+            game.lastDownAt = now;
+            game.lavaCreeping = false;
+            try { renderer.notifyShieldPop(game.state.row, game.state.col); } catch {}
+            try { renderer.notifyFloat('SHIELD', game.state.row, game.state.col, '#bfe7ff', 900); } catch {}
+          } else {
+            game.state.over = true;
+            game.lavaDeath = true;
+            game.state.caveIn = false;
+            try { renderer.notifyLavaDeath(game.state.row, game.state.col); } catch {}
+            try { ui.toast('The lava caught you'); } catch {}
+            try { onRunEnd(); } catch {}
           }
         }
       }
@@ -343,6 +353,7 @@ if (typeof globalThis !== 'undefined') {
   globalThis.__getMoveQueue = __getMoveQueue;
   globalThis.__applyMove = __applyMove;
   globalThis.__onRunEnd = __onRunEnd;
+  globalThis.stopLoop = stopLoop;
 }
 
 function stopLoop() {
@@ -677,6 +688,7 @@ function startRun(practice) {
       lavaStartAt: performance.now() + 8000,
       lavaRow: -6,
       lavaDeath: false,
+      lastDownAt: performance.now(),
     };
     S.run = { date, salt, practice: false, moves: '' };
     persist();
@@ -698,6 +710,7 @@ function startRun(practice) {
       lavaStartAt: performance.now() + 8000,
       lavaRow: -6,
       lavaDeath: false,
+      lastDownAt: performance.now(),
     };
     S.run = { date: 'practice', salt: 0, practice: true, moves: '' };
     persist();
@@ -854,6 +867,7 @@ function startMpGame(seed, roomId) {
     lavaStartAt: performance.now() + 8000,
     lavaRow: -6,
     lavaDeath: false,
+    lastDownAt: performance.now(),
     multiplayer: true,
     roomId,
     remotePlayers: [],
@@ -1063,6 +1077,10 @@ function applyMove(dir, auto = false) {
   const after = { row: game.state.row, col: game.state.col };
   if (before.row !== after.row || before.col !== after.col) {
     renderer.notifyMove(before.row, before.col, after.row, after.col);
+  }
+  // A downward move resets the lava creep timer (sideways/rock cracking do not).
+  if (game && after.row > before.row) {
+    try { game.lastDownAt = performance.now(); game.lavaCreeping = false; } catch {}
   }
   // audio/haptics based on events
   let shook = false;

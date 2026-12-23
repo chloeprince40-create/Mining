@@ -172,7 +172,7 @@ const STRINGS = {
   'howto.1': { en: 'Tap lit tiles to dig.', es: 'Toca casillas iluminadas para cavar.', pt: 'Toque nos blocos acesos para cavar.', fr: 'Touche les cases éclairées pour creuser.' },
   'howto.2': { en: 'Chain same gems for points.', es: 'Encadena gemas iguales para puntos.', pt: 'Encadeie gemas iguais para pontos.', fr: 'Enchaîne les mêmes gemmes pour des points.' },
   'howto.3': { en: 'Watch your energy.', es: 'Cuida tu energía.', pt: 'Cuide da sua energia.', fr: 'Gère ton énergie.' },
-  'howto.4': { en: 'Lava falls: keep going down.', es: 'La lava cae: sigue bajando.', pt: 'A lava cai: continue descendo.', fr: 'La lave tombe : continue de descendre.' },
+  'howto.4': { en: 'Lava chases if you stop digging.', es: 'La lava persigue si dejas de cavar.', pt: 'A lava persegue se você parar de cavar.', fr: 'La lave te poursuit si tu arrêtes de creuser.' },
   'howto.5': { en: 'Items help for a few seconds.', es: 'Los objetos ayudan unos segundos.', pt: 'Itens ajudam por alguns segundos.', fr: 'Les objets aident quelques secondes.' },
   'howto.6': { en: 'Dig left, right, or down.', es: 'Cava izquierda, derecha o abajo.', pt: 'Cave esquerda, direita ou baixo.', fr: 'Creuse gauche, droite ou bas.' },
   'howto.7': { en: 'Rocks take two to four hits.', es: 'Las rocas aguantan dos a cuatro golpes.', pt: 'Rochas aguentam dois a quatro golpes.', fr: 'Les roches prennent deux à quatre coups.' },
