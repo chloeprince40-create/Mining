@@ -43,7 +43,7 @@ const appHashed = `app.${appHash}.js`;
 renameSync(appTmp, join(dist, 'public', appHashed));
 
 let indexHtml = readFileSync(join(root, 'public', 'index.html'), 'utf8');
-indexHtml = indexHtml.split('/app.js').join('/' + appHashed);
+indexHtml = indexHtml.split('./app.js').join('./' + appHashed);
 writeFileSync(join(dist, 'public', 'index.html'), indexHtml);
 
 // copy public assets

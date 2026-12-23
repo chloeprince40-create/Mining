@@ -7,8 +7,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="manifest" href="/manifest.webmanifest">
-<link rel="icon" href="/icons/icon-192.png">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icons/icon-192.png">
 <link rel="canonical" href="https://vein-7uzt2z.freebuff.site/">
 <title>VEIN — The Daily Mine</title>
 <meta name="description" content="VEIN is a free daily mining puzzle. One mine a day, three tries. Dig left, right or down, chain matching gems, manage your energy, and see how you rank against your country. No download, plays in your browser.">
@@ -309,11 +309,11 @@ html,body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-sy
       <button id="mpJoinCodeBtn" class="btn" style="display:none">Join with code</button>
     </div>
     <div class="homeLinks">
-      <a href="/how-to-play.html" data-i18n="home.howto">How to play</a>
+      <a href="./how-to-play.html" data-i18n="home.howto">How to play</a>
       <a href="#" id="homeRankingLink">Ranking</a>
     </div>
     <div class="homeFooter">
-      <a href="/privacy.html" class="privacyLink" data-i18n="home.privacy">Privacy</a>
+      <a href="./privacy.html" class="privacyLink" data-i18n="home.privacy">Privacy</a>
     </div>
   </div>
 
@@ -442,6 +442,6 @@ html,body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-sy
 <div id="toast"></div>
 <div id="scoreHint" style="position:fixed;inset:0;display:flex;align-items:flex-end;justify-content:center;padding-bottom:74px;z-index:25;pointer-events:none"></div>
 <div id="hand"></div>
-<script type="module">import('/app.js').catch(e=>console.error('app load failed',e));</script>
+<script type="module">import('./app.js').catch(e=>console.error('app load failed',e));</script>
 </body>
 </html>
