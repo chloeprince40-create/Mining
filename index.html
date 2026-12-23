@@ -187,6 +187,7 @@ html,body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-sy
 #tutorialPrompt{left:12px !important;right:12px !important;bottom:78px !important;width:auto !important;max-width:none !important;transform:none !important;font-size:15px !important;padding:8px 12px !important}
 .hud{bottom:8px !important}
 </style>
+<script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
 </head>
 <body>
 <div id="app">
@@ -421,6 +422,7 @@ html,body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-sy
   <div class="card" style="align-items:center;text-align:center">
     <div id="mpWaitingText">Looking for players...</div>
     <div id="mpWaitingCount"></div>
+    <button id="mpTryAgainBtn" class="btn" style="display:none">Try again</button>
     <button id="mpCancelBtn" class="btn">Cancel</button>
   </div>
 </div>

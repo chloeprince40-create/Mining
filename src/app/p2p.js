@@ -1,15 +1,15 @@
-// Peer-to-peer multiplayer using PeerJS free public broker.
-// No backend of ours is required, so this works on static hosts (GitHub Pages).
-let peer = null;
-let conn = null;
+// Multiplayer over MQTT (WebSocket). No backend of ours, no WebRTC/TURN.
+// Works on any network: both clients connect to a public MQTT broker and
+// exchange state on a topic keyed by the 5-character code.
+let client = null;
 let role = null; // 'host' | 'guest'
 let code = null;
 let selfPid = null;
 let selfCountry = null;
-let remoteInfo = null; // { pid, country }
+let remoteInfo = null;
 let remoteUpdate = null;
-let connected = false;
 let remoteLeft = false;
+let connected = false;
 let roomStatus = 'waiting'; // 'waiting' | 'playing'
 let roomSeed = null;
 let roomStartedAt = null;
@@ -17,19 +17,17 @@ let createdAt = Date.now();
 let onLeaveCallback = null;
 let onConnectCallback = null;
 
-const ICE_SERVERS = [
-  { urls: 'stun:stun.l.google.com:19302' },
-  { urls: 'stun:stun1.l.google.com:19302' },
-  { urls: 'stun:stun2.l.google.com:19302' },
-  { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
-  { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' },
-  { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' },
-];
-
-const PEER_OPTS = {
-  debug: 1,
-  config: { iceServers: ICE_SERVERS },
-};
+let brokers = ['wss://broker.emqx.io:8084/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
+let brokerIndex = 0;
+let topic = null;
+let lastPayload = null;
+let lastRemoteMsg = 0;
+let publishTimer = null;
+let heartbeatTimer = null;
+let helloTimer = null;
+let joinWaitTimer = null;
+let resolveJoin = null;
+let rejectJoin = null;
 
 const CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 function genCode() {
@@ -39,197 +37,219 @@ function genCode() {
 }
 
 export function isAvailable() {
-  return typeof Peer !== 'undefined';
+  return typeof mqtt !== 'undefined';
 }
 
 export function mpEnabled() {
   return isAvailable();
 }
 
-export function onRemoteLeave(cb) {
-  onLeaveCallback = cb;
-}
-
-export function onConnect(cb) {
-  onConnectCallback = cb;
-}
+export function onRemoteLeave(cb) { onLeaveCallback = cb; }
+export function onConnect(cb) { onConnectCallback = cb; }
 
 function cleanup() {
-  try { if (conn) conn.close(); } catch {}
-  try { if (peer) peer.destroy(); } catch {}
-  peer = null;
-  conn = null;
-  role = null;
+  try { if (publishTimer) clearInterval(publishTimer); } catch {}
+  try { if (heartbeatTimer) clearInterval(heartbeatTimer); } catch {}
+  try { if (helloTimer) clearInterval(helloTimer); } catch {}
+  try { if (joinWaitTimer) clearTimeout(joinWaitTimer); } catch {}
+  publishTimer = null; heartbeatTimer = null; helloTimer = null; joinWaitTimer = null;
+  try { if (client) client.end(true); } catch {}
+  client = null;
   connected = false;
 }
 
 export function cancel() {
+  try { publishBye(); } catch {}
   cleanup();
-  code = null;
-  remoteInfo = null;
-  remoteUpdate = null;
-  remoteLeft = false;
-  roomStatus = 'waiting';
-  roomSeed = null;
-  roomStartedAt = null;
+  code = null; remoteInfo = null; remoteUpdate = null; remoteLeft = false;
+  roomStatus = 'waiting'; roomSeed = null; roomStartedAt = null;
+  resolveJoin = null; rejectJoin = null;
 }
 
-function setupConn(c) {
-  conn = c;
-  c.on('open', () => {
-    connected = true;
-    if (onConnectCallback) try { onConnectCallback(); } catch {}
-  });
-  c.on('data', (d) => {
-    if (!d || typeof d !== 'object') return;
-    if (d.type === 'info') {
-      remoteInfo = { pid: d.pid, country: d.country };
-    } else if (d.type === 'hello') {
-      roomSeed = d.seed;
-      roomStartedAt = d.startedAt;
-      roomStatus = 'playing';
-      if (d.hostInfo) remoteInfo = d.hostInfo;
-    } else if (d.type === 'update') {
-      remoteUpdate = d.payload;
-      if (d.country) {
-        if (!remoteInfo) remoteInfo = { pid: d.pid, country: d.country };
-        else remoteInfo.country = d.country;
-      }
-    } else if (d.type === 'bye') {
-      remoteLeft = true;
-      connected = false;
-      if (onLeaveCallback) try { onLeaveCallback(); } catch {}
-    }
-  });
-  c.on('close', () => {
+function topicFor(c) { return 'vein/mp/' + c; }
+
+function publish(obj) {
+  if (!client || !connected || !topic) return;
+  try { client.publish(topic, JSON.stringify(obj), { qos: 0 }); } catch {}
+}
+
+function publishBye() {
+  publish({ t: 'bye', pid: selfPid });
+}
+
+function publishState() {
+  if (!lastPayload) {
+    lastPayload = { score: 0, depth: 0, chain: 0, alive: true, row: 0, col: 3 };
+  }
+  publish({ t: 'state', pid: selfPid, country: selfCountry, score: lastPayload.score, depth: lastPayload.depth, chain: lastPayload.chain, alive: lastPayload.alive, row: lastPayload.row, col: lastPayload.col });
+}
+
+function handleMsg(msg) {
+  if (!msg || typeof msg !== 'object') return;
+  if (msg.pid && msg.pid === selfPid) return; // ignore own
+  lastRemoteMsg = Date.now();
+  if (msg.t === 'bye') {
     if (!remoteLeft) {
-      remoteLeft = true;
-      connected = false;
+      remoteLeft = true; connected = false;
       if (onLeaveCallback) try { onLeaveCallback(); } catch {}
     }
-  });
-  c.on('error', (e) => {
-    remoteLeft = true;
-    connected = false;
-    if (onLeaveCallback) try { onLeaveCallback(); } catch {}
+    return;
+  }
+  if (msg.t === 'hello') {
+    roomSeed = msg.seed;
+    roomStartedAt = msg.startedAt;
+    roomStatus = 'playing';
+    if (msg.host) remoteInfo = { pid: msg.host.pid, country: msg.host.country };
+    if (resolveJoin) { try { resolveJoin({ ok: true, roomId: code, status: 'playing', startedAt: roomStartedAt }); } catch {} resolveJoin = null; rejectJoin = null; if (joinWaitTimer) { clearTimeout(joinWaitTimer); joinWaitTimer = null; } }
+    return;
+  }
+  if (msg.t === 'state') {
+    if (!remoteInfo) remoteInfo = { pid: msg.pid, country: msg.country };
+    else { remoteInfo.pid = msg.pid; remoteInfo.country = msg.country; }
+    remoteUpdate = { score: msg.score, depth: msg.depth, chain: msg.chain, alive: msg.alive, row: msg.row, col: msg.col };
+    // host: first state from guest triggers hello
+    if (role === 'host' && !roomSeed) {
+      roomSeed = 'vein1|mp|' + code;
+      roomStartedAt = Date.now() + 1500;
+      roomStatus = 'playing';
+      publish({ t: 'hello', seed: roomSeed, startedAt: roomStartedAt, host: { pid: selfPid, country: selfCountry } });
+    }
+  }
+}
+
+function connectBroker() {
+  return new Promise((resolve, reject) => {
+    if (brokerIndex >= brokers.length) { reject(new Error('BROKER_FAIL')); return; }
+    const url = brokers[brokerIndex];
+    let c;
+    try { c = mqtt.connect(url, { clean: true, reconnectPeriod: 0, connectTimeout: 8000 }); } catch (e) { brokerIndex++; resolve(connectBroker()); return; }
+    let done = false;
+    const to = setTimeout(() => {
+      if (done) return; done = true;
+      try { c.end(true); } catch {}
+      brokerIndex++;
+      connectBroker().then(resolve).catch(reject);
+    }, 9000);
+    c.on('connect', () => {
+      if (done) return; done = true; clearTimeout(to);
+      client = c;
+      client.on('message', (t, payload) => {
+        let m = null;
+        try { m = JSON.parse(payload.toString()); } catch {}
+        handleMsg(m);
+      });
+      resolve();
+    });
+    c.on('error', () => {
+      if (done) return; done = true; clearTimeout(to);
+      try { c.end(true); } catch {}
+      brokerIndex++;
+      connectBroker().then(resolve).catch(reject);
+    });
   });
 }
 
 export async function createRoom(pid, country) {
   cancel();
-  selfPid = pid;
-  selfCountry = country;
+  selfPid = pid; selfCountry = country;
   code = genCode();
   createdAt = Date.now();
-  peer = new Peer(code, PEER_OPTS);
-  return new Promise((resolve, reject) => {
-    const to = setTimeout(() => { cleanup(); reject(new Error('PEER_TIMEOUT')); }, 30000);
-    peer.on('open', (id) => {
-      clearTimeout(to);
-      role = 'host';
-      peer.on('connection', (c) => { setupConn(c); });
-      resolve({ ok: true, roomId: code, code, status: 'waiting' });
-    });
-    peer.on('error', (e) => { clearTimeout(to); cleanup(); reject(e); });
-  });
+  brokerIndex = 0;
+  await connectBroker();
+  topic = topicFor(code);
+  client.subscribe(topic);
+  connected = true;
+  role = 'host';
+  roomStatus = 'waiting';
+  // publish hello periodically until guest arrives
+  helloTimer = setInterval(() => {
+    if (role === 'host' && !roomSeed) {
+      // keep broker connection warm; nothing to send yet
+    }
+  }, 1000);
+  // publish own state 10/s
+  publishTimer = setInterval(publishState, 100);
+  // heartbeat check
+  heartbeatTimer = setInterval(() => {
+    if (role === 'host' && remoteInfo && lastRemoteMsg && Date.now() - lastRemoteMsg > 5000) {
+      if (!remoteLeft) { remoteLeft = true; connected = false; if (onLeaveCallback) try { onLeaveCallback(); } catch {} }
+    }
+  }, 1000);
+  if (onConnectCallback) try { onConnectCallback(); } catch {}
+  return { ok: true, roomId: code, code, status: 'waiting' };
 }
 
 export async function joinRoom(codeArg, pid, country) {
   cancel();
   const target = String(codeArg || '').trim().toUpperCase();
   if (!target) throw new Error('NO_CODE');
-  selfPid = pid;
-  selfCountry = country;
+  selfPid = pid; selfCountry = country;
   code = target;
-  peer = new Peer(undefined, PEER_OPTS);
+  brokerIndex = 0;
+  await connectBroker();
+  topic = topicFor(code);
+  client.subscribe(topic);
+  connected = true;
+  role = 'guest';
+  roomStatus = 'waiting';
+  lastRemoteMsg = 0;
+  // wait up to 20s for hello
   return new Promise((resolve, reject) => {
-    const to = setTimeout(() => { cleanup(); reject(new Error('PEER_TIMEOUT')); }, 30000);
-    peer.on('open', () => {
-      const c = peer.connect(target, { reliable: true, serialization: 'json' });
-      setupConn(c);
-      const waitOpen = setInterval(() => {
-        if (connected) {
-          clearInterval(waitOpen);
-          clearTimeout(to);
-          role = 'guest';
-          try { c.send({ type: 'info', pid: selfPid, country: selfCountry }); } catch {}
-          resolve({ ok: true, roomId: target, status: 'joined' });
-        }
-        if (remoteLeft) {
-          clearInterval(waitOpen);
-          clearTimeout(to);
-          cleanup();
-          reject(new Error('PEER_UNAVAILABLE'));
-        }
-      }, 100);
-      peer.on('error', (e) => {
-        clearInterval(waitOpen);
-        clearTimeout(to);
+    resolveJoin = resolve;
+    rejectJoin = reject;
+    joinWaitTimer = setTimeout(() => {
+      if (resolveJoin) {
+        resolveJoin = null; rejectJoin = null;
         cleanup();
-        reject(e);
-      });
-    });
-    peer.on('error', (e) => {
-      clearTimeout(to);
-      cleanup();
-      reject(e);
-    });
+        reject(new Error('NO_ANSWER'));
+      }
+    }, 20000);
+    // publish own state 10/s
+    publishTimer = setInterval(publishState, 100);
+    // heartbeat check
+    heartbeatTimer = setInterval(() => {
+      if (role === 'guest' && lastRemoteMsg && Date.now() - lastRemoteMsg > 5000) {
+        if (!remoteLeft) { remoteLeft = true; connected = false; if (onLeaveCallback) try { onLeaveCallback(); } catch {} }
+      }
+    }, 1000);
+    // publish an initial state to signal presence
+    setTimeout(publishState, 50);
+    if (onConnectCallback) try { onConnectCallback(); } catch {}
   });
 }
 
-function hostMaybeStart() {
-  if (role !== 'host' || !connected || !remoteInfo || roomSeed) return;
-  roomSeed = 'vein1|mp|' + code;
-  roomStartedAt = Date.now() + 1500;
-  roomStatus = 'playing';
-  try {
-    conn.send({ type: 'hello', seed: roomSeed, startedAt: roomStartedAt, hostInfo: { pid: selfPid, country: selfCountry } });
-  } catch {}
-}
-
 export function getRoom(roomId, pid) {
-  if (role === 'host') {
-    if (connected && remoteInfo && !roomSeed) {
-      hostMaybeStart();
-    }
-    const members = [{ pid: selfPid, country: selfCountry, score: 0, depth: 0, chain: 0, alive: true, row: 0, col: 3 }];
-    if (remoteInfo) {
-      const ru = remoteUpdate || {};
-      members.push({ pid: remoteInfo.pid, country: remoteInfo.country, score: ru.score || 0, depth: ru.depth || 0, chain: ru.chain || 0, alive: ru.alive !== false, row: ru.row || 0, col: ru.col || 3 });
-    }
-    return {
-      room: { status: roomStatus, createdAt, startedAt: roomStartedAt, seed: roomSeed },
-      members,
-      remoteLeft,
-      connected,
-    };
+  // host maybe send hello already handled in handleMsg; ensure host sends hello when guest present
+  if (role === 'host' && remoteInfo && !roomSeed) {
+    roomSeed = 'vein1|mp|' + code;
+    roomStartedAt = Date.now() + 1500;
+    roomStatus = 'playing';
+    publish({ t: 'hello', seed: roomSeed, startedAt: roomStartedAt, host: { pid: selfPid, country: selfCountry } });
   }
   const members = [{ pid: selfPid, country: selfCountry, score: 0, depth: 0, chain: 0, alive: true, row: 0, col: 3 }];
+  // patch self from lastPayload
+  if (lastPayload) {
+    members[0].score = lastPayload.score || 0;
+    members[0].depth = lastPayload.depth || 0;
+    members[0].chain = lastPayload.chain || 0;
+    members[0].alive = lastPayload.alive !== false;
+    members[0].row = lastPayload.row || 0;
+    members[0].col = lastPayload.col || 3;
+  }
   if (remoteInfo) {
     const ru = remoteUpdate || {};
-    members.unshift({ pid: remoteInfo.pid, country: remoteInfo.country, score: ru.score || 0, depth: ru.depth || 0, chain: ru.chain || 0, alive: ru.alive !== false, row: ru.row || 0, col: ru.col || 3 });
+    members.push({ pid: remoteInfo.pid, country: remoteInfo.country, score: ru.score || 0, depth: ru.depth || 0, chain: ru.chain || 0, alive: ru.alive !== false, row: ru.row || 0, col: ru.col || 3 });
   }
-  return {
-    room: { status: roomStatus, createdAt, startedAt: roomStartedAt, seed: roomSeed },
-    members,
-    remoteLeft,
-    connected,
-  };
+  return { room: { status: roomStatus, createdAt, startedAt: roomStartedAt, seed: roomSeed }, members, remoteLeft, connected };
 }
 
 export function updateRoom(payload) {
-  if (!conn || !connected) return { ok: false, offline: true };
-  try {
-    conn.send({ type: 'update', pid: selfPid, country: selfCountry, payload });
-    return { ok: true };
-  } catch {
-    return { ok: false };
-  }
+  lastPayload = payload || lastPayload;
+  publishState();
+  return { ok: true };
 }
 
-export function sendBye() {
-  try { if (conn && connected) conn.send({ type: 'bye' }); } catch {}
-}
+export function sendBye() { publishBye(); }
 
 export function getCode() { return code; }
 export function getRole() { return role; }

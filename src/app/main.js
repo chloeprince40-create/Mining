@@ -773,6 +773,8 @@ function cancelMp() {
   if (mpPollTimer) { clearInterval(mpPollTimer); mpPollTimer = null; }
   mpRoomId = null;
   showMpWaiting(false);
+  const tryBtn = $('mpTryAgainBtn');
+  if (tryBtn) tryBtn.style.display = 'none';
   const joinOverlay = $('joinCodeOverlay');
   if (joinOverlay) joinOverlay.classList.remove('active');
   const rs = $('roomStrip');
@@ -936,9 +938,12 @@ async function handleMultiplayer() {
     }
     startMpPolling();
   } catch (e) {
-    cancelMp();
-    if (S.days[todayUtc()] && (S.days[todayUtc()].attempts || []).length >= CONFIG.maxAttempts) startRun(true);
-    else startRun(false);
+    const msg = (e && e.message) || '';
+    let friendly = 'Cannot connect right now. Try again later.';
+    if (/BROKER_FAIL/i.test(msg)) friendly = 'Cannot connect right now. Try again later.';
+    const txt = $('mpWaitingText');
+    if (txt) txt.textContent = friendly;
+    // keep waiting screen with Cancel; no auto solo start
   }
 }
 
@@ -971,21 +976,16 @@ async function handleJoinWithCode(codeArg) {
     cancelMp();
     const msg = (e && e.message) || 'JOIN_FAILED';
     let friendly = 'Join failed.';
-    if (/NO_ROOM/i.test(msg)) friendly = 'Code not found or room gone.';
+    if (/NO_ANSWER|NO_ROOM/i.test(msg)) friendly = 'Code not found. Check the code and try again.';
     else if (/BAD_PID/i.test(msg)) friendly = 'Player id invalid.';
-    else if (/PEER_TIMEOUT/i.test(msg)) friendly = 'Connection timed out. Check the code and try again.';
-    else if (/PEER_UNAVAILABLE|unavailable/i.test(msg)) friendly = 'Code not found or host gone.';
-    else if (/PEER/i.test(msg)) friendly = 'Could not connect. Try again.';
+    else if (/BROKER_FAIL/i.test(msg)) friendly = 'Cannot connect right now. Try again later.';
+    else if (/NO_CODE/i.test(msg)) friendly = 'Enter a code.';
     else friendly = 'Join failed: ' + msg;
-    const overlay = $('joinCodeOverlay');
-    if (overlay) {
-      overlay.classList.add('active');
-      const m = $('joinCodeMsg');
-      if (m) m.textContent = friendly;
-    } else {
-      ui.toast(friendly);
-      goHome();
-    }
+    showMpWaiting(true);
+    const txt2 = $('mpWaitingText');
+    if (txt2) txt2.textContent = friendly;
+    const tryBtn = $('mpTryAgainBtn');
+    if (tryBtn) tryBtn.style.display = '';
   }
 }
 
@@ -2383,6 +2383,8 @@ function boot() {
   });
   const mpCancelBtn = $('mpCancelBtn');
   if (mpCancelBtn) { mpCancelBtn.addEventListener('click', () => { cancelMp(); goHome(); }); }
+  const mpTryAgainBtn = $('mpTryAgainBtn');
+  if (mpTryAgainBtn) { mpTryAgainBtn.addEventListener('click', () => { cancelMp(); const overlay = $('joinCodeOverlay'); if (overlay) overlay.classList.add('active'); }); }
   const mpAgainBtn = $('mpAgainBtn');
   if (mpAgainBtn) { mpAgainBtn.addEventListener('click', handleMultiplayer); }
   try { setupMpVisibility(net.mpEnabled()); } catch {}

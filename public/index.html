@@ -395,6 +395,7 @@ html,body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-sy
   <div class="card" style="align-items:center;text-align:center">
     <div id="mpWaitingText">Looking for players...</div>
     <div id="mpWaitingCount"></div>
+    <button id="mpTryAgainBtn" class="btn" style="display:none">Try again</button>
     <button id="mpCancelBtn" class="btn">Cancel</button>
   </div>
 </div>
@@ -424,7 +425,7 @@ html,body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-sy
 </div>
 <div id="toast"></div>
 <div id="hand"></div>
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
 <script type="module">import('./app.js').catch(e=>console.error('app load failed',e));</script>
 </body>
 </html>
