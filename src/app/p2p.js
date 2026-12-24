@@ -25,6 +25,8 @@ let lastPayload = null;
 let lastRemoteMsg = 0;
 let lastMsgType = null;
 let lastMsgPid = null;
+let publishCount = 0;
+let receiveCount = 0;
 let publishTimer = null;
 let heartbeatTimer = null;
 let helloTimer = null;
@@ -73,6 +75,7 @@ function topicFor(c) { return 'vein/mp/' + c; }
 
 function publish(obj) {
   if (!client || !connected || !topic) return;
+  publishCount++;
   try { client.publish(topic, JSON.stringify(obj), { qos: 0 }); } catch {}
 }
 
@@ -149,6 +152,7 @@ function connectBroker() {
       if (done) return; done = true; clearTimeout(to);
       client = c;
       client.on('message', (t, payload) => {
+        receiveCount++;
         let m = null;
         try { m = JSON.parse(payload.toString()); } catch {}
         handleMsg(m);
@@ -273,6 +277,8 @@ export function isConnected() { return connected; }
 export function getRoomStatus() { return roomStatus; }
 export function hasRemote() { return !!remoteInfo; }
 export function getLastMsg() { return { type: lastMsgType, pid: lastMsgPid }; }
+export function getPublishCount() { return publishCount; }
+export function getReceiveCount() { return receiveCount; }
 export function getBrokerIndex() { return brokerIndex; }
 export function getBrokerUrl() { return brokers[brokerIndex] || null; }
 export function getTopic() { return topic; }
