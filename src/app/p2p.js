@@ -267,3 +267,5 @@ export function sendBye() { publishBye(); }
 export function getCode() { return code; }
 export function getRole() { return role; }
 export function isConnected() { return connected; }
+export function getRoomStatus() { return roomStatus; }
+export function hasRemote() { return !!remoteInfo; }
