@@ -86,7 +86,7 @@ function publishState() {
 }
 
 function publishHello() {
-  if (!code || role !== 'host' || roomSeed) return;
+  if (!code || role !== 'host' || roomSeed || !remoteInfo) return;
   roomSeed = 'vein1|mp|' + code;
   roomStartedAt = Date.now() + 1500;
   roomStatus = 'playing';
@@ -95,8 +95,14 @@ function publishHello() {
 
 function handleMsg(msg) {
   if (!msg || typeof msg !== 'object') return;
+  try { console.log('MP MSG', msg.t, msg.pid, 'role', role, 'remoteInfo', !!remoteInfo, 'roomSeed', !!roomSeed); } catch {}
   if (msg.pid && msg.pid === selfPid) return; // ignore own (incl. echoed hello)
   lastRemoteMsg = Date.now();
+  if (msg.t === 'host' && role === 'guest') {
+    // host is alive; make sure it sees us
+    try { publishState(); } catch {}
+    return;
+  }
   if (msg.t === 'bye') {
     if (!remoteLeft) {
       remoteLeft = true; connected = false;
@@ -168,12 +174,13 @@ export async function createRoom(pid, country, colors) {
   connected = true;
   role = 'host';
   roomStatus = 'waiting';
-  // publish hello periodically until guest joins
+  // publish a host beacon periodically; the guest uses it to (re)send its state
   helloTimer = setInterval(() => {
-    if (role === 'host' && !roomSeed) publishHello();
+    if (role === 'host' && !roomSeed) {
+      publish({ t: 'host', pid: selfPid, country: selfCountry, colors: selfColors });
+      if (remoteInfo) publishHello();
+    }
   }, 500);
-  // send the first hello right away so a joiner does not have to be seen first
-  setTimeout(publishHello, 50);
   // publish own state 10/s
   publishTimer = setInterval(publishState, 100);
   // heartbeat check
