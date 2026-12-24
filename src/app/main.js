@@ -24,6 +24,7 @@ const MP_PID = store.newPid(); // { state, practice, date, salt, moves, prevTunn
 let latestSummary = null; // last verified score summary for the current run
 let updateReloading = false;
 let mpRoomId = null;
+let mpRole = null;
 let mpSyncTimer = null;
 let mpPollTimer = null;
 let mpWaitingShown = false;
@@ -819,6 +820,7 @@ function cancelMp() {
   if (mpPollTimer) { clearInterval(mpPollTimer); mpPollTimer = null; }
   if (mpSyncTimer) { clearInterval(mpSyncTimer); mpSyncTimer = null; }
   mpRoomId = null;
+  mpRole = null;
   showMpWaiting(false);
   const tryBtn = $('mpTryAgainBtn');
   if (tryBtn) tryBtn.style.display = 'none';
@@ -856,7 +858,8 @@ function startMpPolling() {
         const count = members.length;
         const cntEl = $('mpWaitingCount');
         if (cntEl) cntEl.textContent = count + ' player' + (count === 1 ? '' : 's');
-        if (p2p.hasRemote && p2p.hasRemote()) {
+        const hasRemote = net.relayEnabled() ? members.some((m) => m.pid !== MP_PID) : (p2p.hasRemote && p2p.hasRemote());
+        if (hasRemote) {
           const t = $('mpWaitingText');
           if (t) t.textContent = i18n.t('mp.connected');
         }
@@ -870,14 +873,17 @@ function startMpPolling() {
             if (ms > 0) txt.textContent = i18n.t('mp.startingIn', { n: Math.ceil(ms / 1000) });
             else txt.textContent = i18n.t('mp.go');
           }
-          const canStart = mpflow.canStartGame({ role: p2p.getRole(), roomStatus: room.status, hasRemote: p2p.hasRemote(), guestJoined: p2p.hasGuestJoined(), msUntilStart: ms });
+          const role = mpRole || p2p.getRole();
+          const hasRemote = net.relayEnabled() ? members.some((m) => m.pid !== MP_PID) : p2p.hasRemote();
+          const guestJoined = net.relayEnabled() ? hasRemote : p2p.hasGuestJoined();
+          const canStart = mpflow.canStartGame({ role, roomStatus: room.status, hasRemote, guestJoined, msUntilStart: ms });
           if (ms <= 0 && canStart) {
             showMpWaiting(false);
             if (mpPollTimer) { clearInterval(mpPollTimer); mpPollTimer = null; }
             try { startMpGame(room.seed, mpRoomId); } catch (e) {}
             startMpSync();
           }
-          if (p2p.getRole() === 'host' && ms <= 0 && !p2p.hasGuestJoined() && Date.now() - room.startedAt > mpflow.HOST_ACK_TIMEOUT_MS) {
+          if (role === 'host' && ms <= 0 && !guestJoined && Date.now() - room.startedAt > mpflow.HOST_ACK_TIMEOUT_MS) {
             cancelMp();
             try { ui.toast(i18n.t('mp.codeNotFound')); } catch {}
             goHome();
@@ -981,6 +987,7 @@ async function handleMultiplayer() {
     const res = await net.mpJoin({ pid: MP_PID, country: S.country, colors: S.colors });
     if (!res || !res.ok) { cancelMp(); goHome(); return; }
     mpRoomId = res.roomId;
+    mpRole = 'host';
     if (res.code) {
       const txt = $('mpWaitingText');
       if (txt) {
@@ -1039,7 +1046,29 @@ async function handleJoinWithCode(codeArg) {
   const cntEl = $('mpWaitingCount');
   if (cntEl) cntEl.textContent = '';
   let res = null;
-  const joinAttempt = async () => net.mpJoin({ pid: MP_PID, country: S.country, code, colors: S.colors });
+  let cancelled = false;
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const joinAttempt = async () => {
+    const deadline = Date.now() + 10000;
+    while (!cancelled) {
+      try {
+        const r = await net.mpJoin({ pid: MP_PID, country: S.country, code, colors: S.colors });
+        if (r && r.ok) return r;
+        if (r && r.error === 'NO_ROOM' && Date.now() < deadline) {
+          await sleep(1000);
+          continue;
+        }
+        return r;
+      } catch (e) {
+        if (e && e.message === 'NO_ROOM' && Date.now() < deadline) {
+          await sleep(1000);
+          continue;
+        }
+        throw e;
+      }
+    }
+    throw new Error('JOIN_TIMEOUT');
+  };
   const withWatchdog = async () => {
     let timer = null;
     const timeout = new Promise((_, reject) => {
@@ -1048,6 +1077,7 @@ async function handleJoinWithCode(codeArg) {
     try {
       return await Promise.race([joinAttempt(), timeout]);
     } finally {
+      cancelled = true;
       if (timer) clearTimeout(timer);
     }
   };
@@ -1056,7 +1086,7 @@ async function handleJoinWithCode(codeArg) {
       res = await withWatchdog();
     } catch (e) {
       if (e && e.message === 'JOIN_TIMEOUT') {
-        try { p2p.cancel(); } catch {}
+        cancelled = false;
         if (txt) txt.textContent = i18n.t('mp.connecting');
         res = await joinAttempt();
       } else {
@@ -1065,6 +1095,7 @@ async function handleJoinWithCode(codeArg) {
     }
     if (!res || !res.ok) throw new Error((res && res.error) || 'JOIN_FAILED');
     mpRoomId = res.roomId;
+    mpRole = 'guest';
     const overlay = $('joinCodeOverlay');
     if (overlay) overlay.classList.remove('active');
     startMpPolling();
@@ -1326,7 +1357,7 @@ function applyMove(dir, auto = false) {
   // record move
   game.moves.push(dir);
   if (game.multiplayer && mpRoomId) {
-    net.mpUpdate({ roomId: mpRoomId, pid: MP_PID, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, chain: game.state.chain.len, energy: game.state.energy, alive: !game.state.over, row: game.state.row, col: game.state.col, ghost: !!(game.state.ghostUntil && game.state.ghostUntil > game.state.moves.length) }).catch(() => {});
+    net.mpUpdate({ roomId: mpRoomId, pid: MP_PID, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, chain: game.state.chain.len, energy: game.state.energy, alive: !game.state.over, row: game.state.row, col: game.state.col, ghost: !!(game.state.ghostUntil && game.state.ghostUntil > game.state.moves.length), items: JSON.stringify({ bombs: game.state.bombs || 0, shield: game.state.shield || 0, doubler: game.state.doublerCharges || 0 }) }).catch(() => {});
     updateRoomStrip();
   }
   if (game.tutorial) {
@@ -1502,7 +1533,7 @@ function onRunEnd() {
     game.rockWarning = null;
   }
   if (game && game.multiplayer && mpRoomId) {
-    net.mpUpdate({ roomId: mpRoomId, pid: MP_PID, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, chain: game.state.longest || 0, energy: game.state.energy, alive: false, row: game.state.row, col: game.state.col }).catch(() => {});
+    net.mpUpdate({ roomId: mpRoomId, pid: MP_PID, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, chain: game.state.longest || 0, energy: game.state.energy, alive: false, row: game.state.row, col: game.state.col, items: JSON.stringify({ bombs: game.state.bombs || 0, shield: game.state.shield || 0, doubler: game.state.doublerCharges || 0 }) }).catch(() => {});
   }
   const tp = $('tutorialPrompt');
   if (tp) tp.style.display = 'none';

@@ -12,7 +12,7 @@ const SECURITY = {
 const PID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LOOSE_PID_RE = /^[0-9a-f-]{36}$/i;
 const EVENT_RE = /^[a-z][a-z0-9_]{1,39}$/;
-const MP_GRACE_MS = 5 * 60 * 1000;
+const MP_GRACE_MS = 10 * 60 * 1000;
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -87,6 +87,8 @@ async function migrate(db) {
       score INTEGER NOT NULL DEFAULT 0,
       depth INTEGER NOT NULL DEFAULT 0,
       chain INTEGER NOT NULL DEFAULT 0,
+      energy INTEGER NOT NULL DEFAULT 100,
+      items TEXT,
       alive INTEGER NOT NULL DEFAULT 1,
       row INTEGER NOT NULL DEFAULT 0,
       col INTEGER NOT NULL DEFAULT 3,
@@ -138,6 +140,8 @@ async function migrate(db) {
   const alters = [
     'ALTER TABLE mp_rooms ADD COLUMN result_recorded INTEGER NOT NULL DEFAULT 0',
     'ALTER TABLE mp_rooms ADD COLUMN code TEXT',
+    'ALTER TABLE mp_members ADD COLUMN energy INTEGER NOT NULL DEFAULT 100',
+    'ALTER TABLE mp_members ADD COLUMN items TEXT',
   ];
   for (const sql of alters) {
     try {
@@ -568,7 +572,7 @@ async function maybeStartRoom(db, roomId, now) {
   const age = now - room.created_at;
   let start = false;
   if (count >= 2) start = true;
-  else if (count >= 1 && age >= 30000) start = true;
+  else if (count >= 1 && age >= 600000) start = true;
   if (start) {
     const startedAt = now + 3500;
     await db.prepare("UPDATE mp_rooms SET status = 'playing', started_at = ?, player_count = ? WHERE id = ?").bind(startedAt, count, roomId).run();
@@ -600,7 +604,7 @@ async function handleMpJoin(request, env) {
   const now = Date.now();
 
   // remove stale waiting rooms older than 120s
-  const stale = await db.prepare("SELECT id FROM mp_rooms WHERE status = 'waiting' AND created_at < ?").bind(now - 120000).all();
+  const stale = await db.prepare("SELECT id FROM mp_rooms WHERE status = 'waiting' AND created_at < ?").bind(now - 600000).all();
   for (const r of stale.results || []) {
     await db.prepare('DELETE FROM mp_members WHERE room_id = ?').bind(r.id).run();
     await db.prepare('DELETE FROM mp_rooms WHERE id = ?').bind(r.id).run();
@@ -653,13 +657,15 @@ async function handleMpRoom(request, env) {
   await recordRoomResult(db, roomId);
   const room = await db.prepare('SELECT * FROM mp_rooms WHERE id = ?').bind(roomId).first();
   if (!room) return err('NOT_FOUND', 404);
-  const mems = await db.prepare('SELECT pid, country, score, depth, chain, alive, row, col, last_seen FROM mp_members WHERE room_id = ?').bind(roomId).all();
+  const mems = await db.prepare('SELECT pid, country, score, depth, chain, energy, items, alive, row, col, last_seen FROM mp_members WHERE room_id = ?').bind(roomId).all();
   const members = (mems.results || []).map((m) => ({
     pid: m.pid,
     country: m.country,
     score: m.score,
     depth: m.depth,
     chain: m.chain,
+    energy: m.energy,
+    items: m.items,
     alive: !!m.alive,
     row: m.row,
     col: m.col,
@@ -679,14 +685,14 @@ async function handleMpUpdate(request, env) {
   } catch {
     return err('BAD_JSON', 400);
   }
-  const { roomId, pid, score, depth, chain, alive, row, col } = body || {};
+  const { roomId, pid, score, depth, chain, alive, row, col, energy, items } = body || {};
   if (!roomId || typeof pid !== 'string' || !LOOSE_PID_RE.test(pid)) return err('BAD_PARAMS', 400);
   const db = env.DB;
   await ensureSchema(db);
   const now = Date.now();
   const result = await db
-    .prepare('UPDATE mp_members SET score = ?, depth = ?, chain = ?, alive = ?, row = ?, col = ?, last_seen = ? WHERE room_id = ? AND pid = ?')
-    .bind(Number(score) || 0, Number(depth) || 0, Number(chain) || 0, alive ? 1 : 0, Number(row) || 0, Number(col) || 0, now, roomId, pid)
+    .prepare('UPDATE mp_members SET score = ?, depth = ?, chain = ?, energy = ?, items = ?, alive = ?, row = ?, col = ?, last_seen = ? WHERE room_id = ? AND pid = ?')
+    .bind(Number(score) || 0, Number(depth) || 0, Number(chain) || 0, Number(energy) || 0, typeof items === 'string' ? items : (items == null ? null : JSON.stringify(items)), alive ? 1 : 0, Number(row) || 0, Number(col) || 0, now, roomId, pid)
     .run();
   const changes = (result && result.meta && result.meta.changes) || 0;
   if (!changes) return err('NOT_MEMBER', 403);

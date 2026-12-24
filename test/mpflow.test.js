@@ -26,3 +26,10 @@ test('game starts only after both sides are ready', () => {
   assert.equal(mpflow.canStartGame({ role: 'guest', roomStatus: 'playing', hasRemote: true, guestJoined: false, msUntilStart: 0 }), true);
   assert.equal(mpflow.canStartGame({ role: 'guest', roomStatus: 'playing', hasRemote: true, guestJoined: false, msUntilStart: 100 }), false);
 });
+
+test('relay is preferred when backend enables mp', () => {
+  assert.equal(mpflow.useRelay(true, { mp: true }), true);
+  assert.equal(mpflow.useRelay(true, { mp: false }), false);
+  assert.equal(mpflow.useRelay(false, { mp: true }), false);
+  assert.equal(mpflow.useMqtt(false, { mp: false }), true);
+});

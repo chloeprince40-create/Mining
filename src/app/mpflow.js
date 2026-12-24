@@ -27,3 +27,11 @@ export function shouldRetryJoin({ attempt, elapsedMs, watchdogMs = JOIN_WATCHDOG
 export function shouldFailJoin({ attempt, elapsedMs, maxWaitMs = JOIN_WAIT_MS }) {
   return attempt >= 1 && elapsedMs >= maxWaitMs;
 }
+
+export function useRelay(backend, features) {
+  return !!backend && !!(features && features.mp);
+}
+
+export function useMqtt(backend, features) {
+  return !useRelay(backend, features);
+}

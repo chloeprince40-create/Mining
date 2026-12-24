@@ -368,3 +368,9 @@ Known run (tutorial seed `vein1|tutorial|0`, moves down,down,down,right,down):
 - Zone "Lava Field" renamed "Rockfall Cavern"; twist "lava rising" renamed "rockfall rising".
 - Bank button now shows "Bank +N" with "take the bonus now" / "dig gems, then bank".
 - Chain break flies a red "-N bonus" and toasts "Chain broken. Bonus lost."
+
+## Multiplayer relay preference (ruleVersion 41)
+
+- When the app is served by the worker backend, `src/app/net.js` uses `/api/mp/*` and ignores the MQTT path.
+- The MQTT peer-to-peer path is used only on the static GitHub Pages mirror, where there is no backend.
+- Production enables the relay with `ENABLE_MP=1` and the existing D1 binding.
