@@ -1532,6 +1532,7 @@ export class Renderer {
 
 
     // visual tutorial overlay (first 6 seconds)
+
     if (game && game.tutorial && !game.state.over) {
       const st = game.state;
       const start = game.tutorialStart || now;
@@ -1552,36 +1553,6 @@ export class Renderer {
         ctx.fillStyle = 'rgba(0,0,0,' + (0.42 * fade).toFixed(3) + ')';
         ctx.fillRect(0, 0, W, H);
         ctx.restore();
-        // hand swipe: large white circle with dark outline, moves left then right twice over 6s
-        {
-          ctx.save();
-          ctx.globalAlpha = 1;
-          ctx.globalCompositeOperation = 'source-over';
-          const phase = (elapsed % 3000) / 3000;
-          const x = minerX + Math.sin(phase * Math.PI * 2) * T * 1.1;
-          const y = minerY + T * 1.0;
-          ctx.save();
-          ctx.fillStyle = '#ffffff';
-          ctx.strokeStyle = '#000000';
-          ctx.lineWidth = 4;
-          ctx.lineJoin = 'round';
-          // palm
-          ctx.beginPath();
-          if (ctx.roundRect) ctx.roundRect(x - 26, y, 52, 34, 8);
-          else ctx.rect(x - 26, y, 52, 34);
-          ctx.fill(); ctx.stroke();
-          // index finger pointing up
-          ctx.beginPath();
-          if (ctx.roundRect) ctx.roundRect(x - 8, y - 40, 16, 44, 6);
-          else ctx.rect(x - 8, y - 40, 16, 44);
-          ctx.fill(); ctx.stroke();
-          // fingertip
-          ctx.beginPath();
-          ctx.arc(x, y - 40, 8, 0, Math.PI * 2);
-          ctx.fill(); ctx.stroke();
-          ctx.restore();
-          ctx.restore();
-        }
         // glow two same-colour gems with a thick connecting line (1.5s to 3.5s)
         if (elapsed >= 1500 && elapsed < 3500) {
           // find two gems of the chain colour
@@ -1675,6 +1646,46 @@ export class Renderer {
     }
 
 
+    // hand drawn at very end of draw()
+
+    if (game && game.tutorial && !game.state.over) {
+      try {
+        const st = game.state;
+        const start = game.tutorialStart || now;
+        const elapsed = Math.max(0, now - start);
+        const dur = game.tutorialDuration || 6000;
+        if (elapsed < dur) {
+
+          const T2 = this.T;
+          const minerX = st.col * T2 + T2 / 2;
+          const minerY = st.row * T2 + T2 / 2 - this.camY;
+          const phase = (elapsed % 3000) / 3000;
+          const x = minerX + Math.sin(phase * Math.PI * 2) * T2 * 1.1;
+          const y = minerY + T2 * 1.0;
+
+          ctx.save();
+          ctx.fillStyle = '#ffffff';
+          ctx.strokeStyle = '#000000';
+          ctx.lineWidth = 4;
+          ctx.lineJoin = 'round';
+          // palm
+          ctx.beginPath();
+          if (ctx.roundRect) ctx.roundRect(x - 26, y, 52, 34, 8);
+          else ctx.rect(x - 26, y, 52, 34);
+          ctx.fill(); ctx.stroke();
+          // index finger pointing up
+          ctx.beginPath();
+          if (ctx.roundRect) ctx.roundRect(x - 8, y - 40, 16, 44, 6);
+          else ctx.rect(x - 8, y - 40, 16, 44);
+          ctx.fill(); ctx.stroke();
+          // fingertip
+          ctx.beginPath();
+          ctx.arc(x, y - 40, 8, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
+          ctx.restore();
+        }
+      } catch(e){}
+    }
     ctx.restore();
   }
   drawMiner(row, col, _colors, now, opts) {

@@ -2204,16 +2204,16 @@ function startTutorial(practice) {
     depth: game.state.depth * CONFIG.metersPerRow,
   });
   moveQueue = [];
-  startLoop();
-  if (!S.scoringHintShown) {
-    const sh = $('scoreHint');
-    if (sh) sh.style.display = 'flex';
-  }
   game.tutorialStep = 0;
   game.tutorialSeq = [];
   game.tutorialExpected = -1;
   game.tutorialStart = performance.now();
   game.tutorialDuration = 6000;
+  startLoop();
+  if (!S.scoringHintShown) {
+    const sh = $('scoreHint');
+    if (sh) sh.style.display = 'flex';
+  }
   const tsk = $('tutorialSkip');
   if (tsk) tsk.style.display = '';
 }
