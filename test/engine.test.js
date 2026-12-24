@@ -283,6 +283,7 @@ test('hitting a rock with too little energy ends the run', () => {
   const ev = step(st, 2);
   assert.ok(ev.some((e) => e.type === 'end'));
   assert.equal(st.over, true);
+  assert.equal(st.energy, 0, 'energy is clamped to zero on death');
   assert.equal(st.row, 0, 'the miner never moves onto the rock');
 });
 
@@ -461,4 +462,16 @@ test('sand rock: shield blocks the drop damage', () => {
   assert.equal(st.energy, eBefore - 1, 'shield blocks drop but move costs 1');
   assert.equal(st.shield, 0, 'shield consumed');
   assert.equal(st.tileAt(st.seed, 2, 3), T.ROCK, 'rock still lands');
+});
+
+test('ghost keeps hasLegalMove true even when surrounded by rocks', () => {
+  const tileAt = (seed, row, col) => {
+    if (row === 0 && (col === 2 || col === 4)) return T.ROCK;
+    if (row === 1 && col === 3) return T.ROCK;
+    return T.DIRT;
+  };
+  const st = createState('ghostlegal', tileAt);
+  st.energy = 0;
+  st.ghostUntil = 100;
+  assert.equal(hasLegalMove(st), true);
 });
