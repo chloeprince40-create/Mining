@@ -822,6 +822,8 @@ function cancelMp() {
   mpRoomId = null;
   mpRole = null;
   showMpWaiting(false);
+  const submitBtn = $('joinCodeSubmit');
+  if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = 'Join'; }
   const tryBtn = $('mpTryAgainBtn');
   if (tryBtn) tryBtn.style.display = 'none';
   const joinOverlay = $('joinCodeOverlay');
@@ -1096,6 +1098,8 @@ async function handleJoinWithCode(codeArg) {
     if (!res || !res.ok) throw new Error((res && res.error) || 'JOIN_FAILED');
     mpRoomId = res.roomId;
     mpRole = 'guest';
+    const btn = $('joinCodeSubmit');
+    if (btn) { btn.disabled = false; btn.textContent = 'Join'; }
     const overlay = $('joinCodeOverlay');
     if (overlay) overlay.classList.remove('active');
     startMpPolling();
