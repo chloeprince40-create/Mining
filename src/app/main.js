@@ -361,6 +361,7 @@ if (typeof globalThis !== 'undefined') {
   globalThis.startLoop = startLoop;
   globalThis.__setRenderer = __setRenderer;
   globalThis.__setGame = __setGame;
+  globalThis.__getGame = () => game;
   globalThis.__setMode = __setMode;
   globalThis.__resetMoveQueue = __resetMoveQueue;
   globalThis.__getMoveQueue = __getMoveQueue;
