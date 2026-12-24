@@ -2751,6 +2751,8 @@ function boot() {
         if (input) { input.value = ''; setTimeout(() => input.focus(), 50); }
         const m = $('joinCodeMsg');
         if (m) m.textContent = '';
+        const submitBtn = $('joinCodeSubmit');
+        if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = i18n.t('mp.join'); }
       }
     });
   }
