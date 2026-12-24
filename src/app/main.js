@@ -6,6 +6,7 @@ import { COUNTRY_BY_CODE } from '../engine/countries.js';
 import * as store from './store.js';
 import * as net from './net.js';
 import * as p2p from './p2p.js';
+import * as mpflow from './mpflow.js';
 import * as share from './share.js';
 import * as audio from './audio.js';
 import * as haptics from './haptics.js';
@@ -852,11 +853,13 @@ function startMpPolling() {
       }
       // handle waiting fallback
       if (room.status === 'waiting' && mpWaitingShown) {
-        const age = Date.now() - room.createdAt;
         const count = members.length;
         const cntEl = $('mpWaitingCount');
         if (cntEl) cntEl.textContent = count + ' player' + (count === 1 ? '' : 's');
-        // Host waits for the joiner; no automatic solo start.
+        if (p2p.hasRemote && p2p.hasRemote()) {
+          const t = $('mpWaitingText');
+          if (t) t.textContent = i18n.t('mp.connected');
+        }
       }
       // handle start
       if (room.status === 'playing' && room.startedAt) {
@@ -867,11 +870,17 @@ function startMpPolling() {
             if (ms > 0) txt.textContent = i18n.t('mp.startingIn', { n: Math.ceil(ms / 1000) });
             else txt.textContent = i18n.t('mp.go');
           }
-          if (ms <= 0) {
+          const canStart = mpflow.canStartGame({ role: p2p.getRole(), roomStatus: room.status, hasRemote: p2p.hasRemote(), guestJoined: p2p.hasGuestJoined(), msUntilStart: ms });
+          if (ms <= 0 && canStart) {
             showMpWaiting(false);
             if (mpPollTimer) { clearInterval(mpPollTimer); mpPollTimer = null; }
             try { startMpGame(room.seed, mpRoomId); } catch (e) {}
             startMpSync();
+          }
+          if (p2p.getRole() === 'host' && ms <= 0 && !p2p.hasGuestJoined() && Date.now() - room.startedAt > mpflow.HOST_ACK_TIMEOUT_MS) {
+            cancelMp();
+            try { ui.toast(i18n.t('mp.codeNotFound')); } catch {}
+            goHome();
           }
         }
       }
@@ -1026,11 +1035,34 @@ async function handleJoinWithCode(codeArg) {
   if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Joining...'; }
   showMpWaiting(true);
   const txt = $('mpWaitingText');
-      if (txt) txt.textContent = i18n.t('mp.joining');
+      if (txt) txt.textContent = i18n.t('mp.connecting');
   const cntEl = $('mpWaitingCount');
   if (cntEl) cntEl.textContent = '';
+  let res = null;
+  const joinAttempt = async () => net.mpJoin({ pid: MP_PID, country: S.country, code, colors: S.colors });
+  const withWatchdog = async () => {
+    let timer = null;
+    const timeout = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error('JOIN_TIMEOUT')), mpflow.JOIN_WATCHDOG_MS);
+    });
+    try {
+      return await Promise.race([joinAttempt(), timeout]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  };
   try {
-    const res = await net.mpJoin({ pid: MP_PID, country: S.country, code, colors: S.colors });
+    try {
+      res = await withWatchdog();
+    } catch (e) {
+      if (e && e.message === 'JOIN_TIMEOUT') {
+        try { p2p.cancel(); } catch {}
+        if (txt) txt.textContent = i18n.t('mp.connecting');
+        res = await joinAttempt();
+      } else {
+        throw e;
+      }
+    }
     if (!res || !res.ok) throw new Error((res && res.error) || 'JOIN_FAILED');
     mpRoomId = res.roomId;
     const overlay = $('joinCodeOverlay');
@@ -1038,7 +1070,7 @@ async function handleJoinWithCode(codeArg) {
     startMpPolling();
     if (res.status === 'playing' && res.startedAt) {
       const ms = res.startedAt - Date.now();
-      if (txt) txt.textContent = ms > 0 ? 'Starting in ' + Math.ceil(ms / 1000) + '...' : 'Go!';
+      if (txt) txt.textContent = ms > 0 ? i18n.t('mp.startingIn', { n: Math.ceil(ms / 1000) }) : i18n.t('mp.go');
     }
   } catch (e) {
     cancelMp();

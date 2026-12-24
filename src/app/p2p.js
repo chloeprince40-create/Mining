@@ -11,6 +11,8 @@ let remoteInfo = null;
 let remoteUpdate = null;
 let remoteLeft = false;
 let connected = false;
+let guestJoined = false;
+let hostSeen = false;
 let roomStatus = 'waiting'; // 'waiting' | 'playing'
 let roomSeed = null;
 let roomStartedAt = null;
@@ -82,6 +84,7 @@ export function cancel() {
   try { publishBye(); } catch {}
   cleanup();
   code = null; remoteInfo = null; remoteUpdate = null; remoteLeft = false;
+  guestJoined = false; hostSeen = false;
   roomStatus = 'waiting'; roomSeed = null; roomStartedAt = null;
   resolveJoin = null; rejectJoin = null;
   intentionalClose = false;
@@ -106,10 +109,12 @@ function publishState() {
 }
 
 function publishHello() {
-  if (!code || role !== 'host' || roomSeed || !remoteInfo) return;
-  roomSeed = 'vein1|mp|' + code;
-  roomStartedAt = Date.now() + 1500;
-  roomStatus = 'playing';
+  if (!code || role !== 'host' || !remoteInfo) return;
+  if (!roomSeed) {
+    roomSeed = 'vein1|mp|' + code;
+    roomStartedAt = Date.now() + 1500;
+    roomStatus = 'playing';
+  }
   publish({ t: 'hello', pid: selfPid, seed: roomSeed, startedAt: roomStartedAt, host: { pid: selfPid, country: selfCountry, colors: selfColors } });
 }
 
@@ -118,8 +123,13 @@ function handleMsg(msg) {
   if (msg.pid && msg.pid === selfPid) return; // ignore own (incl. echoed hello)
   lastRemoteMsg = Date.now();
   if (msg.t === 'host' && role === 'guest') {
+    hostSeen = true;
     // host is alive; make sure it sees us
     try { publishState(); } catch {}
+    return;
+  }
+  if (msg.t === 'ack') {
+    if (role === 'host' && remoteInfo && msg.pid === remoteInfo.pid) guestJoined = true;
     return;
   }
   if (msg.t === 'bye') {
@@ -134,6 +144,7 @@ function handleMsg(msg) {
     roomStartedAt = msg.startedAt;
     roomStatus = 'playing';
     if (msg.host) remoteInfo = { pid: msg.host.pid, country: msg.host.country, colors: msg.host.colors || null };
+    try { publish({ t: 'ack', pid: selfPid }); } catch {}
     if (resolveJoin) { try { resolveJoin({ ok: true, roomId: code, status: 'playing', startedAt: roomStartedAt }); } catch {} resolveJoin = null; rejectJoin = null; if (joinWaitTimer) { clearTimeout(joinWaitTimer); joinWaitTimer = null; } }
     return;
   }
@@ -141,7 +152,7 @@ function handleMsg(msg) {
     if (!remoteInfo) remoteInfo = { pid: msg.pid, country: msg.country, colors: msg.colors || null };
     else { remoteInfo.pid = msg.pid; remoteInfo.country = msg.country; if (msg.colors) remoteInfo.colors = msg.colors; }
     remoteUpdate = { score: msg.score, depth: msg.depth, chain: msg.chain, energy: msg.energy, alive: msg.alive, row: msg.row, col: msg.col, colors: msg.colors || (remoteInfo && remoteInfo.colors) || null, ghost: !!msg.ghost };
-    // host: guest present -> publish hello (beacon handles repeats)
+    // host: guest present -> publish hello
     if (role === 'host' && !roomSeed) {
       publishHello();
     }
@@ -281,9 +292,13 @@ export async function createRoom(pid, country, colors) {
   setupVisibility();
   // publish a host beacon periodically; the guest uses it to (re)send its state
   helloTimer = setInterval(() => {
-    if (role === 'host' && !roomSeed) {
+    if (role !== 'host') return;
+    if (!roomSeed) {
       publish({ t: 'host', pid: selfPid, country: selfCountry, colors: selfColors });
       if (remoteInfo) publishHello();
+    } else if (remoteInfo && !guestJoined) {
+      // keep telling the joiner until it acknowledges
+      publish({ t: 'hello', pid: selfPid, seed: roomSeed, startedAt: roomStartedAt, host: { pid: selfPid, country: selfCountry, colors: selfColors } });
     }
   }, 500);
   // publish own state 10/s
@@ -324,7 +339,7 @@ export async function joinRoom(codeArg, pid, country, colors) {
         cleanup();
         reject(new Error('NO_ANSWER'));
       }
-    }, 10000);
+    }, 15000);
     // publish own state 10/s
     publishTimer = setInterval(publishState, 100);
     // heartbeat check
@@ -376,3 +391,6 @@ export function getRoomStatus() { return roomStatus; }
 export function hasRemote() { return !!remoteInfo; }
 export function getRemoteLeft() { return remoteLeft; }
 export function getLastRemoteMsg() { return lastRemoteMsg; }
+export function hasGuestJoined() { return guestJoined; }
+export function hasHostSeen() { return hostSeen; }
+export function normalizeJoinCode(v) { return normalizeCode(v); }

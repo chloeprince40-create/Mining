@@ -240,6 +240,8 @@ const _MP_KEYS = {
   'mp.joinWithCode': { en: 'Join with code', es: 'Unirse con código', pt: 'Entrar com código', fr: 'Rejoindre avec un code' },
   'mp.join': { en: 'Join', es: 'Unirse', pt: 'Entrar', fr: 'Rejoindre' },
   'mp.joining': { en: 'Joining...', es: 'Conectando...', pt: 'Conectando...', fr: 'Connexion...' },
+  'mp.connecting': { en: 'Connecting...', es: 'Conectando...', pt: 'Conectando...', fr: 'Connexion...' },
+  'mp.connected': { en: 'Connected. Starting...', es: 'Conectado. Empezando...', pt: 'Conectado. Começando...', fr: 'Connecté. Démarrage...' },
   'mp.enterCode': { en: 'Enter a code.', es: 'Ingresa un código.', pt: 'Digite um código.', fr: 'Entre un code.' },
   'mp.codeNotFound': { en: 'Code not found. Check the code and try again.', es: 'Código no encontrado. Verifica e intenta de nuevo.', pt: 'Código não encontrado. Verifique e tente de novo.', fr: 'Code introuvable. Vérifie et réessaie.' },
   'mp.cannotConnect': { en: 'Cannot connect right now. Try again later.', es: 'No se puede conectar ahora. Intenta más tarde.', pt: 'Não foi possível conectar agora. Tente mais tarde.', fr: 'Connexion impossible maintenant. Réessaie plus tard.' },
