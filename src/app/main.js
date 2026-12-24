@@ -19,7 +19,8 @@ const $ = ui.$;
 let S = store.load();
 let renderer = null;
 let game = null;
-globalThis.__mpDebug = () => ({ role: p2p.getRole(), code: p2p.getCode(), connected: p2p.isConnected(), roomStatus: p2p.getRoomStatus(), hasRemote: p2p.hasRemote(), lastMsg: p2p.getLastMsg(), mpEnabled: net.mpEnabled() }); // { state, practice, date, salt, moves, prevTunnel, tutorial, endedAt }
+const MP_PID = store.newPid();
+globalThis.__mpDebug = () => ({ role: p2p.getRole(), code: p2p.getCode(), connected: p2p.isConnected(), roomStatus: p2p.getRoomStatus(), hasRemote: p2p.hasRemote(), lastMsg: p2p.getLastMsg(), mpEnabled: net.mpEnabled(), mpPid: MP_PID }); // { state, practice, date, salt, moves, prevTunnel, tutorial, endedAt }
 let latestSummary = null; // last verified score summary for the current run
 let updateReloading = false;
 let mpRoomId = null;
@@ -276,7 +277,7 @@ function homeFromPause() {
   // stop timers/warnings/sounds
   try { pauseGame(); } catch {}
   // close multiplayer room with leave message
-  try { if (mpRoomId) { try { net.mpUpdate({ roomId: mpRoomId, pid: S.pid, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, chain: game.state.longest || 0, alive: false, row: game.state.row, col: game.state.col }); } catch {} } } catch {}
+  try { if (mpRoomId) { try { net.mpUpdate({ roomId: mpRoomId, pid: MP_PID, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, chain: game.state.longest || 0, alive: false, row: game.state.row, col: game.state.col }); } catch {} } } catch {}
   const po = $('pauseOverlay'); if (po) po.classList.remove('active');
   goHome();
 }
@@ -830,7 +831,7 @@ function startMpPolling() {
   mpPollTimer = setInterval(async () => {
     if (!mpRoomId) return;
     try {
-      const data = await net.mpRoom(mpRoomId, S.pid);
+      const data = await net.mpRoom(mpRoomId, MP_PID);
       if (data && data.remoteLeft) {
         try { cancelMp(); } catch {}
         try { ui.toast('Other player left'); } catch {}
@@ -842,7 +843,7 @@ function startMpPolling() {
       const members = data.members || [];
       // update remote players
       if (game && game.multiplayer) {
-        game.remotePlayers = members.filter((m) => m.pid !== S.pid);
+        game.remotePlayers = members.filter((m) => m.pid !== MP_PID);
         // update renderer remotePlayers
         if (renderer) renderer.remotePlayers = game.remotePlayers;
         if (mode === 'play') updateRoomStrip();
@@ -943,7 +944,7 @@ async function handleMultiplayer() {
   const cntEl = $('mpWaitingCount');
   if (cntEl) cntEl.textContent = '';
   try {
-    const res = await net.mpJoin({ pid: S.pid, country: S.country, colors: S.colors });
+    const res = await net.mpJoin({ pid: MP_PID, country: S.country, colors: S.colors });
     if (!res || !res.ok) { cancelMp(); goHome(); return; }
     mpRoomId = res.roomId;
     if (res.code) {
@@ -1002,7 +1003,7 @@ async function handleJoinWithCode(codeArg) {
   const cntEl = $('mpWaitingCount');
   if (cntEl) cntEl.textContent = '';
   try {
-    const res = await net.mpJoin({ pid: S.pid, country: S.country, code, colors: S.colors });
+    const res = await net.mpJoin({ pid: MP_PID, country: S.country, code, colors: S.colors });
     if (!res || !res.ok) throw new Error((res && res.error) || 'JOIN_FAILED');
     mpRoomId = res.roomId;
     const overlay = $('joinCodeOverlay');
@@ -1264,7 +1265,7 @@ function applyMove(dir, auto = false) {
   // record move
   game.moves.push(dir);
   if (game.multiplayer && mpRoomId) {
-    net.mpUpdate({ roomId: mpRoomId, pid: S.pid, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, chain: game.state.chain.len, alive: !game.state.over, row: game.state.row, col: game.state.col, ghost: !!(game.state.ghostUntil && game.state.ghostUntil > game.state.moves.length) }).catch(() => {});
+    net.mpUpdate({ roomId: mpRoomId, pid: MP_PID, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, chain: game.state.chain.len, alive: !game.state.over, row: game.state.row, col: game.state.col, ghost: !!(game.state.ghostUntil && game.state.ghostUntil > game.state.moves.length) }).catch(() => {});
     updateRoomStrip();
   }
   if (game.tutorial) {
@@ -1440,7 +1441,7 @@ function onRunEnd() {
     game.rockWarning = null;
   }
   if (game && game.multiplayer && mpRoomId) {
-    net.mpUpdate({ roomId: mpRoomId, pid: S.pid, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, chain: game.state.longest || 0, alive: false, row: game.state.row, col: game.state.col }).catch(() => {});
+    net.mpUpdate({ roomId: mpRoomId, pid: MP_PID, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, chain: game.state.longest || 0, alive: false, row: game.state.row, col: game.state.col }).catch(() => {});
   }
   const tp = $('tutorialPrompt');
   if (tp) tp.style.display = 'none';
@@ -1601,7 +1602,7 @@ function updateRoomStrip() {
   if (!game || !game.multiplayer) { el.style.display = 'none'; el.innerHTML = ''; return; }
   el.style.display = 'flex';
   el.innerHTML = '';
-  const selfEntry = { pid: S.pid, country: S.country, score: game.state.score, alive: !game.state.over };
+  const selfEntry = { pid: MP_PID, country: S.country, score: game.state.score, alive: !game.state.over };
   const list = [selfEntry].concat(game.remotePlayers || []);
   // group by country
   const byCountry = new Map();
@@ -1653,7 +1654,7 @@ function updateRoomStrip() {
     const t = document.createElement('span');
     t.textContent = String(m.score || 0);
     chip.appendChild(t);
-    if (m.pid === S.pid) chip.style.outline = '1px solid var(--gold)';
+    if (m.pid === MP_PID) chip.style.outline = '1px solid var(--gold)';
     el.appendChild(chip);
   }
 }
@@ -1662,7 +1663,7 @@ function renderRoomStandings() {
   const dr = $('deadRank');
   if (!dr || !game || !game.multiplayer) return;
   dr.innerHTML = '';
-  const selfEntry = { pid: S.pid, country: S.country, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, alive: (mode === 'play') ? !game.state.over : false };
+  const selfEntry = { pid: MP_PID, country: S.country, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, alive: (mode === 'play') ? !game.state.over : false };
   // ensure self reflects dead when on dead card
   selfEntry.alive = false;
   const members = [selfEntry].concat(game.remotePlayers || []);
@@ -1737,7 +1738,7 @@ function renderRoomStandings() {
       row.style.gap = '6px';
       row.style.width = '100%';
       row.style.justifyContent = 'center';
-      if (m.pid === S.pid) row.style.fontWeight = '700';
+      if (m.pid === MP_PID) row.style.fontWeight = '700';
       const fi = flagImg(m.country);
       if (fi) row.appendChild(fi);
       const code = document.createElement('span');
