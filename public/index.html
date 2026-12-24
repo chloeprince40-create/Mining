@@ -409,20 +409,20 @@ html,body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-sy
 </div>
 <div id="mpWaiting" class="screen" style="z-index:50;background:var(--bg)">
   <div class="card" style="align-items:center;text-align:center">
-    <div id="mpWaitingText">Looking for players...</div>
+    <div id="mpWaitingText" data-i18n="mp.waiting">Looking for players...</div>
     <div id="mpWaitingCount"></div>
-    <button id="mpTryAgainBtn" class="btn" style="display:none">Try again</button>
-    <button id="mpCancelBtn" class="btn">Cancel</button>
+    <button id="mpTryAgainBtn" class="btn" style="display:none" data-i18n="mp.tryAgain">Try again</button>
+    <button id="mpCancelBtn" class="btn" data-i18n="mp.cancel">Cancel</button>
   </div>
 </div>
 <div id="joinCodeOverlay" class="screen" style="z-index:55;background:var(--bg)">
   <div class="card" style="align-items:center;text-align:center;gap:12px;max-width:320px">
-    <div style="font-size:18px;font-weight:700">Join with code</div>
+    <div style="font-size:18px;font-weight:700" data-i18n="mp.joinWithCode">Join with code</div>
     <input id="joinCodeInput" type="text" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" style="font-size:32px;letter-spacing:6px;text-align:center;text-transform:uppercase;width:200px;padding:8px;border-radius:10px;border:1px solid #5a4a3e;background:var(--panel);color:var(--text)">
     <div id="joinCodeMsg" style="font-size:16px;opacity:.8;min-height:16px"></div>
     <div class="row">
-      <button id="joinCodeSubmit" class="btn">Join</button>
-      <button id="joinCodeCancel" class="btn">Cancel</button>
+      <button id="joinCodeSubmit" class="btn" data-i18n="mp.join">Join</button>
+      <button id="joinCodeCancel" class="btn" data-i18n="mp.cancel">Cancel</button>
     </div>
   </div>
 </div>

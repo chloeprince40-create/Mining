@@ -23,6 +23,7 @@ const MP_PID = store.newPid(); // { state, practice, date, salt, moves, prevTunn
 let latestSummary = null; // last verified score summary for the current run
 let updateReloading = false;
 let mpRoomId = null;
+let mpSyncTimer = null;
 let mpPollTimer = null;
 let mpWaitingShown = false;
 let mode = 'home';
@@ -815,6 +816,7 @@ function cancelMp() {
     game.rockWarning = null;
   }
   if (mpPollTimer) { clearInterval(mpPollTimer); mpPollTimer = null; }
+  if (mpSyncTimer) { clearInterval(mpSyncTimer); mpSyncTimer = null; }
   mpRoomId = null;
   showMpWaiting(false);
   const tryBtn = $('mpTryAgainBtn');
@@ -833,7 +835,7 @@ function startMpPolling() {
       const data = await net.mpRoom(mpRoomId, MP_PID);
       if (data && data.remoteLeft) {
         try { cancelMp(); } catch {}
-        try { ui.toast('Other player left'); } catch {}
+        try { ui.toast(i18n.t('mp.otherLeft')); } catch {}
         try { goHome(); } catch {}
         return;
       }
@@ -862,18 +864,42 @@ function startMpPolling() {
           const ms = room.startedAt - Date.now();
           const txt = $('mpWaitingText');
           if (txt) {
-            if (ms > 0) txt.textContent = 'Starting in ' + Math.ceil(ms / 1000) + '...';
-            else txt.textContent = 'Go!';
+            if (ms > 0) txt.textContent = i18n.t('mp.startingIn', { n: Math.ceil(ms / 1000) });
+            else txt.textContent = i18n.t('mp.go');
           }
           if (ms <= 0) {
             showMpWaiting(false);
             if (mpPollTimer) { clearInterval(mpPollTimer); mpPollTimer = null; }
             try { startMpGame(room.seed, mpRoomId); } catch (e) {}
+            startMpSync();
           }
         }
       }
     } catch (e) {}
   }, 1000);
+}
+
+function startMpSync() {
+  if (mpSyncTimer) clearInterval(mpSyncTimer);
+  mpSyncTimer = setInterval(async () => {
+    if (!mpRoomId || !game || !game.multiplayer) return;
+    try {
+      const data = await net.mpRoom(mpRoomId, MP_PID);
+      if (!data) return;
+      if (data.remoteLeft) {
+        try { cancelMp(); } catch {}
+        try { ui.toast(i18n.t('mp.otherLeft')); } catch {}
+        try { goHome(); } catch {}
+        return;
+      }
+      if (data.members) {
+        game.remotePlayers = (data.members || []).filter((m) => m.pid !== MP_PID);
+        if (renderer) renderer.remotePlayers = game.remotePlayers;
+        if (mode === 'play') updateRoomStrip();
+        if (mode === 'dead') renderRoomStandings();
+      }
+    } catch (e) {}
+  }, 200);
 }
 
 function startMpGame(seed, roomId) {
@@ -939,7 +965,7 @@ async function handleMultiplayer() {
   ensureAudio();
   showMpWaiting(true);
   const txt = $('mpWaitingText');
-  if (txt) txt.textContent = 'Looking for players...';
+  if (txt) txt.textContent = i18n.t('mp.waiting');
   const cntEl = $('mpWaitingCount');
   if (cntEl) cntEl.textContent = '';
   try {
@@ -951,24 +977,24 @@ async function handleMultiplayer() {
       if (txt) {
         txt.innerHTML = '';
         const lab = document.createElement('div');
-        lab.textContent = 'Share code';
+        lab.textContent = i18n.t('mp.shareCode');
         lab.style.fontSize = '14px';
         lab.style.opacity = '0.7';
         txt.appendChild(lab);
         const codeEl = document.createElement('div');
         codeEl.textContent = res.code;
-        codeEl.style.fontSize = '40px';
-        codeEl.style.letterSpacing = '8px';
+        codeEl.style.fontSize = '48px';
+        codeEl.style.letterSpacing = '10px';
         codeEl.style.fontWeight = '800';
         codeEl.style.margin = '8px 0';
         txt.appendChild(codeEl);
         const copyBtn = document.createElement('button');
         copyBtn.className = 'btn';
-        copyBtn.textContent = 'Copy';
+        copyBtn.textContent = i18n.t('mp.copy');
         copyBtn.addEventListener('click', async () => {
           try {
             await navigator.clipboard.writeText(res.code);
-            ui.toast('Copied');
+            ui.toast(i18n.t('mp.copied'));
           } catch {
             ui.toast(res.code);
           }
@@ -980,7 +1006,7 @@ async function handleMultiplayer() {
   } catch (e) {
     const msg = (e && e.message) || '';
     let friendly = 'Cannot connect right now. Try again later.';
-    if (/BROKER_FAIL/i.test(msg)) friendly = 'Cannot connect right now. Try again later.';
+    if (/BROKER_FAIL/i.test(msg)) friendly = i18n.t('mp.cannotConnect');
     const txt = $('mpWaitingText');
     if (txt) txt.textContent = friendly;
     // keep waiting screen with Cancel; no auto solo start
@@ -989,16 +1015,18 @@ async function handleMultiplayer() {
 
 async function handleJoinWithCode(codeArg) {
   if (!net.mpEnabled()) return;
-  const code = String(codeArg || '').trim().toUpperCase();
+  const code = String(codeArg || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
   if (!code) {
     const m = $('joinCodeMsg');
-    if (m) m.textContent = 'Enter a code.';
+    if (m) m.textContent = i18n.t('mp.enterCode');
     return;
   }
   ensureAudio();
+  const submitBtn = $('joinCodeSubmit');
+  if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Joining...'; }
   showMpWaiting(true);
   const txt = $('mpWaitingText');
-  if (txt) txt.textContent = 'Joining...';
+      if (txt) txt.textContent = i18n.t('mp.joining');
   const cntEl = $('mpWaitingCount');
   if (cntEl) cntEl.textContent = '';
   try {
@@ -1014,9 +1042,11 @@ async function handleJoinWithCode(codeArg) {
     }
   } catch (e) {
     cancelMp();
+    const btn = $('joinCodeSubmit');
+    if (btn) { btn.disabled = false; btn.textContent = 'Join'; }
     const msg = (e && e.message) || 'JOIN_FAILED';
-    let friendly = 'Join failed.';
-    if (/NO_ANSWER|NO_ROOM/i.test(msg)) friendly = 'Code not found. Check the code and try again.';
+    let friendly = i18n.t('mp.joinFailed');
+    if (/NO_ANSWER|NO_ROOM/i.test(msg)) friendly = i18n.t('mp.codeNotFound');
     else if (/BAD_PID/i.test(msg)) friendly = 'Player id invalid.';
     else if (/BROKER_FAIL/i.test(msg)) friendly = 'Cannot connect right now. Try again later.';
     else if (/NO_CODE/i.test(msg)) friendly = 'Enter a code.';
@@ -1264,7 +1294,7 @@ function applyMove(dir, auto = false) {
   // record move
   game.moves.push(dir);
   if (game.multiplayer && mpRoomId) {
-    net.mpUpdate({ roomId: mpRoomId, pid: MP_PID, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, chain: game.state.chain.len, alive: !game.state.over, row: game.state.row, col: game.state.col, ghost: !!(game.state.ghostUntil && game.state.ghostUntil > game.state.moves.length) }).catch(() => {});
+    net.mpUpdate({ roomId: mpRoomId, pid: MP_PID, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, chain: game.state.chain.len, energy: game.state.energy, alive: !game.state.over, row: game.state.row, col: game.state.col, ghost: !!(game.state.ghostUntil && game.state.ghostUntil > game.state.moves.length) }).catch(() => {});
     updateRoomStrip();
   }
   if (game.tutorial) {
@@ -1440,7 +1470,7 @@ function onRunEnd() {
     game.rockWarning = null;
   }
   if (game && game.multiplayer && mpRoomId) {
-    net.mpUpdate({ roomId: mpRoomId, pid: MP_PID, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, chain: game.state.longest || 0, alive: false, row: game.state.row, col: game.state.col }).catch(() => {});
+    net.mpUpdate({ roomId: mpRoomId, pid: MP_PID, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, chain: game.state.longest || 0, energy: game.state.energy, alive: false, row: game.state.row, col: game.state.col }).catch(() => {});
   }
   const tp = $('tutorialPrompt');
   if (tp) tp.style.display = 'none';

@@ -233,6 +233,28 @@ const _EXTRA_COUNTRY_KEYS = {
 };
 Object.assign(STRINGS, _EXTRA_COUNTRY_KEYS);
 
+const _MP_KEYS = {
+  'mp.shareCode': { en: 'Share code', es: 'Comparte código', pt: 'Compartilhe o código', fr: 'Partage le code' },
+  'mp.copy': { en: 'Copy', es: 'Copiar', pt: 'Copiar', fr: 'Copier' },
+  'mp.copied': { en: 'Copied', es: 'Copiado', pt: 'Copiado', fr: 'Copié' },
+  'mp.joinWithCode': { en: 'Join with code', es: 'Unirse con código', pt: 'Entrar com código', fr: 'Rejoindre avec un code' },
+  'mp.join': { en: 'Join', es: 'Unirse', pt: 'Entrar', fr: 'Rejoindre' },
+  'mp.joining': { en: 'Joining...', es: 'Conectando...', pt: 'Conectando...', fr: 'Connexion...' },
+  'mp.enterCode': { en: 'Enter a code.', es: 'Ingresa un código.', pt: 'Digite um código.', fr: 'Entre un code.' },
+  'mp.codeNotFound': { en: 'Code not found. Check the code and try again.', es: 'Código no encontrado. Verifica e intenta de nuevo.', pt: 'Código não encontrado. Verifique e tente de novo.', fr: 'Code introuvable. Vérifie et réessaie.' },
+  'mp.cannotConnect': { en: 'Cannot connect right now. Try again later.', es: 'No se puede conectar ahora. Intenta más tarde.', pt: 'Não foi possível conectar agora. Tente mais tarde.', fr: 'Connexion impossible maintenant. Réessaie plus tard.' },
+  'mp.joinFailed': { en: 'Join failed.', es: 'Error al unirse.', pt: 'Falha ao entrar.', fr: 'Échec de la connexion.' },
+  'mp.waiting': { en: 'Looking for players...', es: 'Buscando jugadores...', pt: 'Buscando jogadores...', fr: 'Recherche de joueurs...' },
+  'mp.otherLeft': { en: 'Other player left', es: 'El otro jugador se fue', pt: 'O outro jogador saiu', fr: 'L’autre joueur est parti' },
+  'mp.startingIn': { en: 'Starting in {n}...', es: 'Empieza en {n}...', pt: 'Começa em {n}...', fr: 'Début dans {n}...' },
+  'mp.go': { en: 'Go!', es: '¡Ya!', pt: 'Vai!', fr: 'C’est parti !' },
+  'mp.tryAgain': { en: 'Try again', es: 'Reintentar', pt: 'Tentar de novo', fr: 'Réessayer' },
+  'mp.cancel': { en: 'Cancel', es: 'Cancelar', pt: 'Cancelar', fr: 'Annuler' },
+  'mp.players': { en: '{n} player', es: '{n} jugador', pt: '{n} jogador', fr: '{n} joueur' },
+  'mp.playersOther': { en: '{n} players', es: '{n} jugadores', pt: '{n} jogadores', fr: '{n} joueurs' },
+};
+Object.assign(STRINGS, _MP_KEYS);
+
 let current = 'en';
 
 export function resolveLang(input) {
