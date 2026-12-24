@@ -430,3 +430,35 @@ test('ghost: pass-through and zero energy', () => {
   const hpAfter = st.rockHits.get(2 * 7 + 3) || 0;
   assert.equal(hpAfter, hpBefore, 'rock hits unchanged');
 });
+
+function approachUnderRockfall(st) {
+  step(st, 0); // left to col 2
+  step(st, 2); // down
+  step(st, 2); // down
+  step(st, 2); // down to row 3, col 2
+}
+
+test('sand rock: overhead rockfall drops when miner moves under it', () => {
+  const tileAt = (seed, row, col) => (row === 2 && col === 3 ? T.ROCKFALL : T.DIRT);
+  const st = createState('sand', tileAt);
+  st.energy = 100;
+  approachUnderRockfall(st);
+  const eBefore = st.energy;
+  const ev = step(st, 1); // right to row 3, col 3, under the rockfall
+  assert.ok(ev.some((e) => e.type === 'rockFall'), 'drop event fired');
+  assert.equal(st.energy, eBefore - 6, 'move plus rockfall costs 6 energy');
+  assert.equal(st.tileAt(st.seed, 2, 3), T.ROCK, 'settles as a normal rock');
+});
+
+test('sand rock: shield blocks the drop damage', () => {
+  const tileAt = (seed, row, col) => (row === 2 && col === 3 ? T.ROCKFALL : T.DIRT);
+  const st = createState('sandshield', tileAt);
+  st.energy = 100;
+  st.shield = 1;
+  approachUnderRockfall(st);
+  const eBefore = st.energy;
+  step(st, 1);
+  assert.equal(st.energy, eBefore - 1, 'shield blocks drop but move costs 1');
+  assert.equal(st.shield, 0, 'shield consumed');
+  assert.equal(st.tileAt(st.seed, 2, 3), T.ROCK, 'rock still lands');
+});

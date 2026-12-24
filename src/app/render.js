@@ -938,6 +938,10 @@ export class Renderer {
           ctx.strokeStyle = 'rgba(222,110,80,' + pulse.toFixed(3) + ')';
           ctx.lineWidth = Math.max(1.5, T * 0.045);
           ctx.strokeRect(x + 2, y + 2, T - 4, T - 4);
+          // landing cell: where the rock will drop
+          ctx.strokeStyle = 'rgba(255,90,90,0.55)';
+          ctx.lineWidth = Math.max(2, T * 0.06);
+          ctx.strokeRect(x, y + T + 1, T - 1, T - 2);
           ctx.restore();
         }
         // Rock damage cracks (2-4 hits total). More hits = more cracks/chips.

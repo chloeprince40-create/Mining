@@ -34,9 +34,14 @@ export function multFor(len) {
 }
 
 export function createState(seedStr, tileAt = getTile) {
-  return {
+  const baseTileAt = tileAt;
+  const state = {
     seed: seedStr,
-    tileAt,
+    tileAt: (seed, row, col) => {
+      const key = row * COLS + col;
+      if (state.settledRocks && state.settledRocks.has(key)) return T.ROCK;
+      return baseTileAt(seed, row, col);
+    },
     row: 0,
     col: CONFIG.startCol,
     depth: 0,
@@ -53,6 +58,7 @@ export function createState(seedStr, tileAt = getTile) {
     cracks: [],
     rubble: new Set(),
     rockHits: new Map(),
+    settledRocks: new Set(),
     speed: 0,
     caveIn: false,
     pendingCaveIns: [],
@@ -62,6 +68,7 @@ export function createState(seedStr, tileAt = getTile) {
     bombs: 0,
     ghostUntil: 0,
   };
+  return state;
 }
 
 export function closeChain(state, events) {
@@ -84,6 +91,30 @@ function endIfDrained(state, events) {
   return false;
 }
 
+function settleOverheadRockfall(state, events, row, col) {
+  if (row <= 0 || col < 0 || col >= COLS) return;
+  if (!state.settledRocks) state.settledRocks = new Set();
+  const ghostActive = !!(state.ghostUntil && state.ghostUntil > state.moves.length);
+  if (ghostActive) return;
+  const key = (row - 1) * COLS + col;
+  if (state.settledRocks.has(key)) return;
+  if (state.mined && state.mined.has(key)) return;
+  if (state.rubble && state.rubble.has(key)) return;
+  let overTile;
+  try { overTile = state.tileAt(state.seed, row - 1, col); } catch { overTile = 0; }
+  if (overTile !== T.ROCKFALL) return;
+  if ((state.shield || 0) > 0) {
+    state.shield--;
+    events.push({ type: 'shieldBlock' });
+  } else {
+    state.energy = Math.max(0, state.energy - (CONFIG.cost.rockfall || 5));
+    if (state.chain && state.chain.len > 0) closeChain(state, events);
+    events.push({ type: 'rockfall' });
+  }
+  state.settledRocks.add(key);
+  events.push({ type: 'rockFall', fromRow: row - 1, toRow: row, col });
+}
+
 // oneTile(state, dir, fast) mutates state for a single tile dig and returns its events.
 function oneTile(state, dir, fast) {
   const events = [];
@@ -99,6 +130,10 @@ function oneTile(state, dir, fast) {
     events.push({ type: 'blocked' });
     return events;
   }
+
+  // Sand rock: a rockfall tile directly overhead falls when the miner stands under it.
+  settleOverheadRockfall(state, events, state.row, state.col);
+  if (state.over) return events;
 
   // 2. Tile and position.
   const key = nr * COLS + nc;
@@ -166,6 +201,8 @@ function oneTile(state, dir, fast) {
   if (!passThroughRock) state.mined.add(key);
   state.row = nr;
   state.col = nc;
+  // Sand rock: stepping into the cell right under a rockfall makes it drop.
+  settleOverheadRockfall(state, events, state.row, state.col);
   const prevDepth = state.depth;
   if (nr > state.depth) state.depth = nr;
   if (state.zone === undefined) state.zone = 0;
