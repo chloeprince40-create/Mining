@@ -352,6 +352,15 @@ function startLoop() {
     } catch (e) {
       noteRenderError(e);
     }
+    try {
+      if (mode === 'play' && game && game.tutorial && game.tutorialStart && (performance.now() - game.tutorialStart) >= 6000 && !game.tutorialEnding) {
+        game.tutorialEnding = true;
+        S.tutorialDone = true;
+        persist();
+        try { analytics.track('tutorial_complete'); } catch {}
+        setTimeout(() => { try { startRun(false); } catch {} }, 120);
+      }
+    } catch {}
     rafId = requestAnimationFrame(loop);
   };
   rafId = requestAnimationFrame(loop);
@@ -378,6 +387,7 @@ if (typeof globalThis !== 'undefined') {
   globalThis.__resetMoveQueue = __resetMoveQueue;
   globalThis.__getMoveQueue = __getMoveQueue;
   globalThis.__applyMove = __applyMove;
+
   globalThis.__onRunEnd = __onRunEnd;
   globalThis.__pauseGame = __pauseGame;
   globalThis.__resumeGame = __resumeGame;
@@ -1204,10 +1214,8 @@ function applyMove(dir, auto = false) {
   if (!game.state.pendingCaveIns || game.state.pendingCaveIns.length === 0) {
     game.state.caveIn = false;
   }
-  // tutorial: only the expected move is allowed
-  if (game.tutorial) {
-    if (dir !== game.tutorialExpected) return;
-  }
+  // tutorial: ignore input while the visual tutorial plays
+  if (game.tutorial) return;
   // end at once if no legal move remains
   if (!hasLegalMove(game.state)) {
     game.state.caveIn = false;
@@ -2180,10 +2188,10 @@ function startTutorial() {
     if (sh) sh.style.display = 'flex';
   }
   game.tutorialStep = 0;
-  game.tutorialSeq = [2];
-  game.tutorialExpected = game.tutorialSeq[0];
-  updateTutorialHand();
-  updateTutorialPrompt();
+  game.tutorialSeq = [];
+  game.tutorialExpected = -1;
+  game.tutorialStart = performance.now();
+  game.tutorialDuration = 6000;
   const tsk = $('tutorialSkip');
   if (tsk) tsk.style.display = '';
 }
@@ -2734,6 +2742,7 @@ function boot() {
   const canvas = $('canvas');
   renderer = new Renderer(canvas);
   try { renderer.minerColors = S.colors; } catch {}
+
   initInput(canvas, {
     left: () => { moveQueue.push(0); },
     right: () => { moveQueue.push(1); },

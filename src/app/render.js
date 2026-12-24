@@ -1200,64 +1200,6 @@ export class Renderer {
       try { ctx.fillText(f.text, x, y); } catch {}
       ctx.globalAlpha = 1;
     }
-
-    // tutorial highlight for the tile to tap
-    if (game && game.tutorial && !game.state.over) {
-      const st = game.state;
-      const dir = game.tutorialExpected;
-      let tr = st.row, tc = st.col;
-      if (dir === 0) tc--;
-      else if (dir === 1) tc++;
-      else if (dir === 2) tr++;
-      if (tc >= 0 && tc < 7) {
-        const x = tc * T;
-        const y = tr * T - camY;
-        const pulse = 0.5 + 0.5 * Math.sin(now / 150);
-        ctx.strokeStyle = 'rgba(180,220,255,' + (0.45 + 0.2 * pulse) + ')';
-        ctx.lineWidth = 2;
-        ctx.strokeRect(x + 1, y + 1, T - 2, T - 2);
-        // gem sparkle on the target tile
-        let tt = 0;
-        try { tt = st.tileAt(st.seed, tr, tc); } catch {}
-        if (tt === (TILE.GEM0 || 5) || tt === (TILE.GEM1 || 6)) {
-          const cx = x + T / 2, cy = y + T / 2;
-          const r = T * 0.18 + Math.sin(now / 120) * T * 0.05;
-          ctx.save(); ctx.globalAlpha = 0.9; ctx.fillStyle = '#ffffff';
-          for (let i = 0; i < 4; i++) {
-            const a = i * Math.PI / 2 + now / 400;
-            ctx.beginPath(); ctx.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 2, 0, Math.PI * 2); ctx.fill();
-          }
-          ctx.restore();
-        }
-      }
-      // chain colour shown by a short highlight line above the miner
-      try {
-        const px = st.col * T + T / 2;
-        const py = st.row * T + T / 2 - camY;
-        ctx.save(); ctx.strokeStyle = st.chain && st.chain.color ? st.chain.color : '#f5c518'; ctx.lineWidth = 3; ctx.globalAlpha = 0.85;
-        ctx.beginPath(); ctx.moveTo(px - T * 0.35, py - T * 0.7); ctx.lineTo(px + T * 0.35, py - T * 0.7); ctx.stroke();
-        ctx.restore();
-      } catch {}
-      // one rock cracking: find a nearby rock tile and draw a crack
-      try {
-        let rr = -1, cc = -1;
-        for (let r = 0; r < 7 && rr < 0; r++) {
-          for (let c = 0; c < 7; c++) {
-            const t = st.tileAt(st.seed, r, c);
-            if ((t === TILE.ROCK || t === TILE.HARDROCK) && !(st.mined && st.mined.has(r * 7 + c))) { rr = r; cc = c; break; }
-          }
-        }
-        if (rr >= 0) {
-          const x = cc * T, y = rr * T - camY;
-          ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 2;
-          const k = 0.5 + 0.5 * Math.sin(now / 100);
-          ctx.globalAlpha = k;
-          ctx.beginPath(); ctx.moveTo(x + T * 0.3, y + T * 0.25); ctx.lineTo(x + T * 0.55, y + T * 0.5); ctx.lineTo(x + T * 0.4, y + T * 0.75); ctx.stroke();
-          ctx.restore();
-        }
-      } catch {}
-    }
-
     // depth atmosphere (progression feel)
     if (game && game.state) {
       const depthM = (game.state.depth || 0) * (CONFIG.metersPerRow || 5);
@@ -1577,6 +1519,140 @@ export class Renderer {
     vig.addColorStop(1, 'rgba(0,0,0,0.45)');
     ctx.fillStyle = vig;
     ctx.fillRect(0, 0, W, H);
+
+
+    // visual tutorial overlay (first 6 seconds)
+    if (game && game.tutorial && !game.state.over) {
+      const st = game.state;
+      const start = game.tutorialStart || now;
+      const elapsed = Math.max(0, now - start);
+      const dur = game.tutorialDuration || 6000;
+      if (elapsed < dur) {
+        const T = this.T;
+        const W = this.cssW;
+        const H = this.cssH;
+        const camY = this.camY;
+        const minerX = st.col * T + T / 2;
+        const minerY = st.row * T + T / 2 - camY;
+        const chainColors = ['#ff6b6b', '#6bcfff'];
+        const chainColor = (st.chain && st.chain.color >= 0) ? chainColors[st.chain.color] : '#f5c518';
+        const fade = elapsed > dur - 500 ? Math.max(0, (dur - elapsed) / 500) : 1;
+        // dim the board
+        ctx.save();
+        ctx.fillStyle = 'rgba(0,0,0,' + (0.42 * fade).toFixed(3) + ')';
+        ctx.fillRect(0, 0, W, H);
+        ctx.restore();
+        // hand swipe: large white circle with dark outline, moves left then right twice over 6s
+        {
+          ctx.save();
+          ctx.globalAlpha = 1;
+          ctx.globalCompositeOperation = 'source-over';
+          const phase = (elapsed % 3000) / 3000;
+          const x = minerX + Math.sin(phase * Math.PI * 2) * T * 1.1;
+          const y = minerY - T * 0.15;
+          ctx.save();
+          ctx.fillStyle = '#ffffff';
+          ctx.strokeStyle = '#000000';
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.arc(x, y, 36, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+          ctx.restore();
+        }
+        // glow two same-colour gems with a thick connecting line (1.5s to 3.5s)
+        if (elapsed >= 1500 && elapsed < 3500) {
+          // find two gems of the chain colour
+          let gems = [];
+          try {
+            const targetTile = TILE.GEM0 + (st.chain && st.chain.color >= 0 ? st.chain.color : 0);
+            for (let r = 0; r < 7 && gems.length < 2; r++) {
+              for (let c = 0; c < 7 && gems.length < 2; c++) {
+                if (st.mined && st.mined.has(r * 7 + c)) continue;
+                if (st.tileAt(st.seed, r, c) === targetTile) gems.push({ r, c });
+              }
+            }
+          } catch {}
+          if (gems.length >= 2) {
+            const g0 = gems[0], g1 = gems[1];
+            const x0 = g0.c * T + T / 2, y0 = g0.r * T + T / 2 - camY;
+            const x1 = g1.c * T + T / 2, y1 = g1.r * T + T / 2 - camY;
+            ctx.save();
+            ctx.strokeStyle = chainColor;
+            ctx.lineWidth = 6;
+            ctx.globalAlpha = 0.9;
+            ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+            for (const g of gems) {
+              const gx = g.c * T + T / 2, gy = g.r * T + T / 2 - camY;
+              const rad = T * 0.32;
+              ctx.globalAlpha = 0.35;
+              ctx.fillStyle = chainColor;
+              ctx.beginPath(); ctx.arc(gx, gy, rad, 0, Math.PI * 2); ctx.fill();
+              ctx.globalAlpha = 0.9;
+              ctx.strokeStyle = chainColor;
+              ctx.lineWidth = 3;
+              ctx.beginPath(); ctx.arc(gx, gy, rad, 0, Math.PI * 2); ctx.stroke();
+            }
+            ctx.restore();
+          }
+          // pop a number toward the energy bar (drawn as a floating +value)
+          const popT = (elapsed - 1500) / 2000;
+          const px = (gems[0] ? gems[0].c * T + T / 2 : minerX);
+          const py = (gems[0] ? gems[0].r * T + T / 2 - camY : minerY) - popT * T * 2.5;
+          ctx.save();
+          ctx.globalAlpha = 1 - popT * 0.6;
+          ctx.fillStyle = chainColor;
+          ctx.font = 'bold 24px system-ui';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.strokeStyle = 'rgba(0,0,0,0.8)';
+          ctx.lineWidth = 3;
+          ctx.strokeText('+' + (CONFIG.batteryGain || 30), px, py);
+          ctx.fillText('+' + (CONFIG.batteryGain || 30), px, py);
+          ctx.restore();
+        }
+        // crack a rock in front of the miner (3.5s to 5s)
+        if (elapsed >= 3500 && elapsed < 5000) {
+          // find a rock tile near the miner
+          let rr = -1, cc = -1;
+          try {
+            for (let r = 0; r < 7 && rr < 0; r++) {
+              for (let c = 0; c < 7; c++) {
+                const t = st.tileAt(st.seed, r, c);
+                if ((t === TILE.ROCK || t === TILE.HARDROCK) && !(st.mined && st.mined.has(r * 7 + c))) { rr = r; cc = c; break; }
+              }
+            }
+          } catch {}
+          if (rr >= 0) {
+            const x = cc * T, y = rr * T - camY;
+            const shake = (elapsed >= 3500 && elapsed < 4000) ? (Math.sin((elapsed - 3500) / 40) * 4) : 0;
+            ctx.save();
+            ctx.translate(shake, shake * 0.5);
+            // rock body
+            ctx.fillStyle = '#5a4a3e';
+            ctx.fillRect(x + 4, y + 4, T - 8, T - 8);
+            ctx.fillStyle = '#3a2e24';
+            ctx.fillRect(x + 6, y + 6, T - 12, T - 12);
+            // crack
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 3;
+            ctx.globalAlpha = 0.95;
+            ctx.beginPath();
+            ctx.moveTo(x + T * 0.25, y + T * 0.2);
+            ctx.lineTo(x + T * 0.5, y + T * 0.45);
+            ctx.lineTo(x + T * 0.4, y + T * 0.75);
+            ctx.stroke();
+            // chips
+            ctx.fillStyle = '#d8d8d8';
+            ctx.beginPath(); ctx.arc(x + T * 0.7, y + T * 0.25, 3, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(x + T * 0.2, y + T * 0.65, 2.5, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+          }
+        }
+      }
+    }
+
 
     ctx.restore();
   }
