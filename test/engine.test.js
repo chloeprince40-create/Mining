@@ -24,10 +24,10 @@ test('RNG determinism and golden chunk hashes', () => {
 
   const golden = {
     'vein1|2026-12-20|0': 'f6515c14',
-    'vein1|2026-12-21|0': 'b99be228',
-    'vein1|2027-01-01|0': '28dc32d8',
-    'vein1|bal|0': 'c85d0aa7',
-    'vein1|tutorial|0': 'c5482b74',
+    'vein1|2026-12-21|0': '7ab5d5de',
+    'vein1|2027-01-01|0': '712e14c6',
+    'vein1|bal|0': '44e6318d',
+    'vein1|tutorial|0': 'f065d50a',
   };
   for (const [seed, hash] of Object.entries(golden)) {
     clearCache();
@@ -211,7 +211,7 @@ test('rocks take multiple hits, cost energy per hit, and keep the miner in place
 });
 
 test('daily mines never emit cave-ins, events or removed tiles', () => {
-  const allowed = new Set([T.EMPTY, T.DIRT, T.ROCK, T.ROCKFALL, T.BATTERY, T.GEM0, T.GEM1, T.GEODE, T.HARDROCK, T.SHIELD, T.MAGNET, T.DOUBLER, T.BOMB, T.SPEEDPICK, T.GHOST]);
+  const allowed = new Set([T.EMPTY, T.DIRT, T.ROCK, T.ROCKFALL, T.BATTERY, T.GEM0, T.GEM1, T.GEODE, T.HARDROCK, T.SHIELD, T.MAGNET, T.DOUBLER, T.BOMB, T.SPEEDPICK, T.GHOST, T.CANDLE]);
   for (const seed of ['vein1|2026-12-20|5', 'vein1|2026-12-21|13', 'vein1|2027-01-01|9']) {
     clearCache();
     const st = createState(seed);

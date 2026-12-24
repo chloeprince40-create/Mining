@@ -1,5 +1,5 @@
 export const CONFIG = {
-  ruleVersion: 42,
+  ruleVersion: 43,
   speedPickMoves: 32,
   ghostMoves: 12,
   cols: 7,
@@ -10,7 +10,7 @@ export const CONFIG = {
   batteryGain: 30,
   // One simple economy: dirt, gems and batteries cost 1; each rock hit costs 2
   // (rocks take 2-4 hits depending on the rock); falling rock costs 5 and breaks the chain.
-  cost: { empty: 1, dirt: 1, gem: 1, battery: 1, rock: 2, rockfall: 5 },
+  cost: { empty: 1, dirt: 1, gem: 1, battery: 1, rock: 2, rockfall: 5, candle: 1 },
   mult: [[1, 1], [5, 2], [10, 3]],
   veinsPerChunk: [3, 5],
   veinLen: [6, 14],
@@ -38,4 +38,12 @@ export const CONFIG = {
   goals: { maxPerRun: 3, requiredForNextMine: 1 },
   // geode treasure tile: rare bonus reward (1% per row deepened)
   geodeChance: 0.01,
+  // light candle: rare light item
+  candleChance: 0.006,
+  // dark mode trigger thresholds
+  darkFirstDepthM: 60,
+  darkSpreadM: 120,
+  darkMinMs: 5000,
+  darkMaxMs: 120000,
+  candleLightMs: 8000,
 };

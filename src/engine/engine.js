@@ -190,6 +190,9 @@ function oneTile(state, dir, fast) {
     state.ghostUntil = (state.moves.length + 1) + dur;
     events.push({ type: 'ghost' });
   }
+  if (tile === T.CANDLE) {
+    events.push({ type: 'candle' });
+  }
   if (tile === T.SPEEDPICK) {
     state.speedPick = (state.speedPick || 0) + 1;
     events.push({ type: 'speedPick' });

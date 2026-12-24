@@ -480,6 +480,31 @@ export class Renderer {
       }
     });
 
+    this.sprites.candle = make((x) => {
+      // candle body
+      x.fillStyle = '#f5e6c8';
+      x.fillRect(T * 0.4, T * 0.45, T * 0.2, T * 0.4);
+      x.strokeStyle = '#7a5a00';
+      x.lineWidth = 1;
+      x.strokeRect(T * 0.4, T * 0.45, T * 0.2, T * 0.4);
+      // flame
+      const g = x.createRadialGradient(T * 0.5, T * 0.38, 1, T * 0.5, T * 0.38, T * 0.16);
+      g.addColorStop(0, '#fff7c2');
+      g.addColorStop(0.5, '#ff9f43');
+      g.addColorStop(1, 'rgba(255,100,0,0)');
+      x.fillStyle = g;
+      x.beginPath();
+      x.arc(T * 0.5, T * 0.38, T * 0.16, 0, Math.PI * 2);
+      x.fill();
+      // wick
+      x.strokeStyle = '#3a2e24';
+      x.lineWidth = 1;
+      x.beginPath();
+      x.moveTo(T * 0.5, T * 0.45);
+      x.lineTo(T * 0.5, T * 0.34);
+      x.stroke();
+    });
+
     // falling rock: cracked boulder lodged in the roof, with dust and a shadow.
     const c = off(Math.round(T * this.dpr), Math.round(T * this.dpr));
     const x = c.getContext('2d'); x.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
@@ -790,6 +815,7 @@ export class Renderer {
         else if (tile === 12) sprite = this.sprites.bomb;
         else if (tile === 13) sprite = this.sprites.geode;
         else if (tile === 14) sprite = this.sprites.ghost;
+        else if (tile === TILE.CANDLE) sprite = this.sprites.candle;
         // rubble from a cave-in fall stays as rock until dug
         if (state.rubble && state.rubble.has(row * 7 + col)) {
           sprite = this.sprites.rubble;
@@ -1238,6 +1264,61 @@ export class Renderer {
     vg.addColorStop(1, 'rgba(0,0,0,0.45)');
     ctx.fillStyle = vg;
     ctx.fillRect(0, 0, W, H);
+
+    // Darkness overlay (dark mode). Red danger marks are drawn after this so they stay visible.
+    if (game && game.darkUntil && now < game.darkUntil) {
+      const remaining = game.darkUntil - now;
+      const dur = game.darkDurationMs || (CONFIG.darkMaxMs || 120000);
+      // lift slightly as it ends: fade in last 5 seconds
+      let alpha = 0.82;
+      if (remaining < 5000) alpha = 0.82 * (remaining / 5000);
+      if (alpha > 0) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(0,0,0,' + alpha.toFixed(3) + ')';
+        ctx.fillRect(0, 0, W, H);
+        // candle light: cut a soft hole around the miner
+        if (game.lightUntil && now < game.lightUntil) {
+          const pv = this.playerVisual || { row: 0, col: 3 };
+          const cx = (pv.col != null ? pv.col : (game.state.col || 0)) * T + T / 2;
+          const cy = (pv.row != null ? pv.row : (game.state.row || 0)) * T + T / 2 - camY;
+          const r = Math.max(T * 2.2, 90);
+          const grad = ctx.createRadialGradient(cx, cy, T * 0.4, cx, cy, r);
+          grad.addColorStop(0, 'rgba(0,0,0,1)');
+          grad.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.globalCompositeOperation = 'destination-out';
+          ctx.fillStyle = grad;
+          ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+          ctx.globalCompositeOperation = 'source-over';
+        }
+        ctx.restore();
+      }
+      // small remaining-time cue bar at top
+      const frac = Math.max(0, Math.min(1, remaining / dur));
+      ctx.save();
+      ctx.fillStyle = 'rgba(255,255,255,0.18)';
+      ctx.fillRect(0, 0, W, 3);
+      ctx.fillStyle = 'rgba(255,120,90,0.85)';
+      ctx.fillRect(0, 0, W * frac, 3);
+      ctx.restore();
+    }
+    // redraw red danger outlines for falling rocks so they stay above darkness
+    if (game && game.darkUntil && now < game.darkUntil && game.state) {
+      const st = game.state;
+      for (let row = firstRow; row <= lastRow; row++) {
+        for (let col = 0; col < 7; col++) {
+          const t = st.tileAt(st.seed, row, col);
+          if (t !== TILE.ROCKFALL) continue;
+          if (st.mined && st.mined.has(row * 7 + col)) continue;
+          const x = col * T;
+          const y = row * T - camY;
+          ctx.save();
+          ctx.strokeStyle = 'rgba(255,90,90,0.9)';
+          ctx.lineWidth = Math.max(2, T * 0.06);
+          ctx.strokeRect(x, y, T - 1, T - 1);
+          ctx.restore();
+        }
+      }
+    }
 
     // falling-rock warning columns
     if (game && Array.isArray(game.rockWarnings) && game.rockWarnings.length && !game.state.over) {

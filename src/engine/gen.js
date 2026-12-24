@@ -3,7 +3,7 @@
 import { CONFIG } from './config.js';
 import { rng, h01 } from './rng.js';
 
-export const T = { EMPTY: 0, DIRT: 1, ROCK: 2, ROCKFALL: 3, BATTERY: 4, GEM0: 5, GEM1: 6, HARDROCK: 7, SPEEDPICK: 8, SHIELD: 9, MAGNET: 10, DOUBLER: 11, BOMB: 12, GEODE: 13, GHOST: 14 };
+export const T = { EMPTY: 0, DIRT: 1, ROCK: 2, ROCKFALL: 3, BATTERY: 4, GEM0: 5, GEM1: 6, HARDROCK: 7, SPEEDPICK: 8, SHIELD: 9, MAGNET: 10, DOUBLER: 11, BOMB: 12, GEODE: 13, GHOST: 14, CANDLE: 15 };
 export const TUTORIAL_SEED = 'vein1|tutorial|0';
 
 export const isGem = (t) => t === T.GEM0 || t === T.GEM1;
@@ -22,6 +22,7 @@ export function kindOf(t) {
   if (t === T.DOUBLER) return 'doubler';
   if (t === T.BOMB) return 'bomb';
   if (t === T.GHOST) return 'ghost';
+  if (t === T.CANDLE) return 'candle';
   return 'gem';
 }
 
@@ -129,6 +130,10 @@ function buildChunk(seed, k) {
             t = r < 0.2 ? T.SHIELD : r < 0.4 ? T.MAGNET : r < 0.6 ? T.DOUBLER : r < 0.8 ? T.BOMB : T.SPEEDPICK;
           }
         }
+      }
+      // Light candle: rare light item, findable in normal play and in dark mode.
+      if (t === T.DIRT && CONFIG.candleChance > 0 && h01(seed, 'cdl', row, col) < CONFIG.candleChance) {
+        t = T.CANDLE;
       }
       // Guarantee one item in the first 6 rows of chunk 0.
       if (t === T.DIRT && k === 0 && row === 5 && col === 2) t = T.MAGNET;

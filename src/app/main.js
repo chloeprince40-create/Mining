@@ -7,6 +7,7 @@ import * as store from './store.js';
 import * as net from './net.js';
 import * as p2p from './p2p.js';
 import * as mpflow from './mpflow.js';
+import * as darkmode from './darkmode.js';
 import * as share from './share.js';
 import * as audio from './audio.js';
 import * as haptics from './haptics.js';
@@ -738,6 +739,13 @@ function startRun(practice) {
     persist();
   }
   latestSummary = null;
+  if (game) {
+    game.darkTriggerDepth = darkmode.darkTriggerDepth(game.state.seed);
+    game.darkDurationMs = darkmode.darkDurationMs(game.state.seed);
+    game.darkTriggered = false;
+    game.darkUntil = 0;
+    game.lightUntil = 0;
+  }
   analytics.track('run_start', { mode: practice ? 'practice' : 'daily' });
   mode = 'play';
   ui.showScreen('play');
@@ -934,6 +942,11 @@ function startMpGame(seed, roomId) {
     multiplayer: true,
     roomId,
     remotePlayers: [],
+    darkTriggerDepth: darkmode.darkTriggerDepth(seed),
+    darkDurationMs: darkmode.darkDurationMs(seed),
+    darkTriggered: false,
+    darkUntil: 0,
+    lightUntil: 0,
   };
   mode = 'play';
   ui.showScreen('play');
@@ -1287,6 +1300,7 @@ function applyMove(dir, auto = false) {
     if (e.type === 'ghost') { try { ui.toast(i18n.t('toast.ghost')); } catch {} ; try { audio.soundPickup(); } catch {} ; try { haptics.vibrate([12]); } catch {} ; vibes.push([12]); try { renderer.notifyFloat('GHOST', game.state.row, game.state.col, '#bfe7ff', 900); } catch {} ; firstTimeHint('ghost', 'hint.ghost', game.state.row, game.state.col); }
     if (e.type === 'bombClear') { try { ui.toast(i18n.t('toast.bombCleared', { n: e.count })); } catch {} ; try { renderer.notifyFloat('CLEARED ' + e.count, game.state.row, game.state.col, '#bfe7ff', 900); } catch {} }
     if (e.type === 'speedPick') { try { ui.toast(i18n.t('toast.speedPick')); } catch {} ; try { audio.soundPickup(); } catch {} ; vibes.push(haptics.itemPickupPattern(false)); try { renderer.notifyFloat('SPEED', game.state.row, game.state.col, '#bfe7ff', 900); } catch {} ; firstTimeHint('speedPick', 'hint.speedPick', game.state.row, game.state.col); }
+    if (e.type === 'candle') { try { game.lightUntil = performance.now() + darkmode.candleLightMs(); } catch {} ; try { renderer.notifyFloat('LIGHT', game.state.row, game.state.col, '#fff7c2', 900); } catch {} ; try { audio.soundPickup(); } catch {} ; }
     if (e.type === 'shield' || e.type === 'magnet' || e.type === 'doubler' || e.type === 'bomb' || e.type === 'speedPick') {
       if (!S.dailyGoal) S.dailyGoal = { items: 0, date: todayUtc() };
       if ((S.dailyGoal.items || 0) < 1) S.dailyGoal.items = (S.dailyGoal.items || 0) + 1;
@@ -1358,6 +1372,14 @@ function applyMove(dir, auto = false) {
     itemStatus.textContent = bits.join(' · ');
   }
   updateBombButton();
+  // Dark mode trigger: when miner reaches the run's random deep-enough depth.
+  try {
+    if (game && !game.darkTriggered && (game.state.depth * CONFIG.metersPerRow) >= (game.darkTriggerDepth || 0)) {
+      game.darkTriggered = true;
+      game.darkUntil = performance.now() + (game.darkDurationMs || darkmode.darkDurationMs(game.state.seed));
+      try { renderer.notifyShake(); } catch {}
+    }
+  } catch {}
   // record move
   game.moves.push(dir);
   if (game.multiplayer && mpRoomId) {
@@ -2121,6 +2143,11 @@ function startTutorial() {
     attemptConsumed: false,
     tutorialStep: 0,
     tutorialTimer: 0,
+    darkTriggerDepth: darkmode.darkTriggerDepth(ts),
+    darkDurationMs: darkmode.darkDurationMs(ts),
+    darkTriggered: false,
+    darkUntil: 0,
+    lightUntil: 0,
   };
   mode = 'play';
   ui.showScreen('play');

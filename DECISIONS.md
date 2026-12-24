@@ -374,3 +374,10 @@ Known run (tutorial seed `vein1|tutorial|0`, moves down,down,down,right,down):
 - When the app is served by the worker backend, `src/app/net.js` uses `/api/mp/*` and ignores the MQTT path.
 - The MQTT peer-to-peer path is used only on the static GitHub Pages mirror, where there is no backend.
 - Production enables the relay with `ENABLE_MP=1` and the existing D1 binding.
+
+## Dark mode (ruleVersion 43)
+
+- Trigger depth: first threshold 60 m, random spread up to +120 m (60-180 m per run), chosen with `h01(seed, 'darkdepth')`.
+- Duration: random 5 s to 120 s per run, chosen with `h01(seed, 'darkdur')`.
+- Darkness overlay dims the mine; red-outlined falling rocks and red warning lines are redrawn above the overlay.
+- Light candle: rare item (about 0.6% of dirt tiles), grants 8 s of light around the miner.
