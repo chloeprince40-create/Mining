@@ -651,7 +651,10 @@ async function handleMpRoom(request, env) {
   const db = env.DB;
   await ensureSchema(db);
   const now = Date.now();
-  await db.prepare('UPDATE mp_members SET last_seen = ? WHERE room_id = ? AND pid = ?').bind(now, roomId, pid).run();
+  const seen = await db.prepare('SELECT last_seen FROM mp_members WHERE room_id = ? AND pid = ?').bind(roomId, pid).first();
+  if (!seen || now - (seen.last_seen || 0) > 5000) {
+    await db.prepare('UPDATE mp_members SET last_seen = ? WHERE room_id = ? AND pid = ?').bind(now, roomId, pid).run();
+  }
   await pruneMembers(db, roomId, now);
   await maybeStartRoom(db, roomId, now);
   await recordRoomResult(db, roomId);

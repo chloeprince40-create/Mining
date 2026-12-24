@@ -893,7 +893,7 @@ function startMpPolling() {
         }
       }
     } catch (e) {}
-  }, 1000);
+  }, 2000);
 }
 
 function startMpSync() {
@@ -916,7 +916,7 @@ function startMpSync() {
         if (mode === 'dead') renderRoomStandings();
       }
     } catch (e) {}
-  }, 200);
+  }, 500);
 }
 
 function startMpGame(seed, roomId) {
