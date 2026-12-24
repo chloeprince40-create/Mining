@@ -82,6 +82,7 @@ export function closeChain(state, events) {
 }
 
 function endIfDrained(state, events) {
+  if (state.energy < 0) state.energy = 0;
   if (!state.over && state.energy <= 0) {
     closeChain(state, events);
     state.over = true;
