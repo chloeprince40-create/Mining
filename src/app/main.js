@@ -1327,7 +1327,7 @@ function applyMove(dir, auto = false) {
       try { renderer.notifyFloat('+50 pts GEODE', game.state.row, game.state.col, '#gold', 900); } catch {}
       try { ui.toast('Geode treasure found!'); } catch {}
     }
-    if (e.type === 'battery') { try { audio.soundBattery(); } catch {} ; try { renderer.notifyFloat('+' + (CONFIG.batteryGain || 30), game.state.row, game.state.col, '#F5C518', 900); } catch {} ; firstTimeHint('battery', 'hint.battery', game.state.row, game.state.col); }
+    if (e.type === 'battery') { try { audio.soundBattery(); } catch {} ; firstTimeHint('battery', 'hint.battery', game.state.row, game.state.col); }
     if (e.type === 'milestone') {
       try { audio.soundGem(0, 5); } catch {}
       try { renderer.notifyFloat('+' + e.bonus + ' DEPTH BONUS', game.state.row, game.state.col, '#7dffb0', 1100); } catch {}
@@ -2396,10 +2396,15 @@ function openMinerPicker() {
   if (stage) stage.innerHTML = '';
   const scvs = document.createElement('canvas');
   scvs.width = 320; scvs.height = 240;
-  scvs.style.display = 'block'; scvs.style.margin = '8px auto';
+  scvs.style.display = 'block'; scvs.style.width = '100%'; scvs.style.height = 'auto'; scvs.style.maxHeight = '240px'; scvs.style.margin = '8px auto';
   if (stage) stage.appendChild(scvs);
   const sr = new Renderer(scvs);
+  sr.resize = function() {};
   sr.T = 80; sr.cssW = 320; sr.cssH = 240; sr.camY = 0;
+  sr.dpr = 1;
+  scvs.width = 320; scvs.height = 240;
+  scvs.style.width = '100%'; scvs.style.height = 'auto';
+  sr.ctx.setTransform(1, 0, 0, 1, 0, 0);
   let stageAnim = null;
   function refreshStage() {
     const ctx = scvs.getContext('2d');

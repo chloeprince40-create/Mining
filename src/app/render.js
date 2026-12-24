@@ -1216,7 +1216,46 @@ export class Renderer {
         ctx.strokeStyle = 'rgba(180,220,255,' + (0.45 + 0.2 * pulse) + ')';
         ctx.lineWidth = 2;
         ctx.strokeRect(x + 1, y + 1, T - 2, T - 2);
+        // gem sparkle on the target tile
+        let tt = 0;
+        try { tt = st.tileAt(st.seed, tr, tc); } catch {}
+        if (tt === (TILE.GEM0 || 5) || tt === (TILE.GEM1 || 6)) {
+          const cx = x + T / 2, cy = y + T / 2;
+          const r = T * 0.18 + Math.sin(now / 120) * T * 0.05;
+          ctx.save(); ctx.globalAlpha = 0.9; ctx.fillStyle = '#ffffff';
+          for (let i = 0; i < 4; i++) {
+            const a = i * Math.PI / 2 + now / 400;
+            ctx.beginPath(); ctx.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 2, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.restore();
+        }
       }
+      // chain colour shown by a short highlight line above the miner
+      try {
+        const px = st.col * T + T / 2;
+        const py = st.row * T + T / 2 - camY;
+        ctx.save(); ctx.strokeStyle = st.chain && st.chain.color ? st.chain.color : '#f5c518'; ctx.lineWidth = 3; ctx.globalAlpha = 0.85;
+        ctx.beginPath(); ctx.moveTo(px - T * 0.35, py - T * 0.7); ctx.lineTo(px + T * 0.35, py - T * 0.7); ctx.stroke();
+        ctx.restore();
+      } catch {}
+      // one rock cracking: find a nearby rock tile and draw a crack
+      try {
+        let rr = -1, cc = -1;
+        for (let r = 0; r < 7 && rr < 0; r++) {
+          for (let c = 0; c < 7; c++) {
+            const t = st.tileAt(st.seed, r, c);
+            if ((t === TILE.ROCK || t === TILE.HARDROCK) && !(st.mined && st.mined.has(r * 7 + c))) { rr = r; cc = c; break; }
+          }
+        }
+        if (rr >= 0) {
+          const x = cc * T, y = rr * T - camY;
+          ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 2;
+          const k = 0.5 + 0.5 * Math.sin(now / 100);
+          ctx.globalAlpha = k;
+          ctx.beginPath(); ctx.moveTo(x + T * 0.3, y + T * 0.25); ctx.lineTo(x + T * 0.55, y + T * 0.5); ctx.lineTo(x + T * 0.4, y + T * 0.75); ctx.stroke();
+          ctx.restore();
+        }
+      } catch {}
     }
 
     // depth atmosphere (progression feel)
