@@ -20,7 +20,7 @@ let S = store.load();
 let renderer = null;
 let game = null;
 const MP_PID = store.newPid();
-globalThis.__mpDebug = () => ({ role: p2p.getRole(), code: p2p.getCode(), connected: p2p.isConnected(), roomStatus: p2p.getRoomStatus(), hasRemote: p2p.hasRemote(), remoteLeft: p2p.getRemoteLeft(), lastRemoteMsg: p2p.getLastRemoteMsg(), lastMsg: p2p.getLastMsg(), mpEnabled: net.mpEnabled(), mpPid: MP_PID }); // { state, practice, date, salt, moves, prevTunnel, tutorial, endedAt }
+globalThis.__mpDebug = () => ({ role: p2p.getRole(), code: p2p.getCode(), connected: p2p.isConnected(), roomStatus: p2p.getRoomStatus(), hasRemote: p2p.hasRemote(), remoteLeft: p2p.getRemoteLeft(), lastRemoteMsg: p2p.getLastRemoteMsg(), lastMsg: p2p.getLastMsg(), brokerIndex: p2p.getBrokerIndex(), brokerUrl: p2p.getBrokerUrl(), topic: p2p.getTopic(), mpEnabled: net.mpEnabled(), mpPid: MP_PID }); // { state, practice, date, salt, moves, prevTunnel, tutorial, endedAt }
 let latestSummary = null; // last verified score summary for the current run
 let updateReloading = false;
 let mpRoomId = null;
