@@ -356,9 +356,22 @@ function startLoop() {
       if (mode === 'play' && game && game.tutorial && game.tutorialStart && (performance.now() - game.tutorialStart) >= 6000 && !game.tutorialEnding) {
         game.tutorialEnding = true;
         S.tutorialDone = true;
+        // keep the same mine: just end tutorial mode, do not regenerate the board
+        game.tutorial = false;
+        game.tutorialStart = null;
+        try {
+          const tsk = $('tutorialSkip'); if (tsk) tsk.style.display = 'none';
+        } catch {}
+        try {
+          if (game.practice) {
+            S.run = { date: 'practice', salt: 0, practice: true, moves: '', seed: game.state.seed };
+          } else {
+            S.run = { date: game.date, salt: game.salt, practice: false, moves: '', seed: game.state.seed };
+          }
+        } catch {}
         persist();
         try { analytics.track('tutorial_complete'); } catch {}
-        setTimeout(() => { try { startRun(false); } catch {} }, 120);
+        setTimeout(() => { try { game.tutorialEnding = false; } catch {} }, 120);
       }
     } catch {}
     rafId = requestAnimationFrame(loop);
@@ -2132,18 +2145,27 @@ function updateTutorialHand() {
   hand.classList.add('show');
 }
 
-function startTutorial() {
+function startTutorial(practice) {
+  practice = !!practice;
   ensureAudio();
   analytics.track('tutorial_start');
   latestSummary = null;
-  const seed = CONFIG.tutorialSeed || 'vein1|tutorial|0';
-  // TUTORIAL_SEED exported? use string
-  const ts = 'vein1|tutorial|0';
+  let date = null, salt = 0, seed;
+  if (practice) {
+    const bytes = new Uint8Array(8);
+    crypto.getRandomValues(bytes);
+    seed = 'vein1|practice|' + [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+  } else {
+    date = todayUtc();
+    if (!S.days[date]) S.days[date] = { salt: dailySalt(date), attempts: [], best: 0, submitted: false };
+    salt = S.days[date].salt;
+    seed = dailySeed(date, salt);
+  }
   game = {
-    state: createState(ts),
-    practice: true,
-    date: null,
-    salt: 0,
+    state: createState(seed),
+    practice,
+    date,
+    salt,
     moves: [],
     prevTunnel: null,
     tutorial: true,
@@ -2151,8 +2173,8 @@ function startTutorial() {
     attemptConsumed: false,
     tutorialStep: 0,
     tutorialTimer: 0,
-    darkTriggerDepth: darkmode.darkTriggerDepth(ts),
-    darkDurationMs: darkmode.darkDurationMs(ts),
+    darkTriggerDepth: darkmode.darkTriggerDepth(seed),
+    darkDurationMs: darkmode.darkDurationMs(seed),
     darkTriggered: false,
     darkUntil: 0,
     lightUntil: 0,
@@ -2541,7 +2563,7 @@ function openMinerPicker() {
 function handlePlay() {
   if (mode !== 'home') return;
   if (!S.tutorialDone) {
-    startTutorial();
+    startTutorial(false);
     return;
   }
   if (S.run && !S.run.practice && resumeSavedRun()) return;
@@ -2550,7 +2572,7 @@ function handlePlay() {
 
 function handlePractice() {
   if (!S.tutorialDone) {
-    startTutorial();
+    startTutorial(true);
     return;
   }
   if (S.run && S.run.practice && resumeSavedRun()) return;
