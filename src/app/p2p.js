@@ -23,6 +23,8 @@ let brokerIndex = 0;
 let topic = null;
 let lastPayload = null;
 let lastRemoteMsg = 0;
+let lastMsgType = null;
+let lastMsgPid = null;
 let publishTimer = null;
 let heartbeatTimer = null;
 let helloTimer = null;
@@ -95,7 +97,8 @@ function publishHello() {
 
 function handleMsg(msg) {
   if (!msg || typeof msg !== 'object') return;
-  try { console.log('MP MSG', msg.t, msg.pid, 'role', role, 'remoteInfo', !!remoteInfo, 'roomSeed', !!roomSeed); } catch {}
+  lastMsgType = msg.t || null;
+  lastMsgPid = msg.pid || null;
   if (msg.pid && msg.pid === selfPid) return; // ignore own (incl. echoed hello)
   lastRemoteMsg = Date.now();
   if (msg.t === 'host' && role === 'guest') {
@@ -269,3 +272,4 @@ export function getRole() { return role; }
 export function isConnected() { return connected; }
 export function getRoomStatus() { return roomStatus; }
 export function hasRemote() { return !!remoteInfo; }
+export function getLastMsg() { return { type: lastMsgType, pid: lastMsgPid }; }
