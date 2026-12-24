@@ -1,5 +1,5 @@
 export const CONFIG = {
-  ruleVersion: 35,
+  ruleVersion: 36,
   speedPickMoves: 32,
   ghostMoves: 12,
   cols: 7,

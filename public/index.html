@@ -230,6 +230,7 @@ html,body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-sy
       <span id="rank"></span>
       <span id="itemStatus" style="font-size:14px;font-weight:800;color:#9ad6ff;margin-right:4px"></span>
       <button id="bombBtn" class="btn" style="display:none;min-width:42px;padding:8px 10px;font-size:18px">💣</button>
+      <button id="pauseBtn" class="btn" style="min-width:42px;padding:8px 10px;font-size:16px">⏸</button>
       <button id="soundBtn" class="btn" style="min-width:42px;padding:8px 10px;font-size:16px"></button>
       <button id="vibeBtn" class="btn" style="min-width:42px;padding:8px 10px;font-size:16px" data-i18n-aria="vibe.toggle"></button>
     </div>
@@ -380,7 +381,8 @@ html,body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-sy
     </div>
     <div id="countryList" style="display:flex;flex-direction:column;gap:8px;width:100%;align-items:center;flex:1;justify-content:center"></div>
     <div id="roomCountryBox" style="width:100%;max-width:400px;margin-top:8px;display:none">
-      <div style="font-weight:700;margin-bottom:6px;text-align:center">Best countries (rooms)</div>
+      <div style="font-weight:700;margin-bottom:2px;text-align:center" data-i18n="country.bestRooms">Best countries (rooms)</div>
+      <div style="font-size:13px;color:var(--muted);margin-bottom:6px;text-align:center" data-i18n="country.winsNote">Wins = multiplayer games won today</div>
       <div id="roomCountryList" style="display:flex;flex-direction:column;gap:6px;align-items:center"></div>
     </div>
   </div>

@@ -1,9 +1,16 @@
 // WebAudio synth. No files. Created on first pointerdown.
 let ctx = null;
 let master = null;
-let voices = 0;
 const MAX_VOICES = 6;
 let muted = false;
+// Active voices tracked by their end time, so a stuck counter can never block sound.
+let activeVoices = [];
+
+function pruneVoices() {
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  activeVoices = activeVoices.filter((end) => end > now - 0.02);
+}
 
 export function setMuted(value) {
   muted = !!value;
@@ -18,7 +25,9 @@ export function suspendAudio() {
 
 export function resumeAudio() {
   try {
-    if (ctx && ctx.state === 'suspended') ctx.resume();
+    if (ctx && ctx.state !== 'running' && ctx.state !== 'closed') {
+      ctx.resume();
+    }
   } catch {}
 }
 
@@ -31,7 +40,11 @@ export function getCtx() {
 }
 
 export function ensureAudio() {
-  if (ctx) return ctx;
+  if (ctx) {
+    // self-heal: if a context exists but is suspended, try to resume it
+    try { if (ctx.state !== 'running' && ctx.state !== 'closed') ctx.resume(); } catch {}
+    return ctx;
+  }
   try {
     const C = window.AudioContext || window.webkitAudioContext;
     if (!C) return null;
@@ -45,9 +58,22 @@ export function ensureAudio() {
   return ctx;
 }
 
+function voiceCount() {
+  pruneVoices();
+  return activeVoices.length;
+}
+
+function trackVoice(dur, delay = 0) {
+  if (!ctx) return;
+  const end = ctx.currentTime + (delay || 0) + (dur || 0) + 0.05;
+  activeVoices.push(end);
+}
+
 function voice(kind, freq, dur, gain, sweep, delay = 0) {
-  if (!ctx || muted || voices >= MAX_VOICES) return;
-  voices++;
+  if (!ctx || muted) return;
+  pruneVoices();
+  if (activeVoices.length >= MAX_VOICES) return;
+  trackVoice(dur, delay);
   const t = ctx.currentTime + delay;
   const osc = ctx.createOscillator();
   const g = ctx.createGain();
@@ -61,17 +87,15 @@ function voice(kind, freq, dur, gain, sweep, delay = 0) {
   osc.start(t);
   osc.stop(t + dur);
   osc.onended = () => {
-    voices = Math.max(0, voices - 1);
-    try {
-      osc.disconnect();
-      g.disconnect();
-    } catch {}
+    try { osc.disconnect(); g.disconnect(); } catch {}
   };
 }
 
 function noise(dur, filterFreq, gain, delay = 0) {
-  if (!ctx || muted || voices >= MAX_VOICES) return;
-  voices++;
+  if (!ctx || muted) return;
+  pruneVoices();
+  if (activeVoices.length >= MAX_VOICES) return;
+  trackVoice(dur, delay);
   const t = ctx.currentTime + delay;
   const len = Math.max(1, Math.floor(ctx.sampleRate * dur));
   const buf = ctx.createBuffer(1, len, ctx.sampleRate);
@@ -91,12 +115,16 @@ function noise(dur, filterFreq, gain, delay = 0) {
   src.start(t);
   src.stop(t + dur);
   src.onended = () => {
-    voices = Math.max(0, voices - 1);
-    try {
-      src.disconnect();
-      filt.disconnect();
-      g.disconnect();
-    } catch {}
+    try { src.disconnect(); filt.disconnect(); g.disconnect(); } catch {}
+  };
+}
+
+export function audioDebug() {
+  pruneVoices();
+  return {
+    state: ctx ? ctx.state : 'none',
+    voices: activeVoices.length,
+    muted,
   };
 }
 

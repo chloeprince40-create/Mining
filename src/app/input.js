@@ -1,6 +1,6 @@
 // One-thumb input. Calls handlers.left/right/down with no args.
 export function initInput(canvas, handlers) {
-  const SWIPE = 24;
+  const SWIPE = 6;
   let sx = 0,
     sy = 0,
     down = false,
@@ -38,13 +38,17 @@ export function initInput(canvas, handlers) {
     down = false;
     const dx = tx - sx;
     const dy = ty - sy;
-    if (moved) {
-      if (Math.abs(dx) > Math.abs(dy)) {
+    const adx = Math.abs(dx);
+    const ady = Math.abs(dy);
+    if (adx >= SWIPE || ady >= SWIPE || moved) {
+      if (adx >= ady) {
         if (dx < 0) handlers.left();
-        else handlers.right();
+        else if (dx > 0) handlers.right();
+        else if (ady >= SWIPE) {
+          if (dy > 0) handlers.down();
+        }
       } else {
         if (dy > 0) handlers.down();
-        // swipe up ignored
       }
       return;
     }

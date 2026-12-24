@@ -226,6 +226,13 @@ const STRINGS = {
 
 const LANG_LABELS = { en: 'EN', es: 'ES', pt: 'PT', fr: 'FR' };
 
+const _EXTRA_COUNTRY_KEYS = {
+  'country.bestRooms': { en: 'Best countries (rooms)', es: 'Mejores países (salas)', pt: 'Melhores países (salas)', fr: 'Meilleurs pays (salles)' },
+  'country.winsNote': { en: 'Wins = multiplayer games won today', es: 'Victorias = partidas multijugador ganadas hoy', pt: 'Vitórias = partidas multijogador ganhas hoje', fr: 'Victoires = parties multijoueur gagnées aujourd’hui' },
+  'country.gameWins': { en: 'game wins', es: 'partidas ganadas', pt: 'partidas ganhas', fr: 'parties gagnées' },
+};
+Object.assign(STRINGS, _EXTRA_COUNTRY_KEYS);
+
 let current = 'en';
 
 export function resolveLang(input) {

@@ -616,7 +616,9 @@ export class Renderer {
       const lastStart = Math.max.apply(null, recent.map((r) => r.start));
       start = lastStart + 140;
     }
-    const dist = Math.max(1, toRow - fromRow + 1);
+    const clampedFrom = Math.max(0, fromRow);
+    const dist = Math.max(1, toRow - clampedFrom + 1);
+    fromRow = clampedFrom;
     // Miner-column falls (from the ceiling) resolve after the same duration plus a small buffer.
     const dur = (durOverride && durOverride > 0) ? durOverride : (Math.max(650, dist * 90) + (fromRow < 0 ? 100 : 0));
     this.rockFalls.push({ fromRow, toRow, col, start, dur, landed: false });
@@ -1685,11 +1687,26 @@ export class Renderer {
       br(-m*0.62, -m*0.78, m*1.24, m*0.16, 4);
       ctx.strokeStyle = 'rgba(20,12,8,0.92)'; ctx.lineWidth = Math.max(1.5, T*0.04); ctx.stroke();
     } else if (hatStyle === 'bandana') {
-      ctx.fillStyle = helmet;
-      br(-m*0.56, -m*0.86, m*1.12, m*0.22, 6);
+      // Tied bandana: low headband over the hair, a knot and two short tails.
+      const bg = ctx.createLinearGradient(-m*0.5, -m*0.78, m*0.5, -m*0.55);
+      bg.addColorStop(0, helmet); bg.addColorStop(1, helmetDark);
+      ctx.fillStyle = bg;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(-m*0.52, -m*0.78, m*1.04, m*0.2, 6);
+      else ctx.rect(-m*0.52, -m*0.78, m*1.04, m*0.2);
+      ctx.fill();
+      // knot
       ctx.fillStyle = helmetDark;
-      br(-m*0.06, -m*0.86, m*0.12, m*0.22, 2);
-      ctx.strokeStyle = 'rgba(20,12,8,0.92)'; ctx.lineWidth = Math.max(1.5, T*0.04); ctx.stroke();
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(-m*0.09, -m*0.82, m*0.18, m*0.28, 4);
+      else ctx.rect(-m*0.09, -m*0.82, m*0.18, m*0.28);
+      ctx.fill();
+      // two short tails
+      ctx.strokeStyle = helmetDark; ctx.lineWidth = Math.max(2, T*0.05); ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-m*0.02, -m*0.56); ctx.lineTo(-m*0.16, -m*0.42); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(m*0.02, -m*0.56); ctx.lineTo(m*0.16, -m*0.42); ctx.stroke();
+      ctx.strokeStyle = 'rgba(20,12,8,0.92)'; ctx.lineWidth = Math.max(1.2, T*0.03);
+      ctx.beginPath(); ctx.moveTo(-m*0.52, -m*0.78); ctx.lineTo(m*0.52, -m*0.78); ctx.stroke();
     } else {
       const hg = ctx.createLinearGradient(-m*0.4, -m*0.95, m*0.4, -m*0.5);
       hg.addColorStop(0,helmet); hg.addColorStop(1,helmetDark);

@@ -66,11 +66,17 @@ function flagImg(code) {
   img.alt = c.toUpperCase();
   img.style.verticalAlign = 'middle';
   img.loading = 'lazy';
-  img.onerror = () => {
+        img.onerror = () => {
     const s = document.createElement('span');
     s.textContent = c.toUpperCase();
     s.style.fontSize = '9px';
     s.style.fontWeight = '700';
+    s.style.color = '#f6efe5';
+    s.style.background = 'rgba(20,14,10,0.85)';
+    s.style.border = '1px solid #5a4533';
+    s.style.borderRadius = '6px';
+    s.style.padding = '1px 4px';
+    s.style.display = 'inline-block';
     img.replaceWith(s);
   };
   return img;
@@ -362,6 +368,7 @@ if (typeof globalThis !== 'undefined') {
   globalThis.__setRenderer = __setRenderer;
   globalThis.__setGame = __setGame;
   globalThis.__getGame = () => game;
+  globalThis.__audioDebug = () => audio.audioDebug();
   globalThis.__setMode = __setMode;
   globalThis.__resetMoveQueue = __resetMoveQueue;
   globalThis.__getMoveQueue = __getMoveQueue;
@@ -2188,7 +2195,7 @@ async function loadCountry() {
             sc.textContent = (c.sum || 0) + ' pts';
             row.appendChild(sc);
             const w = document.createElement('span');
-            w.textContent = (c.wins || 0) + ' wins';
+            w.textContent = (c.wins || 0) + ' ' + i18n.t('country.gameWins');
             row.appendChild(w);
             rList.appendChild(row);
           }
@@ -2227,11 +2234,14 @@ function openPicker() {
       btn.style.padding = '2px';
       btn.style.boxSizing = 'border-box';
       btn.style.overflow = 'hidden';
+      if (S.country === c.code) { btn.style.borderColor = '#f5c518'; btn.style.boxShadow = '0 0 0 2px #f5c518'; }
       const fi = flagImg(c.code);
       if (fi) { fi.width = 28; fi.height = 18; fi.style.maxWidth = '100%'; fi.style.height = 'auto'; btn.appendChild(fi); }
       else btn.textContent = c.code;
       const lbl = document.createElement('span');
       lbl.style.fontSize = '12px';
+      lbl.style.color = '#f6efe5';
+      lbl.style.fontWeight = '700';
       lbl.textContent = c.code;
       btn.appendChild(lbl);
       btn.addEventListener('click', () => {
@@ -2325,7 +2335,7 @@ function openMinerPicker() {
       { v:'cap', icon:'🧢', t:'Cap' },
       { v:'bandana', icon:'🟥', t:'Bandana' },
     ];
-    container.appendChild(mkRow(hatStyles, (it)=>draft.hatStyle===it.v, (it)=>{ draft.hatStyle=it.v; }, (b,it)=>{ const col=draft.helmet||'#ffe06a'; const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'); svg.setAttribute('width','34'); svg.setAttribute('height','26'); svg.setAttribute('viewBox','0 0 34 26'); let inner=''; if(it.v==='hardhat'){ inner='<path d="M4 16 Q17 2 30 16 Z" fill="'+col+'"/><rect x="2" y="16" width="30" height="5" rx="2" fill="'+col+'" opacity=".85"/>'; } else if(it.v==='beanie'){ inner='<path d="M6 18 Q17 4 28 18 Z" fill="'+col+'"/><rect x="6" y="16" width="22" height="5" rx="2" fill="'+col+'" opacity=".7"/>'; } else if(it.v==='cap'){ inner='<path d="M7 18 Q17 6 27 18 Z" fill="'+col+'"/><rect x="2" y="18" width="30" height="4" rx="2" fill="'+col+'" opacity=".9"/>'; } else { inner='<rect x="6" y="12" width="22" height="8" rx="3" fill="'+col+'"/><path d="M6 12 L17 4 L28 12 Z" fill="'+col+'" opacity=".85"/>'; } svg.innerHTML=inner; b.appendChild(svg); const lbl=document.createElement('span'); lbl.textContent=it.t; b.appendChild(lbl); } ));
+    container.appendChild(mkRow(hatStyles, (it)=>draft.hatStyle===it.v, (it)=>{ draft.hatStyle=it.v; }, (b,it)=>{ const col=draft.helmet||'#ffe06a'; const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'); svg.setAttribute('width','34'); svg.setAttribute('height','26'); svg.setAttribute('viewBox','0 0 34 26'); let inner=''; if(it.v==='hardhat'){ inner='<path d="M4 16 Q17 2 30 16 Z" fill="'+col+'"/><rect x="2" y="16" width="30" height="5" rx="2" fill="'+col+'" opacity=".85"/>'; } else if(it.v==='beanie'){ inner='<path d="M6 18 Q17 4 28 18 Z" fill="'+col+'"/><rect x="6" y="16" width="22" height="5" rx="2" fill="'+col+'" opacity=".7"/>'; } else if(it.v==='cap'){ inner='<path d="M7 18 Q17 6 27 18 Z" fill="'+col+'"/><rect x="2" y="18" width="30" height="4" rx="2" fill="'+col+'" opacity=".9"/>'; } else { inner='<rect x="6" y="14" width="22" height="6" rx="3" fill="'+col+'"/><rect x="14" y="12" width="6" height="10" rx="2" fill="'+col+'" opacity=".85"/><path d="M14 22 L11 26" stroke="'+col+'" stroke-width="2" stroke-linecap="round" fill="none"/><path d="M20 22 L23 26" stroke="'+col+'" stroke-width="2" stroke-linecap="round" fill="none"/>'; } svg.innerHTML=inner; b.appendChild(svg); const lbl=document.createElement('span'); lbl.textContent=it.t; b.appendChild(lbl); } ));
     // Hat colour
     container.appendChild(mkLabel(i18n.t('miner.hatColor')));
     const hatCols = ['#ffe06a','#ff6b6b','#6bcfff','#7cff6b','#c084fc','#ff9f43','#ffffff','#2d2d2d'];
@@ -2594,9 +2604,14 @@ function boot() {
   const unlock = () => {
     ensureAudio();
     const c = audio.getCtx();
-    if (c && c.state === 'suspended') c.resume();
+    if (c && c.state !== 'running') { try { c.resume(); } catch {} }
     window.removeEventListener('pointerdown', unlock);
   };
+  // keep audio alive on every tap while playing
+  canvas.addEventListener('pointerdown', () => {
+    if (mode !== 'play') return;
+    try { ensureAudio(); const c = audio.getCtx(); if (c && c.state !== 'running' && c.state !== 'closed') c.resume(); } catch {}
+  }, { passive: true });
   window.addEventListener('pointerdown', unlock, { once: true });
 
   const handleVisibilityChange = () => {
@@ -2604,9 +2619,12 @@ function boot() {
       if (document.hidden) {
         pauseGame();
         audio.suspendAudio();
-      } else if (game && game.paused) {
-        const po = $('pauseOverlay');
-        if (po) po.classList.add('active');
+      } else {
+        audio.resumeAudio();
+        if (game && game.paused) {
+          const po = $('pauseOverlay');
+          if (po) po.classList.add('active');
+        }
       }
     } catch {}
   };
@@ -2710,11 +2728,16 @@ function boot() {
   if (pauseHomeBtn) {
     pauseHomeBtn.addEventListener('click', () => { homeFromPause(); });
   }
+  const pauseBtn = $('pauseBtn');
+  if (pauseBtn) {
+    pauseBtn.addEventListener('click', () => { try { pauseGame(); } catch {} });
+  }
   const soundBtn = $('soundBtn');
   if (soundBtn) {
     soundBtn.addEventListener('click', () => {
       S.mute = !S.mute;
       audio.setMuted(S.mute);
+      try { audio.resumeAudio(); } catch {}
       soundBtn.innerHTML = S.mute ? ui.icon('soundOff', 16) : ui.icon('sound', 16);
       applyButtonLabels();
       persist();
