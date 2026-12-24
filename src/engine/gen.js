@@ -3,7 +3,7 @@
 import { CONFIG } from './config.js';
 import { rng, h01 } from './rng.js';
 
-export const T = { EMPTY: 0, DIRT: 1, ROCK: 2, ROCKFALL: 3, BATTERY: 4, GEM0: 5, GEM1: 6, HARDROCK: 7, SPEEDPICK: 8, SHIELD: 9, MAGNET: 10, DOUBLER: 11, BOMB: 12, GEODE: 13 };
+export const T = { EMPTY: 0, DIRT: 1, ROCK: 2, ROCKFALL: 3, BATTERY: 4, GEM0: 5, GEM1: 6, HARDROCK: 7, SPEEDPICK: 8, SHIELD: 9, MAGNET: 10, DOUBLER: 11, BOMB: 12, GEODE: 13, GHOST: 14 };
 export const TUTORIAL_SEED = 'vein1|tutorial|0';
 
 export const isGem = (t) => t === T.GEM0 || t === T.GEM1;
@@ -21,6 +21,7 @@ export function kindOf(t) {
   if (t === T.MAGNET) return 'magnet';
   if (t === T.DOUBLER) return 'doubler';
   if (t === T.BOMB) return 'bomb';
+  if (t === T.GHOST) return 'ghost';
   return 'gem';
 }
 
@@ -122,8 +123,11 @@ function buildChunk(seed, k) {
       if (t === T.DIRT && row > CONFIG.safeRows) {
         const itemProb = 0.06 + zone * 0.03;
         if (h01(seed, 'it', row, col) < itemProb) {
-          const r = h01(seed, 'itk', row, col);
-          t = r < 0.2 ? T.SHIELD : r < 0.4 ? T.MAGNET : r < 0.6 ? T.DOUBLER : r < 0.8 ? T.BOMB : T.SPEEDPICK;
+          if (row >= 12 && h01(seed, 'gh', row, col) < 0.08) t = T.GHOST;
+          else {
+            const r = h01(seed, 'itk', row, col);
+            t = r < 0.2 ? T.SHIELD : r < 0.4 ? T.MAGNET : r < 0.6 ? T.DOUBLER : r < 0.8 ? T.BOMB : T.SPEEDPICK;
+          }
         }
       }
       // Guarantee one item in the first 6 rows of chunk 0.

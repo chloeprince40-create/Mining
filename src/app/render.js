@@ -438,6 +438,23 @@ export class Renderer {
       x.fillStyle = '#ff6b5b';
       x.beginPath();
       x.arc(T * 0.55, T * 0.06, T * 0.06, 0, Math.PI * 2);
+            x.fill();
+
+    });
+
+    this.sprites.ghost = make((x) => {
+      // ghostly figure
+      const g = x.createRadialGradient(T * 0.5, T * 0.45, T * 0.05, T * 0.5, T * 0.5, T * 0.45);
+      g.addColorStop(0, 'rgba(220,240,255,0.95)');
+      g.addColorStop(1, 'rgba(120,180,255,0.2)');
+      x.fillStyle = g;
+      x.beginPath();
+      x.arc(T * 0.5, T * 0.4, T * 0.3, 0, Math.PI * 2);
+      x.fill();
+      x.fillStyle = 'rgba(180,220,255,0.35)';
+      x.beginPath();
+      if (x.ellipse) x.ellipse(T * 0.5, T * 0.72, T * 0.22, T * 0.14, 0, 0, Math.PI * 2);
+      else x.arc(T * 0.5, T * 0.72, T * 0.18, 0, Math.PI * 2);
       x.fill();
     });
 
@@ -770,6 +787,7 @@ export class Renderer {
         else if (tile === 11) sprite = this.sprites.doubler;
         else if (tile === 12) sprite = this.sprites.bomb;
         else if (tile === 13) sprite = this.sprites.geode;
+        else if (tile === 14) sprite = this.sprites.ghost;
         // rubble from a cave-in fall stays as rock until dug
         if (state.rubble && state.rubble.has(row * 7 + col)) {
           sprite = this.sprites.rubble;
@@ -1293,7 +1311,7 @@ export class Renderer {
         if (!merged.lampCore) merged.lampCore = '#ffde5c';
         if (!merged.hatStyle) merged.hatStyle = 'hardhat';
         if (!merged.pickaxe) merged.pickaxe = 'iron';
-        this.drawMiner(rr, cc, merged, now, { isOpponent: true, opacity: 0.75, ringColor: accent, digging: false, speedActive: false });
+        this.drawMiner(rr, cc, merged, now, { isOpponent: true, opacity: 0.75, ringColor: accent, digging: false, speedActive: false, ghostActive: !!rp.ghost });
       }
     }
     // self miner
@@ -1457,20 +1475,22 @@ export class Renderer {
     const ctx = this.ctx;
     const _depthBefore = this._saveDepth ? this._saveDepth() : 0;
     ctx.save();
+    const ghostActive = (opts && opts.isOpponent) ? !!(opts.ghostActive) : !!(this.game && this.game.state && this.game.state.ghostUntil && this.game.state.ghostUntil > this.game.state.moves.length);
     const _op = (opts && opts.opacity != null) ? opts.opacity : 1;
-    if (_op !== 1) ctx.globalAlpha = _op;
+    const _finalOp = ghostActive ? Math.min(_op, 0.6) : _op;
+    if (_finalOp !== 1) ctx.globalAlpha = _finalOp;
     const T = this.T;
     const camY = this.camY;
     const pr = row;
     const pc = col;
     const colors = opts && opts.colors ? opts.colors : (this.minerColors || { skin:'#f2d6b3', suit:'#4a74b8', suitDark:'#24457a', helmet:'#ffe06a', helmetDark:'#e0a800', lamp:'#fff9d6', lampCore:'#ffde5c' });
-    const skin = colors.skin || '#f2d6b3';
-    const suit = colors.suit || '#4a74b8';
-    const suitDark = colors.suitDark || '#24457a';
-    const helmet = colors.helmet || '#ffe06a';
-    const helmetDark = colors.helmetDark || '#e0a800';
-    const lamp = colors.lamp || '#fff9d6';
-    const lampCore = colors.lampCore || '#ffde5c';
+    const skin = ghostActive ? '#e8f4ff' : (colors.skin || '#f2d6b3');
+    const suit = ghostActive ? '#bfe7ff' : (colors.suit || '#4a74b8');
+    const suitDark = ghostActive ? '#7fb8ff' : (colors.suitDark || '#24457a');
+    const helmet = ghostActive ? '#dcecff' : (colors.helmet || '#ffe06a');
+    const helmetDark = ghostActive ? '#a8cfff' : (colors.helmetDark || '#e0a800');
+    const lamp = ghostActive ? '#ffffff' : (colors.lamp || '#fff9d6');
+    const lampCore = ghostActive ? '#bfe7ff' : (colors.lampCore || '#ffde5c');
     const pickaxe = (colors && colors.pickaxe) ? colors.pickaxe : 'iron';
     const m = T * 0.44;
     const pxRaw = pc * T + T / 2;
@@ -1484,7 +1504,7 @@ export class Renderer {
     const digT = digging ? (now - this.playerAnim.start) / digDur : 0;
     const bob = falling ? 0 : Math.sin(now / 220) * (T * 0.035);
     const squash = digging ? 1 + Math.sin(digT * Math.PI) * 0.06 : 1;
-    const bodyY = py + bob;
+    const bodyY = py + bob + (ghostActive ? Math.sin(now / 260) * (T * 0.14) : 0);
     // magnet pull curve
     if (this.game && this.game.magnetUntil && now < this.game.magnetUntil) {
       ctx.save();
@@ -1552,6 +1572,31 @@ export class Renderer {
         ctx.fillText(String(taps), px + m * 1.25, bodyY);
         ctx.restore();
       } catch (e) {}
+    }
+    // ghost trail + countdown ring
+    if (ghostActive) {
+      ctx.save();
+      for (let i = 1; i <= 4; i++) {
+        ctx.globalAlpha = Math.max(0, 0.32 - i * 0.07);
+        ctx.fillStyle = 'rgba(191,231,255,0.7)';
+        ctx.beginPath();
+        ctx.arc(px, bodyY + i * T * 0.22, Math.max(2, m * (0.32 - i * 0.05)), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+      // countdown ring
+      if (this.game && this.game.state) {
+        const total = (CONFIG && CONFIG.ghostMoves) ? CONFIG.ghostMoves : 12;
+        const rem = Math.max(0, this.game.state.ghostUntil - this.game.state.moves.length);
+        const frac = Math.max(0, Math.min(1, rem / total));
+        ctx.save();
+        ctx.strokeStyle = 'rgba(191,231,255,0.95)';
+        ctx.lineWidth = Math.max(2, T * 0.06);
+        ctx.beginPath();
+        ctx.arc(px, bodyY, m * 1.22, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac);
+        ctx.stroke();
+        ctx.restore();
+      }
     }
     // ground shadow
     ctx.fillStyle = 'rgba(0,0,0,0.28)';

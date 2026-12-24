@@ -59,6 +59,8 @@ export function createState(seedStr, tileAt = getTile) {
     zone: 0,
     goals: { collected: 0, maxPerRun: CONFIG.goals ? CONFIG.goals.maxPerRun : 3 },
     magnetMoves: 0,
+    bombs: 0,
+    ghostUntil: 0,
   };
 }
 
@@ -114,7 +116,8 @@ function oneTile(state, dir, fast) {
 
   // Rocks take 2-4 hits. Each hit costs energy; the miner stays put until it breaks.
   // With speed active, a single hit counts as two hits.
-  if (tile === T.ROCK || tile === T.HARDROCK) {
+  const ghostActive = !!(state.ghostUntil && state.ghostUntil > state.moves.length);
+  if ((tile === T.ROCK || tile === T.HARDROCK) && !ghostActive) {
     let hits = state.rockHits.get(key) || 0;
     const hp = rockHpAt(state.seed, nr, nc) + (tile === T.HARDROCK ? 2 : 0);
     state.energy -= CONFIG.cost.rock;
@@ -143,20 +146,13 @@ function oneTile(state, dir, fast) {
   }
   if (tile === T.DOUBLER) { state.doublerCharges = (state.doublerCharges || 0) + 3; events.push({ type: 'doubler' }); }
   if (tile === T.BOMB) {
-    state.bombReady = true; events.push({ type: 'bomb' });
-    // Clear rocks around the miner.
-    let cleared = 0;
-    for (const [dr, dc] of [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[-1,1],[1,-1],[1,1]]) {
-      const rr = nr + dr, cc = nc + dc;
-      if (rr < 0 || cc < 0 || cc >= COLS) continue;
-      const key2 = rr * COLS + cc;
-      if (state.mined && state.mined.has(key2)) continue;
-      const t2 = state.tileAt(state.seed, rr, cc);
-      if (t2 !== T.ROCK && t2 !== T.HARDROCK && t2 !== T.ROCKFALL) continue;
-      state.mined.add(key2);
-      cleared++;
-    }
-    if (cleared > 0) events.push({ type: 'bombClear', count: cleared });
+    state.bombs = (state.bombs || 0) + 1;
+    events.push({ type: 'bomb' });
+  }
+  if (tile === T.GHOST) {
+    const dur = (CONFIG && CONFIG.ghostMoves) ? CONFIG.ghostMoves : 12;
+    state.ghostUntil = (state.moves.length + 1) + dur;
+    events.push({ type: 'ghost' });
   }
   if (tile === T.SPEEDPICK) {
     state.speedPick = (state.speedPick || 0) + 1;
@@ -166,7 +162,8 @@ function oneTile(state, dir, fast) {
     state.fastUntil = (state.moves.length + 1) + dur;
   }
 
-  state.mined.add(key);
+  const passThroughRock = ghostActive && (tile === T.ROCK || tile === T.HARDROCK || tile === T.ROCKFALL);
+  if (!passThroughRock) state.mined.add(key);
   state.row = nr;
   state.col = nc;
   const prevDepth = state.depth;
@@ -193,6 +190,7 @@ function oneTile(state, dir, fast) {
   // 3. Energy cost.
   let cost = CONFIG.cost[kindOf(tile)] || 1;
   if ((tile === T.ROCK || tile === T.HARDROCK) && zoneFor(nr) === 0) cost = 1;
+  if (ghostActive) cost = 0;
   state.energy -= cost;
   events.push({ type: 'move', dir, row: nr, col: nc, tile });
 
@@ -217,7 +215,7 @@ function oneTile(state, dir, fast) {
     state.chain.value = (state.chain.value || 0) + pts;
     if (len > state.longest) state.longest = len;
     events.push({ type: 'gem', color: c, len, pts });
-  } else if (tile === T.ROCKFALL) {
+  } else if (tile === T.ROCKFALL && !ghostActive) {
     if (state.shield && state.shield > 0) {
       state.shield--;
       events.push({ type: 'shieldBlock' });
@@ -233,6 +231,32 @@ function oneTile(state, dir, fast) {
   if (state.magnetMoves && state.magnetMoves > 0) state.magnetMoves--;
   // 5. End check. The battery effect runs before this check.
   endIfDrained(state, events);
+  return events;
+}
+
+// Use a stored bomb. Returns events; consumes one bomb only if rocks are in range.
+export function useBomb(state) {
+  const events = [];
+  if (!state || state.over || !(state.bombs > 0)) return events;
+  const COLS = CONFIG.cols;
+  const rocks = [];
+  for (const [dr, dc] of [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[-1,1],[1,-1],[1,1]]) {
+    const rr = state.row + dr, cc = state.col + dc;
+    if (rr < 0 || cc < 0 || cc >= COLS) continue;
+    const key = rr * COLS + cc;
+    if (state.mined && state.mined.has(key)) continue;
+    const t = state.tileAt(state.seed, rr, cc);
+    if (t !== T.ROCK && t !== T.HARDROCK && t !== T.ROCKFALL) continue;
+    rocks.push(key);
+  }
+  if (rocks.length === 0) {
+    events.push({ type: 'bombNoTarget' });
+    return events;
+  }
+  state.bombs--;
+  for (const key of rocks) state.mined.add(key);
+  events.push({ type: 'bombUse', count: rocks.length });
+  events.push({ type: 'bombClear', count: rocks.length });
   return events;
 }
 

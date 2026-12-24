@@ -82,7 +82,7 @@ function publishState() {
   if (!lastPayload) {
     lastPayload = { score: 0, depth: 0, chain: 0, alive: true, row: 0, col: 3 };
   }
-  publish({ t: 'state', pid: selfPid, country: selfCountry, colors: selfColors, score: lastPayload.score, depth: lastPayload.depth, chain: lastPayload.chain, alive: lastPayload.alive, row: lastPayload.row, col: lastPayload.col });
+      publish({ t: 'state', pid: selfPid, country: selfCountry, colors: selfColors, score: lastPayload.score, depth: lastPayload.depth, chain: lastPayload.chain, alive: lastPayload.alive, row: lastPayload.row, col: lastPayload.col, ghost: lastPayload.ghost });
 }
 
 function publishHello() {
@@ -115,7 +115,7 @@ function handleMsg(msg) {
   if (msg.t === 'state') {
     if (!remoteInfo) remoteInfo = { pid: msg.pid, country: msg.country, colors: msg.colors || null };
     else { remoteInfo.pid = msg.pid; remoteInfo.country = msg.country; if (msg.colors) remoteInfo.colors = msg.colors; }
-    remoteUpdate = { score: msg.score, depth: msg.depth, chain: msg.chain, alive: msg.alive, row: msg.row, col: msg.col, colors: msg.colors || (remoteInfo && remoteInfo.colors) || null };
+    remoteUpdate = { score: msg.score, depth: msg.depth, chain: msg.chain, alive: msg.alive, row: msg.row, col: msg.col, colors: msg.colors || (remoteInfo && remoteInfo.colors) || null, ghost: !!msg.ghost };
     // host: guest present -> publish hello (beacon handles repeats)
     if (role === 'host' && !roomSeed) {
       publishHello();
@@ -242,7 +242,7 @@ export function getRoom(roomId, pid) {
   }
   if (remoteInfo) {
     const ru = remoteUpdate || {};
-    members.push({ pid: remoteInfo.pid, country: remoteInfo.country, colors: ru.colors || remoteInfo.colors || null, score: ru.score || 0, depth: ru.depth || 0, chain: ru.chain || 0, alive: ru.alive !== false, row: ru.row || 0, col: ru.col || 3 });
+    members.push({ pid: remoteInfo.pid, country: remoteInfo.country, colors: ru.colors || remoteInfo.colors || null, score: ru.score || 0, depth: ru.depth || 0, chain: ru.chain || 0, alive: ru.alive !== false, row: ru.row || 0, col: ru.col || 3, ghost: !!ru.ghost });
   }
   return { room: { status: roomStatus, createdAt, startedAt: roomStartedAt, seed: roomSeed }, members, remoteLeft, connected };
 }

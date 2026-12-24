@@ -1,6 +1,6 @@
 import { CONFIG } from '../engine/config.js';
 import { dailySalt, dailySeed, dailyTwist } from '../engine/daily.js';
-import { createState, step, simulate, encodeMoves, decodeMoves, hasLegalMove, closeChain, magnetPull } from '../engine/engine.js';
+import { createState, step, simulate, encodeMoves, decodeMoves, hasLegalMove, closeChain, magnetPull, useBomb } from '../engine/engine.js';
 import { getTile, T, kindOf } from '../engine/gen.js';
 import { COUNTRY_BY_CODE } from '../engine/countries.js';
 import * as store from './store.js';
@@ -1042,7 +1042,34 @@ function updateItemStatus() {
   if (game && game.magnetUntil && now < game.magnetUntil) parts.push('🧲' + Math.ceil((game.magnetUntil - now) / 1000) + 's');
   if ((st.doublerCharges || 0) > 0) parts.push('×2:' + st.doublerCharges);
   if (game && game.state && game.state.fastUntil !== undefined && game.state.fastUntil > game.state.moves.length) { const taps = Math.floor((game.state.fastUntil - game.state.moves.length) / 2); parts.push('⚡' + taps); }
+  if ((st.bombs || 0) > 0) parts.push('💣' + st.bombs);
+  if (game && game.state && game.state.ghostUntil && game.state.ghostUntil > game.state.moves.length) parts.push('👻' + Math.ceil((game.state.ghostUntil - game.state.moves.length) / 2));
   el.textContent = parts.join(' ');
+}
+
+function updateBombButton() {
+  const btn = $('bombBtn');
+  if (!btn || !game || !game.state) { if (btn) btn.style.display = 'none'; return; }
+  const n = game.state.bombs || 0;
+  if (n > 0) { btn.style.display = ''; btn.textContent = '💣' + (n > 1 ? n : ''); }
+  else btn.style.display = 'none';
+}
+
+function useBombNow() {
+  if (!game || !game.state) return;
+  const wasGhost = !!(game.state.ghostUntil && game.state.ghostUntil > game.state.moves.length);
+  const ev = useBomb(game.state);
+  let noTarget = false;
+  for (const e of ev) {
+    if (e.type === 'bombNoTarget') { noTarget = true; try { renderer.notifyFloat('NEED ROCK', game.state.row, game.state.col, '#bfe7ff', 900); } catch {} }
+    if (e.type === 'bombClear') { try { ui.toast(i18n.t('toast.bombCleared', { n: e.count })); } catch {} ; try { renderer.notifyBlast(game.state.row, game.state.col); } catch {} ; try { renderer.notifyFloat('BOOM', game.state.row, game.state.col, '#ff8a3a', 900); } catch {} }
+  }
+  if (noTarget) {
+    try { renderer.notifyFloat('NEED ROCK', game.state.row, game.state.col, '#bfe7ff', 1200); } catch {}
+  }
+  try { ui.setHud({ score: game.state.score, energy: game.state.energy, maxEnergy: CONFIG.energyMax, flag: S.country || '', rank: null, chainLen: game.state.chain.len, chainColor: game.state.chain.color, depth: game.state.depth * CONFIG.metersPerRow }); } catch {}
+  updateItemStatus();
+  updateBombButton();
 }
 
 function applyMove(dir, auto = false) {
@@ -1076,6 +1103,7 @@ function applyMove(dir, auto = false) {
     return;
   }
   if (game.state.over) return;
+  const ghostBeforeMove = !!(game.state.ghostUntil && game.state.ghostUntil > game.state.moves.length);
   const before = { row: game.state.row, col: game.state.col };
   const ev = step(game.state, dir);
   if (!ev || ev.length === 0) return;
@@ -1149,7 +1177,8 @@ function applyMove(dir, auto = false) {
     if (e.type === 'magnetPulled') { try { ui.toast(i18n.t('toast.magnetPulled', { n: e.pts })); } catch {} ; try { renderer.notifyFloat('PULL +' + e.pts, game.state.row, game.state.col, '#bfe7ff', 900); } catch {} }
     if (e.type === 'doubler') { try { ui.toast(i18n.t('toast.doubler')); } catch {} ; try { audio.soundPickup(); } catch {} ; vibes.push(haptics.itemPickupPattern(false)); firstTimeHint('doubler', 'hint.doubler', game.state.row, game.state.col); }
     if (e.type === 'doubled') { try { renderer.notifyFloat('x2', game.state.row, game.state.col, '#bfe7ff', 700); } catch {} }
-    if (e.type === 'bomb') { try { game._cancelNextRockfall = true; } catch {} ; try { ui.toast(i18n.t('toast.bomb')); } catch {} ; try { audio.soundPickup(); } catch {} ; vibes.push(haptics.itemPickupPattern(false)); try { renderer.notifyShake(); } catch {} ; try { renderer.notifyBlast(game.state.row, game.state.col); } catch {} ; try { renderer.notifyFloat('BOOM', game.state.row, game.state.col, '#ff8a3a', 900); } catch {} ; firstTimeHint('bomb', 'hint.bomb', game.state.row, game.state.col); }
+    if (e.type === 'bomb') { try { ui.toast(i18n.t('toast.bomb')); } catch {} ; try { audio.soundPickup(); } catch {} ; vibes.push(haptics.itemPickupPattern(false)); try { renderer.notifyFloat('BOMB', game.state.row, game.state.col, '#ff8a3a', 900); } catch {} ; firstTimeHint('bomb', 'hint.bomb', game.state.row, game.state.col); }
+    if (e.type === 'ghost') { try { ui.toast(i18n.t('toast.ghost')); } catch {} ; try { audio.soundPickup(); } catch {} ; try { haptics.vibrate([12]); } catch {} ; vibes.push([12]); try { renderer.notifyFloat('GHOST', game.state.row, game.state.col, '#bfe7ff', 900); } catch {} ; firstTimeHint('ghost', 'hint.ghost', game.state.row, game.state.col); }
     if (e.type === 'bombClear') { try { ui.toast(i18n.t('toast.bombCleared', { n: e.count })); } catch {} ; try { renderer.notifyFloat('CLEARED ' + e.count, game.state.row, game.state.col, '#bfe7ff', 900); } catch {} }
     if (e.type === 'speedPick') { try { ui.toast(i18n.t('toast.speedPick')); } catch {} ; try { audio.soundPickup(); } catch {} ; vibes.push(haptics.itemPickupPattern(false)); try { renderer.notifyFloat('SPEED', game.state.row, game.state.col, '#bfe7ff', 900); } catch {} ; firstTimeHint('speedPick', 'hint.speedPick', game.state.row, game.state.col); }
     if (e.type === 'shield' || e.type === 'magnet' || e.type === 'doubler' || e.type === 'bomb' || e.type === 'speedPick') {
@@ -1192,6 +1221,8 @@ function applyMove(dir, auto = false) {
   if (ev.some((e) => e.type === 'blocked')) {
     // shake small
   }
+  const ghostAfterMove = !!(game.state.ghostUntil && game.state.ghostUntil > game.state.moves.length);
+  if (ghostBeforeMove && !ghostAfterMove) { try { haptics.vibrate([12]); } catch {} }
   // update hud
   ui.setHud({
     score: game.state.score,
@@ -1216,12 +1247,15 @@ function applyMove(dir, auto = false) {
     if (game && game.magnetUntil && now2 < game.magnetUntil) bits.push('Magnet ' + Math.ceil((game.magnetUntil - now2) / 1000) + 's');
     if ((st.doublerCharges || 0) > 0) bits.push('Doubler ' + st.doublerCharges);
     if (game && game.state && game.state.fastUntil !== undefined && game.state.fastUntil > game.state.moves.length) { const taps = Math.floor((game.state.fastUntil - game.state.moves.length) / 2); bits.push('Speed ' + taps); }
+    if ((st.bombs || 0) > 0) bits.push('Bomb ' + st.bombs);
+    if (game && game.state && game.state.ghostUntil && game.state.ghostUntil > game.state.moves.length) bits.push('Ghost ' + Math.ceil((game.state.ghostUntil - game.state.moves.length) / 2));
     itemStatus.textContent = bits.join(' · ');
   }
+  updateBombButton();
   // record move
   game.moves.push(dir);
   if (game.multiplayer && mpRoomId) {
-    net.mpUpdate({ roomId: mpRoomId, pid: S.pid, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, chain: game.state.chain.len, alive: !game.state.over, row: game.state.row, col: game.state.col }).catch(() => {});
+    net.mpUpdate({ roomId: mpRoomId, pid: S.pid, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, chain: game.state.chain.len, alive: !game.state.over, row: game.state.row, col: game.state.col, ghost: !!(game.state.ghostUntil && game.state.ghostUntil > game.state.moves.length) }).catch(() => {});
     updateRoomStrip();
   }
   if (game.tutorial) {
@@ -2455,6 +2489,12 @@ function resumeSavedRun() {
     game.attemptConsumed = game.moves.length > 0;
     mode = 'play';
     ui.showScreen('play');
+    const hudElR = document.querySelector('.hud');
+    if (hudElR) hudElR.style.display = '';
+    const chainElR = document.querySelector('.chainBarWrap');
+    if (chainElR) chainElR.style.display = '';
+    const lrbR = $('legendRunBtn');
+    if (lrbR) lrbR.style.display = 'none';
     renderer.setGame(game);
     renderer.playerVisual.row = game.state.row;
     renderer.playerVisual.col = game.state.col;
@@ -2679,6 +2719,10 @@ function boot() {
       persist();
     });
     soundBtn.innerHTML = S.mute ? ui.icon('soundOff', 16) : ui.icon('sound', 16);
+  }
+  const bombBtn = $('bombBtn');
+  if (bombBtn) {
+    bombBtn.addEventListener('click', () => { useBombNow(); });
   }
   const vibeBtn = $('vibeBtn');
   if (vibeBtn) {
