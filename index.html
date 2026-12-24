@@ -171,8 +171,6 @@ html,body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-sy
 .hud{background:rgba(14,10,8,0.9);border:1px solid #5a4533;border-radius:18px;box-shadow:var(--shadow);backdrop-filter:blur(8px)}
 .energyWrap{background:#1a120c;border-color:#5a4533}
 .energyBar{background:linear-gradient(90deg,#5ee39a 0%,#f5c518 60%,#ff6b5b 100%)}
-#goalBar{background:rgba(14,10,8,0.92);border:1px solid rgba(79,209,197,0.45);color:#7fe9dd;border-radius:14px}
-#twistBadge{background:rgba(255,107,91,0.16);border:1px solid rgba(255,107,91,0.4);color:#ff9a8f;border-radius:14px}
 .logo{color:#f7e7c6;text-shadow:0 4px 0 #5a3a1a,0 10px 24px rgba(0,0,0,.5)}
 .logoGem{color:var(--gold);text-shadow:0 0 20px rgba(245,197,24,.6),0 4px 0 #8a6200}
 #deadScore{color:var(--gold2);text-shadow:0 4px 0 #7a5a00,0 12px 24px rgba(0,0,0,.4)}
@@ -191,9 +189,6 @@ html,body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-sy
 </head>
 <body>
 <div id="app">
-  <div id="goalBar" style="position:fixed;top:40px;left:10px;z-index:5;padding:5px 9px;background:rgba(20,14,10,0.85);border:1px solid rgba(120,200,255,0.35);border-radius:999px;font-size:12px;font-weight:800;color:#9ad6ff;pointer-events:none;display:none;max-width:calc(100% - 20px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div>
-  <div id="twistBadge" style="position:fixed;top:6px;left:50%;transform:translateX(-50%);z-index:5;padding:4px 8px;background:rgba(228,87,46,.18);border:1px solid rgba(228,87,46,.35);border-radius:999px;font-size:16px;font-weight:800;color:#ff9a7a;pointer-events:none;display:none"></div>
-  <div id="zoneBanner" style="position:fixed;top:88px;left:50%;transform:translateX(-50%);z-index:6;padding:4px 12px;background:rgba(20,14,10,0.75);border:1px solid rgba(120,200,255,0.4);border-radius:999px;font-size:14px;font-weight:800;color:#bfe7ff;pointer-events:none;display:none;opacity:0;transition:opacity .5s ease;white-space:nowrap"></div>
   <canvas id="canvas"></canvas>
   <div class="hud">
     <div class="left">
@@ -220,7 +215,6 @@ html,body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-sy
       <div class="logo">VE<span class="logoGem">I</span>N</div>
       <div class="subtitle" data-i18n="home.hint">Dig smart. Chain gems. Beat your country.</div>
       <div class="homeMeta"><span id="homeMine">Mine #1</span><span class="dot">·</span><span id="homeTwist">Twist: rock storm</span></div>
-      <div class="rulesLine">Tap left or right to move. Tap the middle to dig. Same colour keeps the chain.</div>
     </div>
 
     <div class="homeArt" aria-hidden="true">

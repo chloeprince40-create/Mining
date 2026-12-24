@@ -1772,26 +1772,26 @@ export class Renderer {
       br(-m*0.62, -m*0.78, m*1.24, m*0.16, 4);
       ctx.strokeStyle = 'rgba(20,12,8,0.92)'; ctx.lineWidth = Math.max(1.5, T*0.04); ctx.stroke();
     } else if (hatStyle === 'bandana') {
-      // Tied bandana: low headband over the hair, a knot and two short tails.
-      const bg = ctx.createLinearGradient(-m*0.5, -m*0.78, m*0.5, -m*0.55);
+      // Folded bandana: triangle over the hair, knot and tails on one side.
+      const bg = ctx.createLinearGradient(-m*0.5, -m*0.9, m*0.5, -m*0.5);
       bg.addColorStop(0, helmet); bg.addColorStop(1, helmetDark);
       ctx.fillStyle = bg;
       ctx.beginPath();
-      if (ctx.roundRect) ctx.roundRect(-m*0.52, -m*0.78, m*1.04, m*0.2, 6);
-      else ctx.rect(-m*0.52, -m*0.78, m*1.04, m*0.2);
+      ctx.moveTo(-m*0.55, -m*0.58);
+      ctx.lineTo(0, -m*0.92);
+      ctx.lineTo(m*0.32, -m*0.58);
+      ctx.closePath();
       ctx.fill();
-      // knot
       ctx.fillStyle = helmetDark;
       ctx.beginPath();
-      if (ctx.roundRect) ctx.roundRect(-m*0.09, -m*0.82, m*0.18, m*0.28, 4);
-      else ctx.rect(-m*0.09, -m*0.82, m*0.18, m*0.28);
+      if (ctx.roundRect) ctx.roundRect(m*0.26, -m*0.72, m*0.2, m*0.34, 5);
+      else ctx.rect(m*0.26, -m*0.72, m*0.2, m*0.34);
       ctx.fill();
-      // two short tails
       ctx.strokeStyle = helmetDark; ctx.lineWidth = Math.max(2, T*0.05); ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(-m*0.02, -m*0.56); ctx.lineTo(-m*0.16, -m*0.42); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(m*0.02, -m*0.56); ctx.lineTo(m*0.16, -m*0.42); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(m*0.36, -m*0.46); ctx.lineTo(m*0.5, -m*0.3); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(m*0.4, -m*0.48); ctx.lineTo(m*0.56, -m*0.38); ctx.stroke();
       ctx.strokeStyle = 'rgba(20,12,8,0.92)'; ctx.lineWidth = Math.max(1.2, T*0.03);
-      ctx.beginPath(); ctx.moveTo(-m*0.52, -m*0.78); ctx.lineTo(m*0.52, -m*0.78); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-m*0.55, -m*0.58); ctx.lineTo(m*0.32, -m*0.58); ctx.stroke();
     } else {
       const hg = ctx.createLinearGradient(-m*0.4, -m*0.95, m*0.4, -m*0.5);
       hg.addColorStop(0,helmet); hg.addColorStop(1,helmetDark);
