@@ -23,10 +23,6 @@ let brokerIndex = 0;
 let topic = null;
 let lastPayload = null;
 let lastRemoteMsg = 0;
-let lastMsgType = null;
-let lastMsgPid = null;
-let publishCount = 0;
-let receiveCount = 0;
 let publishTimer = null;
 let heartbeatTimer = null;
 let helloTimer = null;
@@ -75,7 +71,6 @@ function topicFor(c) { return 'vein/mp/' + c; }
 
 function publish(obj) {
   if (!client || !connected || !topic) return;
-  publishCount++;
   try { client.publish(topic, JSON.stringify(obj), { qos: 0 }); } catch {}
 }
 
@@ -100,8 +95,6 @@ function publishHello() {
 
 function handleMsg(msg) {
   if (!msg || typeof msg !== 'object') return;
-  lastMsgType = msg.t || null;
-  lastMsgPid = msg.pid || null;
   if (msg.pid && msg.pid === selfPid) return; // ignore own (incl. echoed hello)
   lastRemoteMsg = Date.now();
   if (msg.t === 'host' && role === 'guest') {
@@ -152,7 +145,6 @@ function connectBroker() {
       if (done) return; done = true; clearTimeout(to);
       client = c;
       client.on('message', (t, payload) => {
-        receiveCount++;
         let m = null;
         try { m = JSON.parse(payload.toString()); } catch {}
         handleMsg(m);
@@ -276,11 +268,5 @@ export function getRole() { return role; }
 export function isConnected() { return connected; }
 export function getRoomStatus() { return roomStatus; }
 export function hasRemote() { return !!remoteInfo; }
-export function getLastMsg() { return { type: lastMsgType, pid: lastMsgPid }; }
-export function getPublishCount() { return publishCount; }
-export function getReceiveCount() { return receiveCount; }
-export function getBrokerIndex() { return brokerIndex; }
-export function getBrokerUrl() { return brokers[brokerIndex] || null; }
-export function getTopic() { return topic; }
 export function getRemoteLeft() { return remoteLeft; }
 export function getLastRemoteMsg() { return lastRemoteMsg; }
