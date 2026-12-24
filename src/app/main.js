@@ -1327,7 +1327,7 @@ function applyMove(dir, auto = false) {
       try { renderer.notifyFloat('+50 pts GEODE', game.state.row, game.state.col, '#gold', 900); } catch {}
       try { ui.toast('Geode treasure found!'); } catch {}
     }
-    if (e.type === 'battery') { try { audio.soundBattery(); } catch {} ; firstTimeHint('battery', 'hint.battery', game.state.row, game.state.col); }
+    if (e.type === 'battery') { try { audio.soundBattery(); } catch {} ; try { renderer.notifyFloat('+' + (CONFIG.batteryGain || 30), game.state.row, game.state.col, '#F5C518', 900); } catch {} ; firstTimeHint('battery', 'hint.battery', game.state.row, game.state.col); }
     if (e.type === 'milestone') {
       try { audio.soundGem(0, 5); } catch {}
       try { renderer.notifyFloat('+' + e.bonus + ' DEPTH BONUS', game.state.row, game.state.col, '#7dffb0', 1100); } catch {}
@@ -2395,11 +2395,11 @@ function openMinerPicker() {
   const stage = $('minerStage');
   if (stage) stage.innerHTML = '';
   const scvs = document.createElement('canvas');
-  scvs.width = 260; scvs.height = 190;
-  scvs.style.display = 'block'; scvs.style.margin = '0 auto';
+  scvs.width = 320; scvs.height = 240;
+  scvs.style.display = 'block'; scvs.style.margin = '8px auto';
   if (stage) stage.appendChild(scvs);
   const sr = new Renderer(scvs);
-  sr.T = 72; sr.cssW = 260; sr.cssH = 190; sr.camY = 0;
+  sr.T = 80; sr.cssW = 320; sr.cssH = 240; sr.camY = 0;
   let stageAnim = null;
   function refreshStage() {
     const ctx = scvs.getContext('2d');
@@ -2422,7 +2422,7 @@ function openMinerPicker() {
 
   const container = $('minerSwatches');
   container.innerHTML = '';
-  container.style.paddingBottom = '140px';
+  container.style.paddingBottom = '120px';
   const mkLabel = (txt) => { const d = document.createElement('div'); d.textContent = txt; d.style.fontSize = '13px'; d.style.fontWeight = '700'; d.style.color = '#f5e6c8'; d.style.margin = '10px 0 4px'; d.style.display = 'flex'; d.style.alignItems = 'center'; d.style.gap = '6px'; return d; };
   const mkRow = (items, selectedFn, onSelect, renderBtn) => {
     const row = document.createElement('div');
@@ -2460,7 +2460,7 @@ function openMinerPicker() {
       { v:'cap', icon:'🧢', t:'Cap' },
       { v:'bandana', icon:'🟥', t:'Bandana' },
     ];
-    container.appendChild(mkRow(hatStyles, (it)=>draft.hatStyle===it.v, (it)=>{ draft.hatStyle=it.v; }, (b,it)=>{ const col=draft.helmet||'#ffe06a'; const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'); svg.setAttribute('width','34'); svg.setAttribute('height','26'); svg.setAttribute('viewBox','0 0 34 26'); let inner=''; if(it.v==='hardhat'){ inner='<path d="M4 16 Q17 2 30 16 Z" fill="'+col+'"/><rect x="2" y="16" width="30" height="5" rx="2" fill="'+col+'" opacity=".85"/>'; } else if(it.v==='beanie'){ inner='<path d="M6 18 Q17 4 28 18 Z" fill="'+col+'"/><rect x="6" y="16" width="22" height="5" rx="2" fill="'+col+'" opacity=".7"/>'; } else if(it.v==='cap'){ inner='<path d="M7 18 Q17 6 27 18 Z" fill="'+col+'"/><rect x="2" y="18" width="30" height="4" rx="2" fill="'+col+'" opacity=".9"/>'; } else { inner='<rect x="6" y="14" width="22" height="6" rx="3" fill="'+col+'"/><rect x="14" y="12" width="6" height="10" rx="2" fill="'+col+'" opacity=".85"/><path d="M14 22 L11 26" stroke="'+col+'" stroke-width="2" stroke-linecap="round" fill="none"/><path d="M20 22 L23 26" stroke="'+col+'" stroke-width="2" stroke-linecap="round" fill="none"/>'; } svg.innerHTML=inner; b.appendChild(svg); const lbl=document.createElement('span'); lbl.textContent=it.t; b.appendChild(lbl); } ));
+    container.appendChild(mkRow(hatStyles, (it)=>draft.hatStyle===it.v, (it)=>{ draft.hatStyle=it.v; }, (b,it)=>{ const col=draft.helmet||'#ffe06a'; const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'); svg.setAttribute('width','34'); svg.setAttribute('height','26'); svg.setAttribute('viewBox','0 0 34 26'); let inner=''; if(it.v==='hardhat'){ inner='<path d="M4 16 Q17 2 30 16 Z" fill="'+col+'"/><rect x="2" y="16" width="30" height="5" rx="2" fill="'+col+'" opacity=".85"/>'; } else if(it.v==='beanie'){ inner='<path d="M6 18 Q17 4 28 18 Z" fill="'+col+'"/><rect x="6" y="16" width="22" height="5" rx="2" fill="'+col+'" opacity=".7"/>'; } else if(it.v==='cap'){ inner='<path d="M7 18 Q17 6 27 18 Z" fill="'+col+'"/><rect x="2" y="18" width="30" height="4" rx="2" fill="'+col+'" opacity=".9"/>'; } else { inner='<path d="M4 18 L17 6 L30 18 Z" fill="'+col+'" opacity=".95"/><path d="M4 18 L30 18" stroke="'+col+'" stroke-width="2"/><rect x="24" y="14" width="6" height="8" rx="2" fill="'+col+'" opacity=".85"/><path d="M27 22 L24 26" stroke="'+col+'" stroke-width="2" stroke-linecap="round" fill="none"/><path d="M28 22 L31 26" stroke="'+col+'" stroke-width="2" stroke-linecap="round" fill="none"/>'; } svg.innerHTML=inner; b.appendChild(svg); const lbl=document.createElement('span'); lbl.textContent=it.t; b.appendChild(lbl); } ));
     // Hat colour
     container.appendChild(mkLabel(i18n.t('miner.hatColor')));
     const hatCols = ['#ffe06a','#ff6b6b','#6bcfff','#7cff6b','#c084fc','#ff9f43','#ffffff','#2d2d2d'];

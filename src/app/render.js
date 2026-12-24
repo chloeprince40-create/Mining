@@ -1093,21 +1093,7 @@ export class Renderer {
           ctx.fillStyle = 'rgba(0,0,0,' + shade + ')';
           ctx.fillRect(x, y, T, T);
         }
-        // battery keeps its +20 badge; other tiles stay clean icons only
-        const mined = state.mined && state.mined.has(row * 7 + col);
-        if (!mined && tile === 4) {
-          const badgeFont = Math.max(11, Math.floor(T / 3.5));
-          ctx.font = 'bold ' + badgeFont + 'px system-ui';
-          const badge = '+' + (CONFIG.batteryGain || 0);
-          const bw = Math.ceil(badge.length * (badgeFont * 0.6)) + 4;
-          const bh = badgeFont + 3;
-          ctx.fillStyle = 'rgba(0,0,0,0.6)';
-          ctx.fillRect(x + T - bw - 2, y + T - bh - 2, bw, bh);
-          ctx.fillStyle = '#F5C518';
-          ctx.textAlign = 'right';
-          ctx.textBaseline = 'bottom';
-          ctx.fillText(badge, x + T - 4, y + T - 3);
-        }
+        // battery value is shown as a short float, not a tile badge, so it never covers nearby gems.
       }
     }
 
