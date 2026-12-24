@@ -273,3 +273,5 @@ export function isConnected() { return connected; }
 export function getRoomStatus() { return roomStatus; }
 export function hasRemote() { return !!remoteInfo; }
 export function getLastMsg() { return { type: lastMsgType, pid: lastMsgPid }; }
+export function getRemoteLeft() { return remoteLeft; }
+export function getLastRemoteMsg() { return lastRemoteMsg; }
