@@ -188,7 +188,7 @@ export async function createRoom(pid, country, colors) {
   publishTimer = setInterval(publishState, 100);
   // heartbeat check
   heartbeatTimer = setInterval(() => {
-    if (role === 'host' && remoteInfo && lastRemoteMsg && Date.now() - lastRemoteMsg > 5000) {
+    if (role === 'host' && remoteInfo && lastRemoteMsg && Date.now() - lastRemoteMsg > 20000) {
       if (!remoteLeft) { remoteLeft = true; connected = false; if (onLeaveCallback) try { onLeaveCallback(); } catch {} }
     }
   }, 1000);
@@ -226,7 +226,7 @@ export async function joinRoom(codeArg, pid, country, colors) {
     publishTimer = setInterval(publishState, 100);
     // heartbeat check
     heartbeatTimer = setInterval(() => {
-      if (role === 'guest' && lastRemoteMsg && Date.now() - lastRemoteMsg > 5000) {
+      if (role === 'guest' && lastRemoteMsg && Date.now() - lastRemoteMsg > 20000) {
         if (!remoteLeft) { remoteLeft = true; connected = false; if (onLeaveCallback) try { onLeaveCallback(); } catch {} }
       }
     }, 1000);
