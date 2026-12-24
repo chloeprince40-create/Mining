@@ -2607,6 +2607,11 @@ function resumeSavedRun() {
       tutorial: false,
       started: true,
       attemptConsumed: false,
+      darkTriggerDepth: darkmode.darkTriggerDepth(seed),
+      darkDurationMs: darkmode.darkDurationMs(seed),
+      darkTriggered: false,
+      darkUntil: 0,
+      lightUntil: 0,
     };
     // replay moves
     try {
@@ -2623,6 +2628,10 @@ function resumeSavedRun() {
       game.magnetPulls = pulls;
     } catch {}
     game.attemptConsumed = game.moves.length > 0;
+    if (!game.state.over && !game.darkTriggered && (game.state.depth * CONFIG.metersPerRow) >= (game.darkTriggerDepth || 0)) {
+      game.darkTriggered = true;
+      game.darkUntil = performance.now() + (game.darkDurationMs || darkmode.darkDurationMs(game.state.seed));
+    }
     mode = 'play';
     ui.showScreen('play');
     const hudElR = document.querySelector('.hud');
