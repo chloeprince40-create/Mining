@@ -150,10 +150,17 @@ function buildChunk(seed, k) {
 
   // Tutorial overrides (section 5).
   if (seed === TUTORIAL_SEED && k === 0) {
+    // a small vein of gems so the mine reads as full
+    base[1 * COLS + 2] = T.GEM0;
     base[1 * COLS + 3] = T.GEM0;
+    base[1 * COLS + 4] = T.GEM1;
+    base[2 * COLS + 2] = T.GEM0;
     base[2 * COLS + 3] = T.GEM0;
+    base[2 * COLS + 4] = T.GEM0;
+    base[3 * COLS + 2] = T.GEM1;
     base[3 * COLS + 3] = T.GEM0;
     base[3 * COLS + 4] = T.GEM1;
+    base[4 * COLS + 3] = T.BATTERY;
     base[4 * COLS + 4] = T.BATTERY;
   }
 

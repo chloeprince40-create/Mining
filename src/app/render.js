@@ -134,19 +134,29 @@ export class Renderer {
     {
       const c = off(Math.round(T * this.dpr), Math.round(T * this.dpr));
       const x = c.getContext('2d'); x.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-      x.fillStyle = '#1a120e';
+      const g = x.createLinearGradient(0, 0, T, T);
+      g.addColorStop(0, '#1e1612');
+      g.addColorStop(1, '#120c09');
+      x.fillStyle = g;
       x.fillRect(0, 0, T, T);
-      x.strokeStyle = 'rgba(255,255,255,0.06)';
+      // tunnel texture: horizontal strata + small rubble dots
+      x.strokeStyle = 'rgba(255,255,255,0.07)';
       x.lineWidth = 1;
-      x.strokeRect(0.5, 0.5, T - 1, T - 1);
-      x.strokeStyle = 'rgba(255,255,255,0.08)';
-      x.lineWidth = 1;
-      for (let i = 0; i < 3; i++) {
+      for (let i = 0; i < 4; i++) {
         x.beginPath();
-        x.moveTo(2, 3 + i * (T / 4));
-        x.lineTo(T - 2, 6 + i * (T / 4));
+        x.moveTo(1, 4 + i * (T / 4));
+        x.lineTo(T - 1, 7 + i * (T / 4));
         x.stroke();
       }
+      x.fillStyle = 'rgba(255,255,255,0.05)';
+      for (let i = 0; i < 6; i++) {
+        const px = (i * 13 + 3) % (T - 4);
+        const py = (i * 17 + 5) % (T - 4);
+        x.fillRect(px, py, 2, 2);
+      }
+      x.strokeStyle = 'rgba(0,0,0,0.5)';
+      x.lineWidth = 1;
+      x.strokeRect(0.5, 0.5, T - 1, T - 1);
       this.sprites.empty = c;
     }
     // rock: grey boulder with facets/cracks
@@ -1549,15 +1559,26 @@ export class Renderer {
           ctx.globalCompositeOperation = 'source-over';
           const phase = (elapsed % 3000) / 3000;
           const x = minerX + Math.sin(phase * Math.PI * 2) * T * 1.1;
-          const y = minerY - T * 0.15;
+          const y = minerY + T * 1.0;
           ctx.save();
           ctx.fillStyle = '#ffffff';
           ctx.strokeStyle = '#000000';
-          ctx.lineWidth = 5;
+          ctx.lineWidth = 4;
+          ctx.lineJoin = 'round';
+          // palm
           ctx.beginPath();
-          ctx.arc(x, y, 36, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
+          if (ctx.roundRect) ctx.roundRect(x - 26, y, 52, 34, 8);
+          else ctx.rect(x - 26, y, 52, 34);
+          ctx.fill(); ctx.stroke();
+          // index finger pointing up
+          ctx.beginPath();
+          if (ctx.roundRect) ctx.roundRect(x - 8, y - 40, 16, 44, 6);
+          else ctx.rect(x - 8, y - 40, 16, 44);
+          ctx.fill(); ctx.stroke();
+          // fingertip
+          ctx.beginPath();
+          ctx.arc(x, y - 40, 8, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
           ctx.restore();
           ctx.restore();
         }
