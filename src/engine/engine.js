@@ -392,6 +392,8 @@ export function decodeMoves(str) {
 
 export function hasLegalMove(state) {
   if (!state || state.over) return false;
+  const ghostActive = !!(state.ghostUntil && state.ghostUntil > state.moves.length);
+  if (ghostActive) return true;
   for (const d of [0, 1, 2]) {
     let nr = state.row, nc = state.col;
     if (d === 0) nc--;
