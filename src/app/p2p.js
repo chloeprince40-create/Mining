@@ -86,7 +86,7 @@ function publishState() {
 }
 
 function publishHello() {
-  if (!code || role !== 'host' || roomSeed || !remoteInfo) return;
+  if (!code || role !== 'host' || roomSeed) return;
   roomSeed = 'vein1|mp|' + code;
   roomStartedAt = Date.now() + 1500;
   roomStatus = 'playing';
@@ -172,6 +172,8 @@ export async function createRoom(pid, country, colors) {
   helloTimer = setInterval(() => {
     if (role === 'host' && !roomSeed) publishHello();
   }, 500);
+  // send the first hello right away so a joiner does not have to be seen first
+  setTimeout(publishHello, 50);
   // publish own state 10/s
   publishTimer = setInterval(publishState, 100);
   // heartbeat check

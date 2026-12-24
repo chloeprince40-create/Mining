@@ -988,7 +988,7 @@ async function handleMultiplayer() {
 
 async function handleJoinWithCode(codeArg) {
   if (!net.mpEnabled()) return;
-  const code = String(codeArg || '').trim();
+  const code = String(codeArg || '').trim().toUpperCase();
   if (!code) {
     const m = $('joinCodeMsg');
     if (m) m.textContent = 'Enter a code.';
