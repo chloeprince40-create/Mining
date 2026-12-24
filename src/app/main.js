@@ -18,7 +18,8 @@ import { initInput } from './input.js';
 const $ = ui.$;
 let S = store.load();
 let renderer = null;
-let game = null; // { state, practice, date, salt, moves, prevTunnel, tutorial, endedAt }
+let game = null;
+globalThis.__mpDebug = () => ({ role: p2p.getRole(), code: p2p.getCode(), connected: p2p.isConnected(), mpEnabled: net.mpEnabled() }); // { state, practice, date, salt, moves, prevTunnel, tutorial, endedAt }
 let latestSummary = null; // last verified score summary for the current run
 let updateReloading = false;
 let mpRoomId = null;
