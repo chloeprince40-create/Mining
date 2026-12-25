@@ -540,3 +540,9 @@ the last-5-second fade, candle light, red danger marks, and the small remaining-
 - The stale-room cleanup loop now tolerates per-statement failures.
 - The client (`src/app/net.js`) retries `mpJoin` (create or join) up to two times on a 5xx or network error. `handleMultiplayer` and `handleJoinWithCode` never overwrite a successful join with a later error, and show a clear message on `SERVER`.
 - Tests: added `unhandled worker errors return JSON SERVER 503` in `test/worker.test.js`.
+
+## Play with others from the dead screen (RUN OVER)
+
+- Pressing "Play with others" on the RUN OVER screen now resets leftover multiplayer state first: old room id, role, remote players, spectating and dead flags are cleared and old timers are cancelled, so the old room can no longer drive a new round.
+- `handleMultiplayer` then creates a fresh room and always shows the waiting screen with a new code; it no longer jumps straight into a mine.
+- RUN OVER card in multiplayer: the "Practice run · no try used" line is hidden; the country block is removed; player rows are labelled "You" and "Your friend" with country flag, score and depth, and dead players are marked "out of energy"; a winner line ("You won" / "Your friend won" / "Nobody won") is shown above the scores.
