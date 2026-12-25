@@ -61,6 +61,24 @@ async function postJson(url, body) {
   return data;
 }
 
+function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
+
+async function postJsonRetry(url, body, attempts = 2) {
+  let lastErr = null;
+  for (let i = 0; i <= attempts; i++) {
+    try {
+      return await postJson(url, body);
+    } catch (e) {
+      lastErr = e;
+      const status = (e && e.status) || 0;
+      const retryable = !status || status >= 500;
+      if (!retryable || i === attempts) throw e;
+      await sleep(250 * (i + 1));
+    }
+  }
+  throw lastErr;
+}
+
 export async function fetchConfig() {
   if (!backend) return null;
   try {
@@ -101,7 +119,7 @@ export async function mpJoin(payload) {
     if (payload && payload.code) return p2p.joinRoom(payload.code, payload.pid, payload.country, payload.colors);
     return p2p.createRoom(payload.pid, payload.country, payload.colors);
   }
-  return postJson(API.mpJoin, payload);
+  return postJsonRetry(API.mpJoin, payload, 2);
 }
 
 export async function mpRoom(roomId, pid) {
