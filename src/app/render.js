@@ -292,13 +292,7 @@ export class Renderer {
       const x = c.getContext('2d'); x.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
       const cx = T / 2, cy = T / 2;
       const g = gemDefs[i];
-      // glow
-      const glow = x.createRadialGradient(cx, cy, T * 0.1, cx, cy, T * 0.52);
-      glow.addColorStop(0, g.glow);
-      glow.addColorStop(1, 'rgba(0,0,0,0)');
-      x.fillStyle = glow;
-      x.fillRect(0, 0, T, T);
-      // shape
+      // shape (no glow, solid gem)
       x.beginPath();
       if (g.shape === 'ruby') {
         const r = T * 0.34, r2 = T * 0.17;
@@ -325,8 +319,8 @@ export class Renderer {
       fill.addColorStop(1, g.dark);
       x.fillStyle = fill;
       x.fill();
-      x.strokeStyle = 'rgba(255,255,255,0.9)';
-      x.lineWidth = 1.6;
+      x.strokeStyle = 'rgba(255,255,255,0.55)';
+      x.lineWidth = 1.2;
       x.stroke();
       // facets
       x.strokeStyle = 'rgba(255,255,255,0.35)';
@@ -335,10 +329,10 @@ export class Renderer {
       x.beginPath(); x.moveTo(cx - T * 0.24, cy); x.lineTo(cx + T * 0.24, cy); x.stroke();
       x.beginPath(); x.moveTo(cx - T * 0.16, cy - T * 0.16); x.lineTo(cx + T * 0.16, cy + T * 0.16); x.stroke();
       // sparkle
-      x.fillStyle = 'rgba(255,255,255,0.95)';
-      x.beginPath(); x.arc(cx - T * 0.12, cy - T * 0.14, T * 0.055, 0, Math.PI * 2); x.fill();
-      x.fillStyle = 'rgba(255,255,255,0.75)';
-      x.beginPath(); x.arc(cx + T * 0.1, cy - T * 0.04, T * 0.03, 0, Math.PI * 2); x.fill();
+      x.fillStyle = 'rgba(255,255,255,0.7)';
+      x.beginPath(); x.arc(cx - T * 0.12, cy - T * 0.14, T * 0.04, 0, Math.PI * 2); x.fill();
+      x.fillStyle = 'rgba(255,255,255,0.45)';
+      x.beginPath(); x.arc(cx + T * 0.1, cy - T * 0.04, T * 0.02, 0, Math.PI * 2); x.fill();
       this.sprites['gem' + i] = c;
     }
     // battery: battery shape with + terminal and charge level
@@ -908,8 +902,8 @@ export class Renderer {
         if ((tile === 5 || tile === 6) && chainColor >= 0 && gemColorFlash === chainColor && !(state.mined && state.mined.has(row*7+col))) {
           const cx = drawX + T/2, cy = drawY + T/2;
           const pulse = 0.5 + 0.5*Math.sin(now*0.012);
-          const gl = ctx.createRadialGradient(cx, cy, 2, cx, cy, T*0.5);
-          gl.addColorStop(0, 'rgba(255,255,255,' + (0.35*pulse) + ')');
+          const gl = ctx.createRadialGradient(cx, cy, 2, cx, cy, T*0.4);
+          gl.addColorStop(0, 'rgba(255,255,255,' + (0.18*pulse) + ')');
           gl.addColorStop(1, 'rgba(255,255,255,0)');
           ctx.fillStyle = gl;
           ctx.fillRect(drawX, drawY, T, T);
@@ -1188,8 +1182,8 @@ export class Renderer {
           const targetTile = TILE.GEM0 + game.state.chain.color;
           if (tile === targetTile) {
             const pulse = 0.5 + 0.5 * Math.sin(now / 180);
-            ctx.strokeStyle = 'rgba(180,220,255,' + (0.35 + 0.25 * pulse) + ')';
-            ctx.lineWidth = 1.5;
+            ctx.strokeStyle = 'rgba(180,220,255,' + (0.2 + 0.15 * pulse) + ')';
+            ctx.lineWidth = 1.2;
             ctx.strokeRect(x + 2, y + 2, T - 4, T - 4);
           }
         }

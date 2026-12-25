@@ -503,3 +503,10 @@ the last-5-second fade, candle light, red danger marks, and the small remaining-
 - A player who dies first stays on the shared board in spectate mode, with a "Waiting for the other player..." line, until the other player dies.
 - When both players are dead, the dead screen shows "Play with others" (starts a new multiplayer room) and "Home"; the solo retry button is hidden in multiplayer.
 - The multiplayer score strip now shows exactly two scores, one per player, with flag and colour dot. Country totals and the divider were removed.
+
+## Gem visuals (calmer, solid)
+
+- Removed the radial glow, bright halo and strong sparkle from gem sprites.
+- Gems now read by their solid faceted shape and colour, with a softer white edge and smaller highlight.
+- Reduced the chain-match pulse, highlight stroke and gem-chain flash so they stay subtle.
+- Colourblind shapes (star ruby, hexagon sapphire) and chain visuals remain unchanged.
