@@ -360,3 +360,11 @@ test('leave marks a waiting room abandoned', async () => {
   assert.equal(join.status, 404);
   assert.equal(join.data.error, 'NO_ROOM');
 });
+
+test('unhandled worker errors return JSON SERVER 503', async () => {
+  const env = { DB: { prepare() { throw new Error('boom'); } }, ENABLE_MP: '1' };
+  const res = await call(env, '/api/mp/join', { method: 'POST', body: { pid: PID_A, country: 'US' } });
+  assert.equal(res.status, 503);
+  assert.equal(res.data.ok, false);
+  assert.equal(res.data.error, 'SERVER');
+});

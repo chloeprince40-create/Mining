@@ -1182,11 +1182,14 @@ async function handleMultiplayer() {
     }
     startMpPolling();
   } catch (e) {
+    if (mpRoomId) return;
     const msg = (e && e.message) || '';
     let friendly = 'Cannot connect right now. Try again later.';
-    if (/BROKER_FAIL/i.test(msg)) friendly = i18n.t('mp.cannotConnect');
+    if (/BROKER_FAIL|SERVER|HTTP_5/i.test(msg)) friendly = i18n.t('mp.cannotConnect');
     const txt = $('mpWaitingText');
     if (txt) txt.textContent = friendly;
+    const tryBtn = $('mpTryAgainBtn');
+    if (tryBtn) tryBtn.style.display = '';
     // keep waiting screen with Cancel; no auto solo start
   }
   } finally {
@@ -1258,7 +1261,7 @@ async function handleJoinWithCode(codeArg) {
     if (/NO_ANSWER|NO_ROOM/i.test(msg)) friendly = i18n.t('mp.codeNotFound');
     else if (/ROOM_STARTED|ROOM_FULL|ROOM_CLOSED|ROOM_ABANDONED/i.test(msg)) friendly = 'This code is no longer waiting.';
     else if (/BAD_PID/i.test(msg)) friendly = 'Player id invalid.';
-    else if (/BROKER_FAIL/i.test(msg)) friendly = 'Cannot connect right now. Try again later.';
+    else if (/BROKER_FAIL|SERVER|HTTP_5/i.test(msg)) friendly = 'Cannot connect right now. Try again later.';
     else if (/NO_CODE/i.test(msg)) friendly = 'Enter a code.';
     else friendly = 'Join failed: ' + msg;
     showMpWaiting(true);

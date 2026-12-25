@@ -508,6 +508,7 @@ async function handleHealth(request, env) {
 }
 
 async function recordRoomResult(db, roomId, force = false, membersOverride = null) {
+  try {
   const room = await db.prepare('SELECT * FROM mp_rooms WHERE id = ?').bind(roomId).first();
   if (!room || room.result_recorded) return;
   if (room.status !== 'playing' && room.status !== 'finished') return;
@@ -547,9 +548,13 @@ async function recordRoomResult(db, roomId, force = false, membersOverride = nul
       .bind(winner).run();
   }
   await db.prepare('UPDATE mp_rooms SET result_recorded = 1 WHERE id = ?').bind(roomId).run();
+  } catch (e) {
+    console.error('recordRoomResult failed', e && e.message);
+  }
 }
 
 async function pruneMembers(db, roomId, now) {
+  try {
   const roomInfo = await db.prepare('SELECT status FROM mp_rooms WHERE id = ?').bind(roomId).first();
   const status = (roomInfo && roomInfo.status) || '';
   const staleMs = status === 'waiting' ? MP_WAITING_MEMBER_STALE_MS : MP_GRACE_MS;
@@ -573,9 +578,13 @@ async function pruneMembers(db, roomId, now) {
   } else if ((status === 'playing' || status === 'finished') && count === 0) {
     await db.prepare("UPDATE mp_rooms SET status = 'finished' WHERE id = ?").bind(roomId).run();
   }
+  } catch (e) {
+    console.error('pruneMembers failed', e && e.message);
+  }
 }
 
 async function maybeStartRoom(db, roomId, now) {
+  try {
   const room = await db.prepare('SELECT * FROM mp_rooms WHERE id = ?').bind(roomId).first();
   if (!room || room.status !== 'waiting') return;
   const cntRow = await db.prepare('SELECT COUNT(*) AS c FROM mp_members WHERE room_id = ?').bind(roomId).first();
@@ -585,6 +594,9 @@ async function maybeStartRoom(db, roomId, now) {
   if (start) {
     const startedAt = now + 3500;
     await db.prepare("UPDATE mp_rooms SET status = 'playing', started_at = ?, player_count = ? WHERE id = ?").bind(startedAt, count, roomId).run();
+  }
+  } catch (e) {
+    console.error('maybeStartRoom failed', e && e.message);
   }
 }
 
@@ -613,10 +625,16 @@ async function handleMpJoin(request, env) {
   const now = Date.now();
 
   // Drop waiting rooms whose host/member is stale or that are too old to reuse.
-  const staleRooms = await db.prepare("SELECT id FROM mp_rooms WHERE (status = 'waiting' OR status = 'abandoned') AND created_at < ?").bind(now - MP_WAITING_ROOM_MAX_AGE_MS).all();
+  let staleRooms = { results: [] };
+  try {
+    staleRooms = await db.prepare("SELECT id FROM mp_rooms WHERE (status = 'waiting' OR status = 'abandoned') AND created_at < ?").bind(now - MP_WAITING_ROOM_MAX_AGE_MS).all();
+  } catch (e) {
+    console.error('staleRooms query failed', e && e.message);
+    staleRooms = { results: [] };
+  }
   for (const r of staleRooms.results || []) {
-    await db.prepare('DELETE FROM mp_members WHERE room_id = ?').bind(r.id).run();
-    await db.prepare('DELETE FROM mp_rooms WHERE id = ?').bind(r.id).run();
+    try { await db.prepare('DELETE FROM mp_members WHERE room_id = ?').bind(r.id).run(); } catch (e) { console.error('prune members failed', e && e.message); }
+    try { await db.prepare('DELETE FROM mp_rooms WHERE id = ?').bind(r.id).run(); } catch (e) { console.error('prune room failed', e && e.message); }
   }
 
   const codeClean = typeof joinCode === 'string' ? joinCode.trim().toUpperCase().replace(/\s+/g, '') : '';
@@ -662,7 +680,20 @@ async function handleMpJoin(request, env) {
     await db.prepare("INSERT INTO mp_rooms (id, seed, code, status, created_at, player_count) VALUES (?, ?, ?, 'waiting', ?, 1)").bind(roomId, seed, code, now).run();
     await db.prepare('INSERT INTO mp_members (room_id, pid, country, joined_at, last_seen) VALUES (?, ?, ?, ?, ?)').bind(roomId, pid, countryClean, now, now).run();
   }
-  const r = await db.prepare('SELECT * FROM mp_rooms WHERE id = ?').bind(roomId).first();
+  let r = null;
+  try {
+    r = await db.prepare('SELECT * FROM mp_rooms WHERE id = ?').bind(roomId).first();
+  } catch (e) {
+    console.error('final room fetch failed', e && e.message);
+  }
+  if (!r) {
+    try {
+      r = await db.prepare('SELECT * FROM mp_rooms WHERE id = ?').bind(roomId).first();
+    } catch (e) {
+      console.error('final room fetch retry failed', e && e.message);
+    }
+  }
+  if (!r) return err('NOT_FOUND', 404);
   return json({ ok: true, roomId, seed: r.seed, code: r.code, status: r.status, startedAt: r.started_at, playerCount: r.player_count });
 }
 
@@ -784,45 +815,55 @@ async function handleMpRanking(request, env) {
 
 export default {
   async fetch(request, env, ctx) {
+    try {
     const url = new URL(request.url);
     if (url.pathname === '/api/score' && request.method === 'POST') {
-      return handleScore(request, env);
+      return await handleScore(request, env);
     }
     if (url.pathname === '/api/daily' && request.method === 'GET') {
-      return handleDaily(request, env);
+      return await handleDaily(request, env);
     }
     if (url.pathname === '/api/config' && request.method === 'GET') {
-      return handleConfig(request, env);
+      return await handleConfig(request, env);
     }
     if (url.pathname === '/api/event' && request.method === 'POST') {
-      return handleEvent(request, env);
+      return await handleEvent(request, env);
     }
     if (url.pathname === '/api/health' && request.method === 'GET') {
-      return handleHealth(request, env);
+      return await handleHealth(request, env);
     }
     if (url.pathname === '/api/country' && request.method === 'GET') {
       const c = countryFromRequest(request);
       return json({ ok: true, country: c, source: c ? 'edge' : null });
     }
     if (url.pathname === '/api/mp/join' && request.method === 'POST') {
-      return handleMpJoin(request, env);
+      return await handleMpJoin(request, env);
     }
     if (url.pathname === '/api/mp/room' && request.method === 'GET') {
-      return handleMpRoom(request, env);
+      return await handleMpRoom(request, env);
     }
     if (url.pathname === '/api/mp/update' && request.method === 'POST') {
-      return handleMpUpdate(request, env);
+      return await handleMpUpdate(request, env);
     }
     if ((url.pathname === '/api/mp/leave' || url.pathname === '/api/mp/abandon' || url.pathname === '/api/mp/cancel') && request.method === 'POST') {
-      return handleMpLeave(request, env);
+      return await handleMpLeave(request, env);
     }
     if (url.pathname === '/api/mp/ranking' && request.method === 'GET') {
-      return handleMpRanking(request, env);
+      return await handleMpRanking(request, env);
     }
     // static assets
     if (env.ASSETS) {
-      return env.ASSETS.fetch(request);
+      try {
+        return await env.ASSETS.fetch(request);
+      } catch (e) {
+        console.error('asset fetch failed', e && e.message);
+        return err('SERVER', 503);
+      }
     }
     return new Response('Not found', { status: 404, headers: SECURITY });
+    } catch (e) {
+      console.error('worker fetch failed', e && (e.stack || e.message));
+      return err('SERVER', 503);
+    }
   },
 };

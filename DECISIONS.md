@@ -532,3 +532,11 @@ the last-5-second fade, candle light, red danger marks, and the small remaining-
 - Joining a room that is already playing returns `ROOM_STARTED` (409) for a player who is not already a member, instead of `NO_ROOM`; the client shows "This code is no longer waiting."
 - Join requests are guarded against duplicate sends, and a successful join is not overwritten by a later error.
 - Tests cover fresh host rooms, stale member drop, old-room rejection, playing-room errors, rejoin, and leave abandonment.
+
+## Multiplayer Worker error handling (ruleVersion 66)
+
+- The Worker's `fetch` handler now wraps every route in try/catch and awaits each handler, so an unhandled exception returns `{ok:false,error:'SERVER'}` with status 503 as JSON instead of Cloudflare's HTML error page. The message is logged with `console.error`.
+- Unguarded statement results were hardened: `handleMpJoin`'s final room fetch is now null-checked with a single retry; `pruneMembers`, `maybeStartRoom`, and `recordRoomResult` are wrapped in try/catch so a transient D1 failure does not crash the request.
+- The stale-room cleanup loop now tolerates per-statement failures.
+- The client (`src/app/net.js`) retries `mpJoin` (create or join) up to two times on a 5xx or network error. `handleMultiplayer` and `handleJoinWithCode` never overwrite a successful join with a later error, and show a clear message on `SERVER`.
+- Tests: added `unhandled worker errors return JSON SERVER 503` in `test/worker.test.js`.
