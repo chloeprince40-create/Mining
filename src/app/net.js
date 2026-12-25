@@ -9,6 +9,7 @@ export const API = {
   mpJoin: '/api/mp/join',
   mpRoom: '/api/mp/room',
   mpUpdate: '/api/mp/update',
+  mpLeave: '/api/mp/leave',
   mpRanking: '/api/mp/ranking',
 };
 
@@ -31,8 +32,14 @@ export function applyConfig(cfg) {
 }
 
 export function mpEnabled() {
-  // Multiplayer works peer-to-peer on static hosts; backend feature flag is optional.
-  return p2p.mpEnabled() || (backend && !!features.mp);
+  // Use the server relay when the app is served by the worker.
+  if (backend) return !!features.mp;
+  // On a static host (GitHub Pages mirror), use the MQTT peer-to-peer path.
+  return p2p.mpEnabled();
+}
+
+export function relayEnabled() {
+  return backend && !!features.mp;
 }
 
 async function postJson(url, body) {
@@ -54,15 +61,37 @@ async function postJson(url, body) {
   return data;
 }
 
+function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
+
+async function postJsonRetry(url, body, attempts = 2) {
+  let lastErr = null;
+  for (let i = 0; i <= attempts; i++) {
+    try {
+      return await postJson(url, body);
+    } catch (e) {
+      lastErr = e;
+      const status = (e && e.status) || 0;
+      const retryable = !status || status >= 500;
+      if (!retryable || i === attempts) throw e;
+      await sleep(250 * (i + 1));
+    }
+  }
+  throw lastErr;
+}
+
 export async function fetchConfig() {
   if (!backend) return null;
   try {
     const res = await fetch(API.config, { cache: 'no-store' });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      backend = false;
+      return null;
+    }
     const data = await res.json();
     applyConfig(data);
     return data;
   } catch {
+    backend = false;
     return null;
   }
 }
@@ -86,16 +115,16 @@ export async function sendEvents(events, pid) {
 
 export async function mpJoin(payload) {
   if (!mpEnabled()) return { ok: false, offline: true, error: 'MP_DISABLED' };
-  if (p2p.mpEnabled()) {
+  if (!relayEnabled()) {
     if (payload && payload.code) return p2p.joinRoom(payload.code, payload.pid, payload.country, payload.colors);
     return p2p.createRoom(payload.pid, payload.country, payload.colors);
   }
-  return postJson(API.mpJoin, payload);
+  return postJsonRetry(API.mpJoin, payload, 2);
 }
 
 export async function mpRoom(roomId, pid) {
   if (!mpEnabled()) return null;
-  if (p2p.mpEnabled()) return p2p.getRoom(roomId, pid);
+  if (!relayEnabled()) return p2p.getRoom(roomId, pid);
   const res = await fetch(`${API.mpRoom}?roomId=${encodeURIComponent(roomId)}&pid=${encodeURIComponent(pid)}`, { cache: 'no-store' });
   if (!res.ok) throw new Error(`HTTP_${res.status}`);
   return res.json();
@@ -103,8 +132,29 @@ export async function mpRoom(roomId, pid) {
 
 export async function mpUpdate(payload) {
   if (!mpEnabled()) return { ok: false, offline: true, error: 'MP_DISABLED' };
-  if (p2p.mpEnabled()) return p2p.updateRoom(payload);
+  if (!relayEnabled()) return p2p.updateRoom(payload);
   return postJson(API.mpUpdate, payload);
+}
+
+export async function mpLeave(payload) {
+  if (!mpEnabled()) return { ok: false, offline: true, error: 'MP_DISABLED' };
+  if (!relayEnabled()) return { ok: true, offline: true };
+  try {
+    const res = await fetch(API.mpLeave, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(payload || {}),
+      keepalive: true,
+    });
+    let data = null;
+    try { data = await res.json(); } catch {}
+    if (!res.ok || !data || data.ok === false) {
+      return { ok: false, error: (data && data.error) || `HTTP_${res.status}` };
+    }
+    return data;
+  } catch (e) {
+    return { ok: false, error: (e && e.message) || 'NETWORK_ERROR' };
+  }
 }
 
 export async function mpRanking() {

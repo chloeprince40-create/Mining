@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { CONFIG } from '../src/engine/config.js';
 import { rng, h01 } from '../src/engine/rng.js';
 import { T, getTile, chunkCells, clearCache, TUTORIAL_SEED, isGem } from '../src/engine/gen.js';
-import { createState, step, simulate, encodeMoves, decodeMoves, multFor, resolveCaveIn, hasLegalMove, magnetPull } from '../src/engine/engine.js';
+import { createState, step, simulate, encodeMoves, decodeMoves, multFor, resolveCaveIn, hasLegalMove, magnetPull, useBomb } from '../src/engine/engine.js';
 import { dailySalt, dailySeed } from '../src/engine/daily.js';
 import { greedyRun } from '../src/engine/greedy.js';
 
@@ -23,11 +23,11 @@ test('RNG determinism and golden chunk hashes', () => {
   assert.equal(h01('vein1|test|0', 'g', 3, 4), h01('vein1|test|0', 'g', 3, 4));
 
   const golden = {
-    'vein1|2026-12-20|0': '00836438',
-    'vein1|2026-12-21|0': 'e31061e0',
-    'vein1|2027-01-01|0': '5e2ead4f',
-    'vein1|bal|0': 'c85d0aa7',
-    'vein1|tutorial|0': '6a0308b4',
+    'vein1|2026-12-20|0': '8412b7ec',
+    'vein1|2026-12-21|0': '63372747',
+    'vein1|2027-01-01|0': '8296434e',
+    'vein1|bal|0': 'b22d0356',
+    'vein1|tutorial|0': 'd28f1dc2',
   };
   for (const [seed, hash] of Object.entries(golden)) {
     clearCache();
@@ -57,7 +57,7 @@ test('worked example: straight-down gems build one chain and the run keeps going
     step(st, 2);
   }
   resolveCaveIn(st);
-  assert.equal(st.score, 229); // 179 gem points + 50 depth milestone bonus (50m,100m)
+  assert.equal(st.score, 299); // 179 gem points + 120 depth milestone bonus (50m,100m)
   assert.equal(st.longest, 12);
   assert.equal(st.depth, 20);
   assert.equal(st.over, false, 'no cave-in: only energy or being stuck ends a run');
@@ -80,7 +80,7 @@ test('worked example: two chains broken by rockfall', () => {
     step(st, 2);
   }
   resolveCaveIn(st);
-  assert.equal(st.score, 114); // 64 gem points + 50 depth milestone bonus (50m,100m)
+  assert.equal(st.score, 184); // 64 gem points + 120 depth milestone bonus (50m,100m)
   assert.equal(st.over, false);
   assert.equal(st.energy, CONFIG.energyStart - 20);
   assert.deepEqual(st.chains, [
@@ -211,7 +211,7 @@ test('rocks take multiple hits, cost energy per hit, and keep the miner in place
 });
 
 test('daily mines never emit cave-ins, events or removed tiles', () => {
-  const allowed = new Set([T.EMPTY, T.DIRT, T.ROCK, T.ROCKFALL, T.BATTERY, T.GEM0, T.GEM1, T.GEODE, T.HARDROCK, T.SHIELD, T.MAGNET, T.DOUBLER, T.BOMB, T.SPEEDPICK]);
+  const allowed = new Set([T.EMPTY, T.DIRT, T.ROCK, T.ROCKFALL, T.BATTERY, T.GEM0, T.GEM1, T.GEODE, T.HARDROCK, T.SHIELD, T.MAGNET, T.DOUBLER, T.BOMB, T.SPEEDPICK, T.GHOST, T.CANDLE]);
   for (const seed of ['vein1|2026-12-20|5', 'vein1|2026-12-21|13', 'vein1|2027-01-01|9']) {
     clearCache();
     const st = createState(seed);
@@ -283,6 +283,7 @@ test('hitting a rock with too little energy ends the run', () => {
   const ev = step(st, 2);
   assert.ok(ev.some((e) => e.type === 'end'));
   assert.equal(st.over, true);
+  assert.equal(st.energy, 0, 'energy is clamped to zero on death');
   assert.equal(st.row, 0, 'the miner never moves onto the rock');
 });
 
@@ -384,3 +385,93 @@ test('magnetPull pulls only the chain colour and scores like a gem', () => {
   assert.ok(!st.mined.has(0 * 7 + 2));
 });
 
+
+test('bomb: not consumed when no rock in range', () => {
+  const tileAt = (seed, row, col) => (row === 1 && col === 3 ? T.BOMB : T.DIRT);
+  const st = createState('bombnone', tileAt);
+  st.energy = 80;
+  step(st, 2); // collect bomb
+  assert.equal(st.bombs, 1);
+  const ev = useBomb(st);
+  assert.ok(ev.some((e) => e.type === 'bombNoTarget'));
+  assert.equal(st.bombs, 1, 'bomb stays armed');
+});
+
+test('bomb: consumed when rocks in range', () => {
+  const tileAt = (seed, row, col) => {
+    if (row === 1 && col === 3) return T.BOMB;
+    if (row === 2 && col === 3) return T.ROCK;
+    return T.DIRT;
+  };
+  const st = createState('bombrock', tileAt);
+  st.energy = 80;
+  step(st, 2); // collect bomb (miner at row1)
+  // move down next to rock
+  step(st, 2); // breaks? rock may take hits; ensure adjacent
+  // place bomb count reset not needed
+  st.bombs = 1;
+  const before = st.bombs;
+  const ev = useBomb(st);
+  assert.ok(ev.some((e) => e.type === 'bombClear'));
+  assert.equal(st.bombs, before - 1);
+});
+
+test('ghost: pass-through and zero energy', () => {
+  const tileAt = (seed, row, col) => (row === 1 && col === 3 ? T.GHOST : (row === 2 && col === 3 ? T.ROCK : T.DIRT));
+  const st = createState('ghostpass', tileAt);
+  st.energy = 50;
+  step(st, 2); // collect ghost
+  assert.ok(st.ghostUntil > st.moves.length);
+  const e0 = st.energy;
+  const hpBefore = st.rockHits.get(2 * 7 + 3) || 0;
+  // move into rock while ghost active
+  const ev = step(st, 2);
+  assert.ok(ev.some((e) => e.type === 'move'), 'miner passes through rock');
+  assert.equal(st.energy, e0, 'zero energy cost while ghost');
+  const hpAfter = st.rockHits.get(2 * 7 + 3) || 0;
+  assert.equal(hpAfter, hpBefore, 'rock hits unchanged');
+});
+
+function approachUnderRockfall(st) {
+  step(st, 0); // left to col 2
+  step(st, 2); // down
+  step(st, 2); // down
+  step(st, 2); // down to row 3, col 2
+}
+
+test('sand rock: overhead rockfall drops when miner moves under it', () => {
+  const tileAt = (seed, row, col) => (row === 2 && col === 3 ? T.ROCKFALL : T.DIRT);
+  const st = createState('sand', tileAt);
+  st.energy = 100;
+  approachUnderRockfall(st);
+  const eBefore = st.energy;
+  const ev = step(st, 1); // right to row 3, col 3, under the rockfall
+  assert.ok(ev.some((e) => e.type === 'rockFall'), 'drop event fired');
+  assert.equal(st.energy, eBefore - 6, 'move plus rockfall costs 6 energy');
+  assert.equal(st.tileAt(st.seed, 2, 3), T.ROCK, 'settles as a normal rock');
+});
+
+test('sand rock: shield blocks the drop damage', () => {
+  const tileAt = (seed, row, col) => (row === 2 && col === 3 ? T.ROCKFALL : T.DIRT);
+  const st = createState('sandshield', tileAt);
+  st.energy = 100;
+  st.shield = 1;
+  approachUnderRockfall(st);
+  const eBefore = st.energy;
+  step(st, 1);
+  assert.equal(st.energy, eBefore - 1, 'shield blocks drop but move costs 1');
+  assert.equal(st.shield, 0, 'shield consumed');
+  assert.equal(st.tileAt(st.seed, 2, 3), T.ROCK, 'rock still lands');
+});
+
+test('ghost keeps hasLegalMove true even when surrounded by rocks', () => {
+  const tileAt = (seed, row, col) => {
+    if (row === 0 && (col === 2 || col === 4)) return T.ROCK;
+    if (row === 1 && col === 3) return T.ROCK;
+    return T.DIRT;
+  };
+  const st = createState('ghostlegal', tileAt);
+  st.energy = 0;
+  st.ghostUntil = 100;
+  assert.equal(hasLegalMove(st), true);
+});

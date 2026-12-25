@@ -29,6 +29,16 @@ export function icon(name, size) {
     case 'depth': return svg('<path d="M12 3v18"/><path d="M8 17l4 4 4-4"/>');
     case 'streak': return svg('<path d="M12 2c3 4 6 7 6 11a6 6 0 0 1-12 0c0-2 1-4 2-6 1 2 2 3 3 3 0-3 0-5 1-8z"/>');
     case 'lock': return svg('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>');
+    case 'pause': return svg('<rect x="6" y="4" width="4" height="16" rx="1" fill="currentColor" stroke="none"/><rect x="14" y="4" width="4" height="16" rx="1" fill="currentColor" stroke="none"/>');
+    case 'bomb': return svg('<circle cx="12" cy="13" r="7"/><path d="M12 6v-2"/><path d="M14 4c1 0 2-1 2-2"/><path d="M9 4c0 1 1 2 2 2"/>');
+    case 'shield': return svg('<path d="M12 3l7 3v6c0 5-3.5 8-7 9-3.5-1-7-4-7-9V6l7-3z"/>');
+    case 'magnet': return svg('<path d="M6 3v8a6 6 0 0 0 12 0V3"/><path d="M6 3H4M18 3h2"/><path d="M6 11h-2M18 11h2"/>');
+    case 'speed': return svg('<path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z"/>');
+    case 'ghost': return svg('<path d="M6 20v-8a6 6 0 0 1 12 0v8l-2-2-2 2-2-2-2 2-2-2-2 2z"/><circle cx="10" cy="11" r="1" fill="currentColor" stroke="none"/><circle cx="14" cy="11" r="1" fill="currentColor" stroke="none"/>');
+    case 'crown': return svg('<path d="M3 18h18l-1-10-4 4-4-6-4 6-4-4-1 10z"/>');
+    case 'trophy': return svg('<path d="M7 4h10v4a5 5 0 0 1-5 5 5 5 0 0 1-5-5V4z"/><path d="M7 6H4a2 2 0 0 0 0 4h3M17 6h3a2 2 0 0 0 0 4h-3"/><path d="M10 13v3M14 13v3M8 19h8"/>');
+    case 'medal': return svg('<circle cx="12" cy="14" r="5"/><path d="M9 9l-2-6h10l-2 6"/>');
+    case 'tick': return svg('<polyline points="4,12 10,18 20,6"/>');
     case 'gem': return svg('<polygon points="12,3 20,12 12,21 4,12"/>');
     default: return svg('<circle cx="12" cy="12" r="3"/>');
   }

@@ -1,11 +1,15 @@
 import { CONFIG } from '../engine/config.js';
 import { dailySalt, dailySeed, dailyTwist } from '../engine/daily.js';
-import { createState, step, simulate, encodeMoves, decodeMoves, hasLegalMove, closeChain, magnetPull } from '../engine/engine.js';
+import { createState, step, simulate, encodeMoves, decodeMoves, hasLegalMove, closeChain, magnetPull, useBomb } from '../engine/engine.js';
 import { getTile, T, kindOf } from '../engine/gen.js';
 import { COUNTRY_BY_CODE } from '../engine/countries.js';
 import * as store from './store.js';
 import * as net from './net.js';
 import * as p2p from './p2p.js';
+import * as boardsync from './boardsync.js';
+import * as mpflow from './mpflow.js';
+import * as darkmode from './darkmode.js';
+import { rockfallThreat, pickRockfallCols } from './rockfall.js';
 import * as share from './share.js';
 import * as audio from './audio.js';
 import * as haptics from './haptics.js';
@@ -18,12 +22,17 @@ import { initInput } from './input.js';
 const $ = ui.$;
 let S = store.load();
 let renderer = null;
-let game = null; // { state, practice, date, salt, moves, prevTunnel, tutorial, endedAt }
+let game = null;
+const MP_PID = store.newPid(); // { state, practice, date, salt, moves, prevTunnel, tutorial, endedAt }
 let latestSummary = null; // last verified score summary for the current run
 let updateReloading = false;
 let mpRoomId = null;
+let mpRole = null;
+let mpSyncTimer = null;
 let mpPollTimer = null;
 let mpWaitingShown = false;
+let mpJoinCancelled = false;
+let mpJoinInFlight = false;
 let mode = 'home';
 let moveQueue = [];
 const _D = 'Now dig as deep as you can.';
@@ -66,11 +75,17 @@ function flagImg(code) {
   img.alt = c.toUpperCase();
   img.style.verticalAlign = 'middle';
   img.loading = 'lazy';
-  img.onerror = () => {
+        img.onerror = () => {
     const s = document.createElement('span');
     s.textContent = c.toUpperCase();
     s.style.fontSize = '9px';
     s.style.fontWeight = '700';
+    s.style.color = '#f6efe5';
+    s.style.background = 'rgba(20,14,10,0.85)';
+    s.style.border = '1px solid #5a4533';
+    s.style.borderRadius = '6px';
+    s.style.padding = '1px 4px';
+    s.style.display = 'inline-block';
     img.replaceWith(s);
   };
   return img;
@@ -269,7 +284,7 @@ function homeFromPause() {
   // stop timers/warnings/sounds
   try { pauseGame(); } catch {}
   // close multiplayer room with leave message
-  try { if (mpRoomId) { try { net.mpUpdate({ roomId: mpRoomId, pid: S.pid, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, chain: game.state.longest || 0, alive: false, row: game.state.row, col: game.state.col }); } catch {} } } catch {}
+  try { if (mpRoomId) { try { net.mpUpdate({ roomId: (game && game.roomId) || mpRoomId, pid: MP_PID, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, chain: game.state.longest || 0, alive: false, row: game.state.row, col: game.state.col, items: JSON.stringify({ colors: S.colors }) }); } catch {} } } catch {}
   const po = $('pauseOverlay'); if (po) po.classList.remove('active');
   goHome();
 }
@@ -296,42 +311,49 @@ function startLoop() {
     } catch (e) {
       noteRenderError(e);
     }
-    // Time-based magnet pulls: one chain-colour gem at a time while active.
+    // Magnet pulls: while active, pull every chain-colour gem in the 8 cells
+    // around the miner at once (and again whenever new ones come into range).
     try {
-      if (mode === 'play' && game && game.state && !game.state.over && !(game && game.paused) && game.magnetUntil) {
+      if (mode === 'play' && game && game.state && !game.state.over && !game.spectating && !game.selfDead && !game.mpDead && !(game && game.paused) && game.magnetUntil) {
         const now = performance.now();
         if (now < game.magnetUntil) {
-          if (!game.nextMagnetPullAt || now >= game.nextMagnetPullAt) {
-            const st = game.state;
-            if ((st.chain && st.chain.color) >= 0) {
-              let best = null, bestDist = 99;
-              for (let dr = -1; dr <= 1; dr++) {
-                for (let dc = -1; dc <= 1; dc++) {
-                  if (dr === 0 && dc === 0) continue;
-                  const rr = st.row + dr, cc = st.col + dc;
-                  if (rr < 0 || cc < 0 || cc >= (CONFIG.cols || 7)) continue;
-                  const key = rr * (CONFIG.cols || 7) + cc;
-                  if (st.mined && st.mined.has(key)) continue;
-                  const t2 = st.tileAt(st.seed, rr, cc);
-                  if (t2 !== (T.GEM0 + st.chain.color)) continue;
-                  const d = Math.abs(dr) + Math.abs(dc);
-                  if (d < bestDist) { bestDist = d; best = { r: rr, c: cc }; }
-                }
+          const st = game.state;
+          if ((st.chain && st.chain.color) >= 0) {
+            const targets = [];
+            for (let dr = -1; dr <= 1; dr++) {
+              for (let dc = -1; dc <= 1; dc++) {
+                if (dr === 0 && dc === 0) continue;
+                const rr = st.row + dr, cc = st.col + dc;
+                if (rr < 0 || cc < 0 || cc >= (CONFIG.cols || 7)) continue;
+                const key = rr * (CONFIG.cols || 7) + cc;
+                if (st.mined && st.mined.has(key)) continue;
+                const t2 = st.tileAt(st.seed, rr, cc);
+                if (t2 !== (T.GEM0 + st.chain.color)) continue;
+                targets.push({ r: rr, c: cc, d: Math.abs(dr) + Math.abs(dc) });
               }
-              if (best) {
-                const evs = magnetPull(st, best.r, best.c);
-                if (!game.magnetPulls) game.magnetPulls = [];
-                game.magnetPulls.push({ i: (game.moves || []).length, r: best.r, c: best.c });
+            }
+            if (targets.length > 0) {
+              targets.sort((a, b) => a.d - b.d || a.r - b.r || a.c - b.c);
+              const snapBefore = (game && game.multiplayer) ? boardSnapshot() : null;
+              if (!game.magnetPulls) game.magnetPulls = [];
+              for (const tg of targets) {
+                const evs = magnetPull(st, tg.r, tg.c);
+                game.magnetPulls.push({ i: (game.moves || []).length, r: tg.r, c: tg.c });
                 for (const e of evs) {
                   if (e.type === 'magnetPull') {
                     try { renderer.notifyScorePop(e.pts, e.row, e.col); } catch {}
                     try { renderer.notifyGem(e.row, e.col, st.chain.color, st.chain.len); } catch {}
+                    try { audio.soundGem(st.chain.color, st.chain.len); } catch {}
+                    try { haptics.magnetTickPattern(); } catch {}
                   }
                 }
-                try { ui.setHud({ score: st.score, energy: st.energy, maxEnergy: CONFIG.energyMax, flag: S.country || '', rank: null, chainLen: st.chain.len, chainColor: st.chain.color, depth: st.depth * CONFIG.metersPerRow }); } catch {}
+              }
+              if (snapBefore) { const snapAfter = boardSnapshot(); emitBoardDiff(snapBefore, snapAfter); }
+              try { ui.setHud({ score: st.score, energy: st.energy, maxEnergy: CONFIG.energyMax, flag: S.country || '', rank: null, chainLen: st.chain.len, chainColor: st.chain.color, depth: st.depth * CONFIG.metersPerRow }); } catch {}
+              if (game.multiplayer && mpRoomId) {
+                try { net.mpUpdate({ roomId: (game && game.roomId) || mpRoomId, pid: MP_PID, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, chain: game.state.chain.len, energy: game.state.energy, alive: !game.state.over, row: game.state.row, col: game.state.col, items: JSON.stringify({ bombs: game.state.bombs || 0, shield: game.state.shield || 0, doubler: game.state.doublerCharges || 0, colors: S.colors }) }).catch(() => {}); } catch {}
               }
             }
-            game.nextMagnetPullAt = now + 450;
           }
         } else {
           game.magnetUntil = 0;
@@ -341,12 +363,86 @@ function startLoop() {
     } catch (e) {
       noteRenderError(e);
     }
+    // Candle proximity pull: a candle within ~2 tiles is pulled to the miner and collected.
+    try {
+      if (mode === 'play' && game && game.state && !game.state.over && !(game && game.paused)) {
+        const st = game.state;
+        const now = performance.now();
+        const COLS = (CONFIG && CONFIG.cols) ? CONFIG.cols : 7;
+        if (!game.candlePull) {
+          let best = null, bestDist = 99;
+          for (let dr = -2; dr <= 2; dr++) {
+            for (let dc = -2; dc <= 2; dc++) {
+              if (dr === 0 && dc === 0) continue;
+              const rr = st.row + dr, cc = st.col + dc;
+              if (rr < 0 || cc < 0 || cc >= COLS) continue;
+              const key = rr * COLS + cc;
+              if (st.mined && st.mined.has(key)) continue;
+              let t2 = 0;
+              try { t2 = st.tileAt(st.seed, rr, cc); } catch { t2 = 0; }
+              if (t2 !== T.CANDLE) continue;
+              const d = Math.abs(dr) + Math.abs(dc);
+              if (d > 2) continue;
+              if (d < bestDist) { bestDist = d; best = { r: rr, c: cc }; }
+            }
+          }
+          if (best) game.candlePull = { r: best.r, c: best.c, start: now, duration: 360 };
+        } else {
+          const cp = game.candlePull;
+          const key = cp.r * COLS + cp.c;
+          if (st.mined && st.mined.has(key)) {
+            game.candlePull = null;
+          } else {
+            let stillCandle = false;
+            try { stillCandle = (st.tileAt(st.seed, cp.r, cp.c) === T.CANDLE); } catch { stillCandle = false; }
+            if (!stillCandle) { game.candlePull = null; }
+            else if (now - cp.start >= (cp.duration || 360)) {
+              const snapBefore = (game && game.multiplayer) ? boardSnapshot() : null;
+              if (!st.mined) st.mined = new Set();
+              st.mined.add(key);
+              const n = performance.now();
+              const base = darkmode.candleLightMs();
+              const extra = (game.lightUntil && n < game.lightUntil) ? 2000 : 0;
+              game.lightUntil = n + base + extra;
+              try { renderer.notifyFloat('+LIGHT', st.row, st.col, '#fff7c2', 900); } catch {}
+              if (snapBefore) { const snapAfter = boardSnapshot(); emitBoardDiff(snapBefore, snapAfter); }
+              try { audio.soundPickup(); } catch {}
+              game.candlePull = null;
+            }
+          }
+        }
+      }
+    } catch (e) { noteRenderError(e); }
+    try {
+      if (mode === 'play' && game && game.tutorial && game.tutorialStart && (performance.now() - game.tutorialStart) >= 6000 && !game.tutorialEnding) {
+        game.tutorialEnding = true;
+        S.tutorialDone = true;
+        // keep the same mine: just end tutorial mode, do not regenerate the board
+        game.tutorial = false;
+        game.tutorialStart = null;
+        try {
+          const tsk = $('tutorialSkip'); if (tsk) tsk.style.display = 'none';
+        } catch {}
+        try {
+          if (game.practice) {
+            S.run = { date: 'practice', salt: 0, practice: true, moves: '', seed: game.state.seed };
+          } else {
+            S.run = { date: game.date, salt: game.salt, practice: false, moves: '', seed: game.state.seed };
+          }
+        } catch {}
+        persist();
+        try { analytics.track('tutorial_complete'); } catch {}
+        setTimeout(() => { try { game.tutorialEnding = false; } catch {} }, 120);
+      }
+    } catch {}
     rafId = requestAnimationFrame(loop);
   };
   rafId = requestAnimationFrame(loop);
 }
 
 export { startLoop };
+export { rockfallThreat, pickRockfallCols } from './rockfall.js';
+if (typeof globalThis !== 'undefined') { globalThis.rockfallThreat = rockfallThreat; globalThis.pickRockfallCols = pickRockfallCols; }
 export function __setRenderer(r) { renderer = r; }
 export function __setGame(g) { game = g; }
 export function __setMode(m) { mode = m; }
@@ -361,10 +457,13 @@ if (typeof globalThis !== 'undefined') {
   globalThis.startLoop = startLoop;
   globalThis.__setRenderer = __setRenderer;
   globalThis.__setGame = __setGame;
+  globalThis.__getGame = () => game;
+  globalThis.__audioDebug = () => audio.audioDebug();
   globalThis.__setMode = __setMode;
   globalThis.__resetMoveQueue = __resetMoveQueue;
   globalThis.__getMoveQueue = __getMoveQueue;
   globalThis.__applyMove = __applyMove;
+
   globalThis.__onRunEnd = __onRunEnd;
   globalThis.__pauseGame = __pauseGame;
   globalThis.__resumeGame = __resumeGame;
@@ -584,7 +683,7 @@ function refreshHome() {
   const chainEl = $('homeStatChain');
   if (chainEl) chainEl.textContent = 'x' + String(rec.bestChain || 0);
   const streakBadge = $('homeStatStreak');
-  if (streakBadge) streakBadge.textContent = (S.streak && S.streak.n > 0) ? ('🔥' + S.streak.n) : '';
+  if (streakBadge) streakBadge.innerHTML = (S.streak && S.streak.n > 0) ? (ui.icon('streak', 14) + ' ' + S.streak.n) : '';
   const triesCount = $('triesCount');
   if (triesCount) triesCount.textContent = Math.max(0, CONFIG.maxAttempts - used) + '/' + CONFIG.maxAttempts;
   const noTries = $('noTriesMsg');
@@ -726,6 +825,14 @@ function startRun(practice) {
     persist();
   }
   latestSummary = null;
+  if (game) {
+    game.darkTriggerDepth = darkmode.darkTriggerDepth(game.state.seed);
+    game.darkNextDepthM = game.darkTriggerDepth;
+    game.darkDurationMs = darkmode.darkDurationMs(game.state.seed);
+    game.darkTriggered = false;
+    game.darkUntil = 0;
+    game.lightUntil = 0;
+  }
   analytics.track('run_start', { mode: practice ? 'practice' : 'daily' });
   mode = 'play';
   ui.showScreen('play');
@@ -797,6 +904,7 @@ function showMpWaiting(show) {
 }
 
 function cancelMp() {
+  mpJoinCancelled = true;
   try { p2p.sendBye(); } catch {}
   try { p2p.cancel(); } catch {}
   if (game && game._rockTimers) {
@@ -806,8 +914,19 @@ function cancelMp() {
     game.rockWarning = null;
   }
   if (mpPollTimer) { clearInterval(mpPollTimer); mpPollTimer = null; }
+  if (mpSyncTimer) { clearInterval(mpSyncTimer); mpSyncTimer = null; }
+  const leavingRoomId = mpRoomId;
+  const leavingRole = mpRole;
+  try { boardsync.disconnect(); } catch {}
+  if (leavingRoomId) {
+    try { net.mpLeave({ roomId: leavingRoomId, pid: MP_PID, role: leavingRole }); } catch {}
+  }
   mpRoomId = null;
+  mpRole = null;
+  const mpStatusEl = $('mpStatus'); if (mpStatusEl) mpStatusEl.style.display = 'none';
   showMpWaiting(false);
+  const submitBtn = $('joinCodeSubmit');
+  if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = 'Join'; }
   const tryBtn = $('mpTryAgainBtn');
   if (tryBtn) tryBtn.style.display = 'none';
   const joinOverlay = $('joinCodeOverlay');
@@ -816,36 +935,74 @@ function cancelMp() {
   if (rs) { rs.style.display = 'none'; rs.innerHTML = ''; }
 }
 
+function finishMpGame() {
+  try { game.spectating = false; } catch {}
+  try { game.selfDead = false; } catch {}
+  mode = 'dead';
+  try { stopLoop(); } catch {}
+  try { ui.showScreen('dead'); } catch {}
+  const hudEl = document.querySelector('.hud'); if (hudEl) hudEl.style.display = 'none';
+  const chainEl = document.querySelector('.chainBarWrap'); if (chainEl) chainEl.style.display = 'none';
+  const gl = $('goalLine'); if (gl) { gl.style.display = 'none'; gl.textContent = ''; }
+  const rs = $('roomStrip'); if (rs) rs.style.display = 'none';
+  const mpStatusEl = $('mpStatus'); if (mpStatusEl) mpStatusEl.style.display = 'none';
+  try { renderDeadCard(); } catch {}
+}
+
 function startMpPolling() {
   if (mpPollTimer) clearInterval(mpPollTimer);
   mpPollTimer = setInterval(async () => {
     if (!mpRoomId) return;
     try {
-      const data = await net.mpRoom(mpRoomId, S.pid);
+      const rid = (game && game.roomId) || mpRoomId;
+      if (!rid) return;
+      const data = await net.mpRoom(rid, MP_PID);
       if (data && data.remoteLeft) {
         try { cancelMp(); } catch {}
-        try { ui.toast('Other player left'); } catch {}
+        try { ui.toast(i18n.t('mp.otherLeft')); } catch {}
         try { goHome(); } catch {}
         return;
       }
       if (!data || !data.room) return;
       const room = data.room;
-      const members = data.members || [];
+      if ((room.status === 'abandoned' || room.status === 'finished') && mpWaitingShown) {
+        try { cancelMp(); } catch {}
+        try { goHome(); } catch {}
+        return;
+      }
+      const members = (data.members || []).map((m) => {
+        let colors = m.colors || null;
+        if (!colors && typeof m.items === 'string') { try { const it = JSON.parse(m.items); if (it && it.colors) colors = it.colors; } catch {} }
+        return { ...m, colors };
+      });
       // update remote players
       if (game && game.multiplayer) {
-        game.remotePlayers = members.filter((m) => m.pid !== S.pid);
+        game.remotePlayers = members.filter((m) => m.pid !== MP_PID);
         // update renderer remotePlayers
         if (renderer) renderer.remotePlayers = game.remotePlayers;
         if (mode === 'play') updateRoomStrip();
         if (mode === 'dead') renderRoomStandings();
+        // both dead -> show result screen
+        if ((game.spectating || game.selfDead) && game.remotePlayers.length && game.remotePlayers.every((rp) => !rp.alive)) {
+          finishMpGame();
+        }
       }
       // handle waiting fallback
       if (room.status === 'waiting' && mpWaitingShown) {
-        const age = Date.now() - room.createdAt;
+        if (mpRole === 'host' && mpflow.hostWaitTimedOut({ elapsedMs: Date.now() - (room.createdAt || Date.now()) })) {
+          try { cancelMp(); } catch {}
+          try { ui.toast('No one joined. Try again.'); } catch {}
+          try { goHome(); } catch {}
+          return;
+        }
         const count = members.length;
         const cntEl = $('mpWaitingCount');
         if (cntEl) cntEl.textContent = count + ' player' + (count === 1 ? '' : 's');
-        // Host waits for the joiner; no automatic solo start.
+        const hasRemote = net.relayEnabled() ? members.some((m) => m.pid !== MP_PID) : (p2p.hasRemote && p2p.hasRemote());
+        if (hasRemote) {
+          const t = $('mpWaitingText');
+          if (t) t.textContent = i18n.t('mp.connected');
+        }
       }
       // handle start
       if (room.status === 'playing' && room.startedAt) {
@@ -853,18 +1010,61 @@ function startMpPolling() {
           const ms = room.startedAt - Date.now();
           const txt = $('mpWaitingText');
           if (txt) {
-            if (ms > 0) txt.textContent = 'Starting in ' + Math.ceil(ms / 1000) + '...';
-            else txt.textContent = 'Go!';
+            if (ms > 0) txt.textContent = i18n.t('mp.startingIn', { n: Math.ceil(ms / 1000) });
+            else txt.textContent = i18n.t('mp.go');
           }
-          if (ms <= 0) {
+          const role = mpRole || p2p.getRole();
+          const hasRemote = net.relayEnabled() ? members.some((m) => m.pid !== MP_PID) : p2p.hasRemote();
+          const guestJoined = net.relayEnabled() ? hasRemote : p2p.hasGuestJoined();
+          const canStart = mpflow.canStartGame({ role, roomStatus: room.status, hasRemote, guestJoined, msUntilStart: ms });
+          if (ms <= 0 && canStart) {
             showMpWaiting(false);
             if (mpPollTimer) { clearInterval(mpPollTimer); mpPollTimer = null; }
             try { startMpGame(room.seed, mpRoomId); } catch (e) {}
+            startMpSync();
+          } else {
+          }
+          if (role === 'host' && ms <= 0 && !guestJoined && Date.now() - room.startedAt > mpflow.HOST_ACK_TIMEOUT_MS) {
+            cancelMp();
+            try { ui.toast(i18n.t('mp.codeNotFound')); } catch {}
+            goHome();
           }
         }
       }
     } catch (e) {}
-  }, 1000);
+  }, 2000);
+}
+
+function startMpSync() {
+  if (mpSyncTimer) clearInterval(mpSyncTimer);
+  mpSyncTimer = setInterval(async () => {
+    const rid = (game && game.roomId) || mpRoomId;
+    if (!rid || !game || !game.multiplayer) return;
+    try {
+      const data = await net.mpRoom(rid, MP_PID);
+      if (!data) return;
+      if (data.remoteLeft) {
+        try { cancelMp(); } catch {}
+        try { ui.toast(i18n.t('mp.otherLeft')); } catch {}
+        try { goHome(); } catch {}
+        return;
+      }
+      if (data.members) {
+        const members = (data.members || []).map((m) => {
+          let colors = m.colors || null;
+          if (!colors && typeof m.items === 'string') { try { const it = JSON.parse(m.items); if (it && it.colors) colors = it.colors; } catch {} }
+          return { ...m, colors };
+        });
+        game.remotePlayers = members.filter((m) => m.pid !== MP_PID);
+        if (renderer) renderer.remotePlayers = game.remotePlayers;
+        if (mode === 'play') updateRoomStrip();
+        if (mode === 'dead') renderRoomStandings();
+        if ((game.spectating || game.selfDead) && game.remotePlayers.length && game.remotePlayers.every((rp) => !rp.alive)) {
+          finishMpGame();
+        }
+      }
+    } catch (e) {}
+  }, 500);
 }
 
 function startMpGame(seed, roomId) {
@@ -882,6 +1082,12 @@ function startMpGame(seed, roomId) {
     multiplayer: true,
     roomId,
     remotePlayers: [],
+    darkTriggerDepth: darkmode.darkTriggerDepth(seed),
+    darkNextDepthM: darkmode.darkTriggerDepth(seed),
+    darkDurationMs: darkmode.darkDurationMs(seed),
+    darkTriggered: false,
+    darkUntil: 0,
+    lightUntil: 0,
   };
   mode = 'play';
   ui.showScreen('play');
@@ -897,6 +1103,7 @@ function startMpGame(seed, roomId) {
   renderer.remotePlayers = [];
   const rs = $('roomStrip');
   if (rs) rs.style.display = 'flex';
+  const ms0 = $('mpStatus'); if (ms0) ms0.style.display = 'none';
   updateRoomStrip();
   renderer.playerVisual.row = game.state.row;
   renderer.playerVisual.col = game.state.col;
@@ -914,6 +1121,7 @@ function startMpGame(seed, roomId) {
   game.rockWarning = null;
   game.rockWarnings = [];
   game._rockTimers = game._rockTimers || [];
+  try { boardsync.connect(roomId, mpRole || 'host', MP_PID); } catch {}
   startLoop();
   scheduleRockfall(9000);
   try { updateItemStatus(); } catch {}
@@ -922,6 +1130,10 @@ function startMpGame(seed, roomId) {
 }
 
 async function handleMultiplayer() {
+  if (mpJoinInFlight) return;
+  mpJoinInFlight = true;
+  try {
+  mpJoinCancelled = false;
   if (!net.mpEnabled()) return;
   if (!S.tutorialDone) {
     startTutorial();
@@ -930,36 +1142,37 @@ async function handleMultiplayer() {
   ensureAudio();
   showMpWaiting(true);
   const txt = $('mpWaitingText');
-  if (txt) txt.textContent = 'Looking for players...';
+  if (txt) txt.textContent = i18n.t('mp.waiting');
   const cntEl = $('mpWaitingCount');
   if (cntEl) cntEl.textContent = '';
   try {
-    const res = await net.mpJoin({ pid: S.pid, country: S.country, colors: S.colors });
+    const res = await net.mpJoin({ pid: MP_PID, country: S.country, colors: S.colors });
     if (!res || !res.ok) { cancelMp(); goHome(); return; }
     mpRoomId = res.roomId;
+    mpRole = 'host';
     if (res.code) {
       const txt = $('mpWaitingText');
       if (txt) {
         txt.innerHTML = '';
         const lab = document.createElement('div');
-        lab.textContent = 'Share code';
+        lab.textContent = i18n.t('mp.shareCode');
         lab.style.fontSize = '14px';
         lab.style.opacity = '0.7';
         txt.appendChild(lab);
         const codeEl = document.createElement('div');
         codeEl.textContent = res.code;
-        codeEl.style.fontSize = '40px';
-        codeEl.style.letterSpacing = '8px';
+        codeEl.style.fontSize = '48px';
+        codeEl.style.letterSpacing = '10px';
         codeEl.style.fontWeight = '800';
         codeEl.style.margin = '8px 0';
         txt.appendChild(codeEl);
         const copyBtn = document.createElement('button');
         copyBtn.className = 'btn';
-        copyBtn.textContent = 'Copy';
+        copyBtn.textContent = i18n.t('mp.copy');
         copyBtn.addEventListener('click', async () => {
           try {
             await navigator.clipboard.writeText(res.code);
-            ui.toast('Copied');
+            ui.toast(i18n.t('mp.copied'));
           } catch {
             ui.toast(res.code);
           }
@@ -969,56 +1182,101 @@ async function handleMultiplayer() {
     }
     startMpPolling();
   } catch (e) {
+    if (mpRoomId) return;
     const msg = (e && e.message) || '';
     let friendly = 'Cannot connect right now. Try again later.';
-    if (/BROKER_FAIL/i.test(msg)) friendly = 'Cannot connect right now. Try again later.';
+    if (/BROKER_FAIL|SERVER|HTTP_5/i.test(msg)) friendly = i18n.t('mp.cannotConnect');
     const txt = $('mpWaitingText');
     if (txt) txt.textContent = friendly;
+    const tryBtn = $('mpTryAgainBtn');
+    if (tryBtn) tryBtn.style.display = '';
     // keep waiting screen with Cancel; no auto solo start
+  }
+  } finally {
+    mpJoinInFlight = false;
   }
 }
 
 async function handleJoinWithCode(codeArg) {
+  if (mpJoinInFlight) return;
+  mpJoinInFlight = true;
+  try {
+  mpJoinCancelled = false;
   if (!net.mpEnabled()) return;
-  const code = String(codeArg || '').trim();
+  const code = String(codeArg || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
   if (!code) {
     const m = $('joinCodeMsg');
-    if (m) m.textContent = 'Enter a code.';
+    if (m) m.textContent = i18n.t('mp.enterCode');
     return;
   }
   ensureAudio();
+  let joined = false;
+  const submitBtn = $('joinCodeSubmit');
+  if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Joining...'; }
   showMpWaiting(true);
   const txt = $('mpWaitingText');
-  if (txt) txt.textContent = 'Joining...';
+      if (txt) txt.textContent = i18n.t('mp.connecting');
   const cntEl = $('mpWaitingCount');
   if (cntEl) cntEl.textContent = '';
+  let res = null;
+  const joinAttempt = async () => {
+    if (mpJoinCancelled) throw new Error('JOIN_CANCELLED');
+    return net.mpJoin({ pid: MP_PID, country: S.country, code, colors: S.colors });
+  };
+  const withWatchdog = async () => {
+    let timer = null;
+    const timeout = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error('JOIN_TIMEOUT')), mpflow.JOIN_WATCHDOG_MS);
+    });
+    try {
+      return await Promise.race([joinAttempt(), timeout]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  };
   try {
-    const res = await net.mpJoin({ pid: S.pid, country: S.country, code, colors: S.colors });
+    res = await withWatchdog();
+    if (mpJoinCancelled) return;
     if (!res || !res.ok) throw new Error((res && res.error) || 'JOIN_FAILED');
+    joined = true;
     mpRoomId = res.roomId;
+    mpRole = 'guest';
+    const btn = $('joinCodeSubmit');
+    if (btn) { btn.disabled = false; btn.textContent = 'Join'; }
     const overlay = $('joinCodeOverlay');
     if (overlay) overlay.classList.remove('active');
     startMpPolling();
     if (res.status === 'playing' && res.startedAt) {
       const ms = res.startedAt - Date.now();
-      if (txt) txt.textContent = ms > 0 ? 'Starting in ' + Math.ceil(ms / 1000) + '...' : 'Go!';
+      if (txt) txt.textContent = ms > 0 ? i18n.t('mp.startingIn', { n: Math.ceil(ms / 1000) }) : i18n.t('mp.go');
     }
   } catch (e) {
+    if (mpJoinCancelled) return;
+    if (joined || mpRoomId) return;
     cancelMp();
+    const btn = $('joinCodeSubmit');
+    if (btn) { btn.disabled = false; btn.textContent = 'Join'; }
     const msg = (e && e.message) || 'JOIN_FAILED';
-    let friendly = 'Join failed.';
-    if (/NO_ANSWER|NO_ROOM/i.test(msg)) friendly = 'Code not found. Check the code and try again.';
+    let friendly = i18n.t('mp.joinFailed');
+    if (/NO_ANSWER|NO_ROOM/i.test(msg)) friendly = i18n.t('mp.codeNotFound');
+    else if (/ROOM_STARTED|ROOM_FULL|ROOM_CLOSED|ROOM_ABANDONED/i.test(msg)) friendly = 'This code is no longer waiting.';
     else if (/BAD_PID/i.test(msg)) friendly = 'Player id invalid.';
-    else if (/BROKER_FAIL/i.test(msg)) friendly = 'Cannot connect right now. Try again later.';
+    else if (/BROKER_FAIL|SERVER|HTTP_5/i.test(msg)) friendly = 'Cannot connect right now. Try again later.';
     else if (/NO_CODE/i.test(msg)) friendly = 'Enter a code.';
     else friendly = 'Join failed: ' + msg;
     showMpWaiting(true);
     const txt2 = $('mpWaitingText');
     if (txt2) txt2.textContent = friendly;
-    const tryBtn = $('mpTryAgainBtn');
+        const tryBtn = $('mpTryAgainBtn');
     if (tryBtn) tryBtn.style.display = '';
   }
+  } finally {
+    mpJoinInFlight = false;
+  }
 }
+
+
+
 
 function showZoneBanner(name) {
   ui.toast('New zone: ' + name);
@@ -1037,16 +1295,180 @@ function updateItemStatus() {
   if (!el || !game || !game.state) return;
   const st = game.state;
   const parts = [];
-  if ((st.shield || 0) > 0) parts.push('🛡' + st.shield);
+  if ((st.shield || 0) > 0) parts.push(ui.icon('shield', 14) + st.shield);
   const now = (typeof performance !== 'undefined') ? performance.now() : 0;
-  if (game && game.magnetUntil && now < game.magnetUntil) parts.push('🧲' + Math.ceil((game.magnetUntil - now) / 1000) + 's');
+  if (game && game.magnetUntil && now < game.magnetUntil) parts.push(ui.icon('magnet', 14) + Math.ceil((game.magnetUntil - now) / 1000) + 's');
   if ((st.doublerCharges || 0) > 0) parts.push('×2:' + st.doublerCharges);
-  if (game && game.state && game.state.fastUntil !== undefined && game.state.fastUntil > game.state.moves.length) { const taps = Math.floor((game.state.fastUntil - game.state.moves.length) / 2); parts.push('⚡' + taps); }
-  el.textContent = parts.join(' ');
+  if (game && game.state && game.state.fastUntil !== undefined && game.state.fastUntil > game.state.moves.length) { const taps = Math.floor((game.state.fastUntil - game.state.moves.length) / 2); parts.push(ui.icon('speed', 14) + taps); }
+  if ((st.bombs || 0) > 0) parts.push(ui.icon('bomb', 14) + st.bombs);
+  if (game && game.state && game.state.ghostUntil && game.state.ghostUntil > game.state.moves.length) parts.push(ui.icon('ghost', 14) + Math.ceil((game.state.ghostUntil - game.state.moves.length) / 2));
+  el.innerHTML = parts.join(' ');
 }
+
+function updateBombButton() {
+  const btn = $('bombBtn');
+  if (!btn || !game || !game.state) { if (btn) btn.style.display = 'none'; return; }
+  const n = game.state.bombs || 0;
+  if (n > 0) { btn.style.display = ''; btn.innerHTML = ui.icon('bomb', 18) + ' ' + n; }
+  else btn.style.display = 'none';
+}
+
+function useBombNow() {
+  if (!game || !game.state) return;
+  const wasGhost = !!(game.state.ghostUntil && game.state.ghostUntil > game.state.moves.length);
+  const boardBefore = (game && game.multiplayer) ? boardSnapshot() : null;
+  const ev = useBomb(game.state);
+  let noTarget = false;
+  for (const e of ev) {
+    if (e.type === 'bombNoTarget') { noTarget = true; try { renderer.notifyFloat('NEED ROCK', game.state.row, game.state.col, '#bfe7ff', 900); } catch {} }
+    if (e.type === 'bombClear') { try { ui.toast(i18n.t('toast.bombCleared', { n: e.count })); } catch {} ; try { renderer.notifyBlast(game.state.row, game.state.col); } catch {} ; try { renderer.notifyFloat('BOOM', game.state.row, game.state.col, '#ff8a3a', 900); } catch {} }
+  }
+  if (noTarget) {
+    try { renderer.notifyFloat('NEED ROCK', game.state.row, game.state.col, '#bfe7ff', 1200); } catch {}
+  }
+  try { ui.setHud({ score: game.state.score, energy: game.state.energy, maxEnergy: CONFIG.energyMax, flag: S.country || '', rank: null, chainLen: game.state.chain.len, chainColor: game.state.chain.color, depth: game.state.depth * CONFIG.metersPerRow }); } catch {}
+  if (boardBefore) {
+    const boardAfter = boardSnapshot();
+    emitBoardDiff(boardBefore, boardAfter);
+    boardsync.emit({ type: 'bomb', r: game.state.row, c: game.state.col });
+  }
+  updateItemStatus();
+  updateBombButton();
+}
+
+function boardSnapshot() {
+  if (!game || !game.state) return null;
+  const st = game.state;
+  return {
+    mined: Array.from(st.mined || []),
+    rockHits: Array.from((st.rockHits || new Map()).entries()),
+    cracks: JSON.stringify(st.cracks || []),
+    settled: Array.from(st.settledRocks || []),
+    darkTriggered: !!(game.darkTriggered),
+    darkUntil: game.darkUntil || 0,
+    lightUntil: game.lightUntil || 0,
+  };
+}
+
+function emitBoardDiff(before, after) {
+  if (!game || !game.multiplayer || !before || !after) return;
+  const bs = new Set(before.mined);
+  for (const k of after.mined) {
+    if (!bs.has(k)) boardsync.emit({ type: 'mine', r: Math.floor(k / (CONFIG.cols || 7)), c: k % (CONFIG.cols || 7) });
+  }
+  const brh = new Map(before.rockHits);
+  const arh = new Map(after.rockHits);
+  for (const [k, hits] of arh) {
+    if (brh.get(k) !== hits) boardsync.emit({ type: 'rockHit', r: Math.floor(k / (CONFIG.cols || 7)), c: k % (CONFIG.cols || 7), hits });
+  }
+  const bc = JSON.parse(before.cracks || '[]');
+  const ac = JSON.parse(after.cracks || '[]');
+  for (const cr of ac) {
+    if (!bc.some((b) => b.row === cr.row && b.col === cr.col && b.move === cr.move && b.k === cr.k)) {
+      boardsync.emit({ type: 'crack', r: cr.row, c: cr.col, move: cr.move, k: cr.k });
+    }
+  }
+  for (const cr of bc) {
+    if (!ac.some((a) => a.row === cr.row && a.col === cr.col && a.move === cr.move && a.k === cr.k)) {
+      boardsync.emit({ type: 'crackRemove', r: cr.row, c: cr.col });
+    }
+  }
+  const bset = new Set(before.settled);
+  for (const k of after.settled) {
+    if (!bset.has(k)) {
+      const row = Math.floor(k / (CONFIG.cols || 7));
+      const col = k % (CONFIG.cols || 7);
+      boardsync.emit({ type: 'rockFall', fromRow: row, toRow: row + 1, col });
+    }
+  }
+  if (!before.darkUntil && after.darkUntil) boardsync.emit({ type: 'darkStart', duration: Math.max(0, (after.darkUntil || 0) - performance.now()) });
+  if (before.darkUntil && !after.darkUntil) boardsync.emit({ type: 'darkEnd' });
+  if (after.lightUntil > before.lightUntil) boardsync.emit({ type: 'light', duration: Math.max(0, (after.lightUntil || 0) - performance.now()) });
+}
+
+function applyRemoteBoardOp(op) {
+  if (!game || !game.state || !op) return;
+  const st = game.state;
+  const COLS = CONFIG.cols || 7;
+  if (op.type === 'look') {
+    if (game.remotePlayers) {
+      for (const rp of game.remotePlayers) {
+        if (!rp || (op.pid && rp.pid && rp.pid !== op.pid)) continue;
+        rp.colors = op.colors;
+      }
+    }
+    if (renderer && renderer.remotePlayers) {
+      for (const rp of renderer.remotePlayers) {
+        if (!rp || (op.pid && rp.pid && rp.pid !== op.pid)) continue;
+        rp.colors = op.colors;
+      }
+    }
+    return;
+  }
+  if (op.type === 'mine') {
+    const key = op.r * COLS + op.c;
+    if (!st.mined) st.mined = new Set();
+    const tile = (st.mined && st.mined.has(key)) ? T.EMPTY : st.tileAt(st.seed, op.r, op.c);
+    st.mined.add(key);
+    if (st.rockHits) st.rockHits.delete(key);
+    if (Array.isArray(st.cracks)) st.cracks = st.cracks.filter((c) => (c.row * COLS + c.col) !== key);
+    if (st.settledRocks) st.settledRocks.delete(key);
+    try {
+      if (T.isGem ? false : false) {}
+    } catch {}
+    try {
+      if (tile === T.GEM0 || tile === T.GEM1) audio.soundGem(tile - T.GEM0, 0);
+      else if (tile === T.BATTERY) audio.soundBattery();
+      else if (tile === T.ROCK || tile === T.HARDROCK || tile === T.ROCKFALL) audio.soundRock();
+      else audio.soundDirt();
+    } catch {}
+    try {
+      if (tile === T.GEM0 || tile === T.GEM1) renderer.notifyGem(op.r, op.c, tile - T.GEM0, 0);
+      renderer.notifyScorePop(0, op.r, op.c);
+    } catch {}
+  } else if (op.type === 'rockHit') {
+    const key = op.r * COLS + op.c;
+    if (!st.rockHits) st.rockHits = new Map();
+    if (!(st.mined && st.mined.has(key))) {
+      st.rockHits.set(key, op.hits);
+      try { audio.soundRock(); } catch {}
+    }
+  } else if (op.type === 'crack') {
+    if (!Array.isArray(st.cracks)) st.cracks = [];
+    if (!st.cracks.some((c) => c.row === op.r && c.col === op.c)) {
+      st.cracks.push({ row: op.r, col: op.c, move: op.move, k: op.k });
+    }
+  } else if (op.type === 'crackRemove') {
+    if (Array.isArray(st.cracks)) st.cracks = st.cracks.filter((c) => !(c.row === op.r && c.col === op.c));
+  } else if (op.type === 'rockFall') {
+    const key = op.fromRow * COLS + op.col;
+    if (!st.settledRocks) st.settledRocks = new Set();
+    st.settledRocks.add(key);
+    if (st.rockHits) st.rockHits.delete(key);
+    if (Array.isArray(st.cracks)) st.cracks = st.cracks.filter((c) => (c.row * COLS + c.col) !== key);
+    try { renderer.notifyRockFall(op.fromRow, op.toRow, op.col); } catch {}
+    try { renderer.notifyShake(); } catch {}
+    try { audio.soundRockfall(); } catch {}
+  } else if (op.type === 'bomb') {
+    try { renderer.notifyBlast(op.r, op.c); } catch {}
+    try { renderer.notifyFloat('BOOM', op.r, op.c, '#ff8a3a', 900); } catch {}
+    try { audio.soundRockfall(); } catch {}
+  } else if (op.type === 'darkStart') {
+    game.darkTriggered = true;
+    game.darkUntil = performance.now() + (op.duration || 0);
+    try { renderer.notifyShake(); } catch {}
+  } else if (op.type === 'darkEnd') {
+    game.darkUntil = 0;
+  } else if (op.type === 'light') {
+    game.lightUntil = Math.max(game.lightUntil || 0, performance.now() + (op.duration || 0));
+  }
+}
+
+boardsync.onOp((op) => { try { applyRemoteBoardOp(op); } catch {} });
 
 function applyMove(dir, auto = false) {
   if (!game || mode !== 'play') return;
+  if (game.spectating || game.selfDead || game.mpDead) return;
   // hide first-run scoring hint on first move
   const sh0 = $('scoreHint');
   if (sh0 && sh0.style.display === 'flex') {
@@ -1058,10 +1480,8 @@ function applyMove(dir, auto = false) {
   if (!game.state.pendingCaveIns || game.state.pendingCaveIns.length === 0) {
     game.state.caveIn = false;
   }
-  // tutorial: only the expected move is allowed
-  if (game.tutorial) {
-    if (dir !== game.tutorialExpected) return;
-  }
+  // tutorial: ignore input while the visual tutorial plays
+  if (game.tutorial) return;
   // end at once if no legal move remains
   if (!hasLegalMove(game.state)) {
     game.state.caveIn = false;
@@ -1076,7 +1496,9 @@ function applyMove(dir, auto = false) {
     return;
   }
   if (game.state.over) return;
+  const ghostBeforeMove = !!(game.state.ghostUntil && game.state.ghostUntil > game.state.moves.length);
   const before = { row: game.state.row, col: game.state.col };
+  const boardBefore = (game && game.multiplayer) ? boardSnapshot() : null;
   const ev = step(game.state, dir);
   if (!ev || ev.length === 0) return;
   // notify renderer move (one pop per tile dug; speed digs two)
@@ -1149,9 +1571,11 @@ function applyMove(dir, auto = false) {
     if (e.type === 'magnetPulled') { try { ui.toast(i18n.t('toast.magnetPulled', { n: e.pts })); } catch {} ; try { renderer.notifyFloat('PULL +' + e.pts, game.state.row, game.state.col, '#bfe7ff', 900); } catch {} }
     if (e.type === 'doubler') { try { ui.toast(i18n.t('toast.doubler')); } catch {} ; try { audio.soundPickup(); } catch {} ; vibes.push(haptics.itemPickupPattern(false)); firstTimeHint('doubler', 'hint.doubler', game.state.row, game.state.col); }
     if (e.type === 'doubled') { try { renderer.notifyFloat('x2', game.state.row, game.state.col, '#bfe7ff', 700); } catch {} }
-    if (e.type === 'bomb') { try { game._cancelNextRockfall = true; } catch {} ; try { ui.toast(i18n.t('toast.bomb')); } catch {} ; try { audio.soundPickup(); } catch {} ; vibes.push(haptics.itemPickupPattern(false)); try { renderer.notifyShake(); } catch {} ; try { renderer.notifyBlast(game.state.row, game.state.col); } catch {} ; try { renderer.notifyFloat('BOOM', game.state.row, game.state.col, '#ff8a3a', 900); } catch {} ; firstTimeHint('bomb', 'hint.bomb', game.state.row, game.state.col); }
+    if (e.type === 'bomb') { try { ui.toast(i18n.t('toast.bomb')); } catch {} ; try { audio.soundPickup(); } catch {} ; vibes.push(haptics.itemPickupPattern(false)); try { renderer.notifyFloat('BOMB', game.state.row, game.state.col, '#ff8a3a', 900); } catch {} ; firstTimeHint('bomb', 'hint.bomb', game.state.row, game.state.col); }
+    if (e.type === 'ghost') { try { ui.toast(i18n.t('toast.ghost')); } catch {} ; try { audio.soundPickup(); } catch {} ; try { haptics.vibrate([12]); } catch {} ; vibes.push([12]); try { renderer.notifyFloat('GHOST', game.state.row, game.state.col, '#bfe7ff', 900); } catch {} ; firstTimeHint('ghost', 'hint.ghost', game.state.row, game.state.col); }
     if (e.type === 'bombClear') { try { ui.toast(i18n.t('toast.bombCleared', { n: e.count })); } catch {} ; try { renderer.notifyFloat('CLEARED ' + e.count, game.state.row, game.state.col, '#bfe7ff', 900); } catch {} }
     if (e.type === 'speedPick') { try { ui.toast(i18n.t('toast.speedPick')); } catch {} ; try { audio.soundPickup(); } catch {} ; vibes.push(haptics.itemPickupPattern(false)); try { renderer.notifyFloat('SPEED', game.state.row, game.state.col, '#bfe7ff', 900); } catch {} ; firstTimeHint('speedPick', 'hint.speedPick', game.state.row, game.state.col); }
+    if (e.type === 'candle') { try { const _now = performance.now(); const _base = darkmode.candleLightMs(); const _extra = (game.lightUntil && _now < game.lightUntil) ? 2000 : 0; game.lightUntil = _now + _base + _extra; } catch {} ; try { renderer.notifyFloat('+LIGHT', game.state.row, game.state.col, '#fff7c2', 900); } catch {} ; try { audio.soundPickup(); } catch {} ; }
     if (e.type === 'shield' || e.type === 'magnet' || e.type === 'doubler' || e.type === 'bomb' || e.type === 'speedPick') {
       if (!S.dailyGoal) S.dailyGoal = { items: 0, date: todayUtc() };
       if ((S.dailyGoal.items || 0) < 1) S.dailyGoal.items = (S.dailyGoal.items || 0) + 1;
@@ -1192,6 +1616,8 @@ function applyMove(dir, auto = false) {
   if (ev.some((e) => e.type === 'blocked')) {
     // shake small
   }
+  const ghostAfterMove = !!(game.state.ghostUntil && game.state.ghostUntil > game.state.moves.length);
+  if (ghostBeforeMove && !ghostAfterMove) { try { haptics.vibrate([12]); } catch {} }
   // update hud
   ui.setHud({
     score: game.state.score,
@@ -1216,12 +1642,37 @@ function applyMove(dir, auto = false) {
     if (game && game.magnetUntil && now2 < game.magnetUntil) bits.push('Magnet ' + Math.ceil((game.magnetUntil - now2) / 1000) + 's');
     if ((st.doublerCharges || 0) > 0) bits.push('Doubler ' + st.doublerCharges);
     if (game && game.state && game.state.fastUntil !== undefined && game.state.fastUntil > game.state.moves.length) { const taps = Math.floor((game.state.fastUntil - game.state.moves.length) / 2); bits.push('Speed ' + taps); }
+    if ((st.bombs || 0) > 0) bits.push('Bomb ' + st.bombs);
+    if (game && game.state && game.state.ghostUntil && game.state.ghostUntil > game.state.moves.length) bits.push('Ghost ' + Math.ceil((game.state.ghostUntil - game.state.moves.length) / 2));
     itemStatus.textContent = bits.join(' · ');
+  }
+  updateBombButton();
+  // Dark mode: repeated blackouts. Host triggers in multiplayer; guests receive them.
+  try {
+    if (game && !(game.multiplayer && mpRole !== 'host')) {
+      const depthM = game.state.depth * CONFIG.metersPerRow;
+      const now = performance.now();
+      // End a finished blackout before considering a new one (no stacking).
+      if (game.darkUntil && now >= game.darkUntil) {
+        game.darkUntil = 0;
+        const next = darkmode.rollNextDark(game.state.seed, depthM, game.moves.length);
+        game.darkNextDepthM = (next == null) ? Infinity : next;
+      }
+      if (!game.darkUntil && depthM >= (game.darkNextDepthM == null ? (game.darkTriggerDepth || 0) : game.darkNextDepthM)) {
+        const dur = darkmode.darkDurationMs(game.state.seed, depthM, game.moves.length);
+        game.darkUntil = now + dur;
+        try { renderer.notifyShake(); } catch {}
+      }
+    }
+  } catch {}
+  if (boardBefore) {
+    const boardAfter = boardSnapshot();
+    emitBoardDiff(boardBefore, boardAfter);
   }
   // record move
   game.moves.push(dir);
   if (game.multiplayer && mpRoomId) {
-    net.mpUpdate({ roomId: mpRoomId, pid: S.pid, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, chain: game.state.chain.len, alive: !game.state.over, row: game.state.row, col: game.state.col }).catch(() => {});
+    net.mpUpdate({ roomId: (game && game.roomId) || mpRoomId, pid: MP_PID, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, chain: game.state.chain.len, energy: game.state.energy, alive: !game.state.over, row: game.state.row, col: game.state.col, ghost: !!(game.state.ghostUntil && game.state.ghostUntil > game.state.moves.length), items: JSON.stringify({ bombs: game.state.bombs || 0, shield: game.state.shield || 0, doubler: game.state.doublerCharges || 0, colors: S.colors }) }).catch(() => {});
     updateRoomStrip();
   }
   if (game.tutorial) {
@@ -1281,37 +1732,20 @@ function applyMove(dir, auto = false) {
   }
 }
 
-function rockfallThreat(depth) {
-  const d = Math.max(0, Number(depth) || 0);
-  const count = Math.min(4, 1 + Math.floor(d / 6));
-  const interval = Math.max(3200, 9000 - d * 260);
-  return { count, interval };
-}
-
-function pickRockfallCols(state, count) {
-  const cols = [];
-  const center = Math.max(0, Math.min(CONFIG.cols - 1, Number(state.col) || 0));
-  const offsets = [0, 2, -2, 3, -3, 1, -1];
-  for (let i = 0; i < offsets.length && cols.length < count; i++) {
-    let c = center + offsets[i];
-    if (c < 0) c = 0;
-    if (c >= CONFIG.cols) c = CONFIG.cols - 1;
-    if (cols.indexOf(c) === -1) cols.push(c);
-  }
-  for (let c = 0; c < CONFIG.cols && cols.length < count; c++) {
-    if (cols.indexOf(c) === -1) cols.push(c);
-  }
-  return cols;
-}
-
 function scheduleRockfall(delay) {
   if (!game || game.state.over) return;
   const t = setTimeout(() => {
     if (!game || game.state.over) return;
     const threat = rockfallThreat(game.state.depth);
-    const cols = pickRockfallCols(game.state, threat.count);
+    const occupied = (game.rockWarnings || []).map((w) => w.col);
+    const cols = pickRockfallCols(game.state, threat.count, occupied);
+    if (!cols || cols.length === 0) {
+      const nextThreat = rockfallThreat(game.state.depth);
+      scheduleRockfall(nextThreat.interval);
+      return;
+    }
     const now0 = Date.now();
-    game.rockWarnings = cols.map((c) => ({ col: c, until: now0 + 1200 }));
+    game.rockWarnings = cols.map((c) => ({ col: c, until: now0 + 900 }));
     try { haptic(haptics.rockfallWarningPattern()); } catch {}
     // visible rock fall for each warned column: rows are world rows, so use the
     // camera offset, otherwise the fall is drawn above the screen deep down.
@@ -1320,7 +1754,7 @@ function scheduleRockfall(delay) {
     const fromRow = Math.floor(camRow) - 2;
     const toRow = Math.ceil((renderer.cssH || 400) / T) + fromRow + 3;
     for (const c of cols) {
-      try { renderer.notifyRockFall(fromRow, toRow, c, 1200); } catch {}
+      try { renderer.notifyRockFall(fromRow, toRow, c, 900); } catch {}
     }
     try { audio.soundRockfall(); } catch {}
     const t2 = setTimeout(() => {
@@ -1379,7 +1813,7 @@ function scheduleRockfall(delay) {
       }
       const nextThreat = rockfallThreat(game.state.depth);
       scheduleRockfall(nextThreat.interval);
-    }, 1200);
+    }, 900);
     if (!game._rockTimers) game._rockTimers = [];
     game._rockTimers.push(t2);
   }, delay || 9000);
@@ -1396,8 +1830,21 @@ function onRunEnd() {
     if (game.rockWarnings) game.rockWarnings = [];
     game.rockWarning = null;
   }
-  if (game && game.multiplayer && mpRoomId) {
-    net.mpUpdate({ roomId: mpRoomId, pid: S.pid, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, chain: game.state.longest || 0, alive: false, row: game.state.row, col: game.state.col }).catch(() => {});
+  const mpRid = (game && game.roomId) || mpRoomId;
+  if (game && game.multiplayer && mpRid) {
+    try { game.state.over = true; } catch {}
+    game.mpDead = true;
+    game.spectating = true;
+    game.selfDead = true;
+    net.mpUpdate({ roomId: mpRid, pid: MP_PID, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, chain: game.state.longest || 0, energy: game.state.energy, alive: false, row: game.state.row, col: game.state.col, items: JSON.stringify({ bombs: game.state.bombs || 0, shield: game.state.shield || 0, doubler: game.state.doublerCharges || 0, colors: S.colors }) }).catch(() => {});
+    // Spectate: do not end the screen; watch the other player.
+    const gl = $('goalLine');
+    if (gl) { gl.style.display = ''; gl.textContent = 'You are out. Waiting for the other player...'; }
+    const ms = $('mpStatus');
+    if (ms) { ms.textContent = 'You are out. Waiting for the other player...'; ms.style.display = ''; }
+    try { ui.toast('You are out. Waiting for the other player...', 4000); } catch {}
+    analytics.track('run_end', { mode: 'mp_spectate', score: Number(game.state.score) || 0, depth: (Number(game.state.depth) || 0) * CONFIG.metersPerRow, moves: Array.isArray(game.moves) ? game.moves.length : 0 });
+    return;
   }
   const tp = $('tutorialPrompt');
   if (tp) tp.style.display = 'none';
@@ -1558,39 +2005,10 @@ function updateRoomStrip() {
   if (!game || !game.multiplayer) { el.style.display = 'none'; el.innerHTML = ''; return; }
   el.style.display = 'flex';
   el.innerHTML = '';
-  const selfEntry = { pid: S.pid, country: S.country, score: game.state.score, alive: !game.state.over };
+  const selfEntry = { pid: MP_PID, country: S.country, score: game.state.score, alive: !game.state.over, colors: S.colors };
   const list = [selfEntry].concat(game.remotePlayers || []);
-  // group by country
-  const byCountry = new Map();
-  for (const m of list) {
-    const c = m.country || '?';
-    if (!byCountry.has(c)) byCountry.set(c, { country: c, total: 0, players: [] });
-    const g = byCountry.get(c);
-    g.total += (m.score || 0);
-    g.players.push(m);
-  }
-  const countries = [...byCountry.values()].sort((a, b) => b.total - a.total);
-  // country chips first
-  for (const g of countries) {
-    const chip = document.createElement('span');
-    chip.className = 'roomChip' + (g.country === S.country ? ' me' : '');
-    if (g.country === S.country) chip.style.outline = '2px solid var(--gold)';
-    const fi = flagImg(g.country);
-    if (fi) { fi.width = 12; fi.height = 8; chip.appendChild(fi); }
-    const t = document.createElement('span');
-    t.textContent = String(Number(g.total) || 0);
-    t.style.fontWeight = '700';
-    chip.appendChild(t);
-    el.appendChild(chip);
-  }
-  // divider
-  const div = document.createElement('span');
-  div.textContent = '|';
-  div.style.opacity = '0.5';
-  div.style.padding = '0 2px';
-  el.appendChild(div);
-  // player chips (small)
-  for (const m of list) {
+  // exactly two scores, one per player
+  for (const m of list.slice(0, 2)) {
     const chip = document.createElement('span');
     chip.className = 'roomChip';
     chip.style.fontSize = '10px';
@@ -1610,7 +2028,7 @@ function updateRoomStrip() {
     const t = document.createElement('span');
     t.textContent = String(m.score || 0);
     chip.appendChild(t);
-    if (m.pid === S.pid) chip.style.outline = '1px solid var(--gold)';
+    if (m.pid === MP_PID) chip.style.outline = '1px solid var(--gold)';
     el.appendChild(chip);
   }
 }
@@ -1619,7 +2037,7 @@ function renderRoomStandings() {
   const dr = $('deadRank');
   if (!dr || !game || !game.multiplayer) return;
   dr.innerHTML = '';
-  const selfEntry = { pid: S.pid, country: S.country, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, alive: (mode === 'play') ? !game.state.over : false };
+  const selfEntry = { pid: MP_PID, country: S.country, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, alive: (mode === 'play') ? !game.state.over : false };
   // ensure self reflects dead when on dead card
   selfEntry.alive = false;
   const members = [selfEntry].concat(game.remotePlayers || []);
@@ -1667,7 +2085,7 @@ function renderRoomStandings() {
       }
       if (!tie) {
         const mark = document.createElement('span');
-        mark.textContent = ' 👑';
+        mark.innerHTML = ' ' + ui.icon('crown', 14);
         row.appendChild(mark);
       } else {
         const mark = document.createElement('span');
@@ -1694,7 +2112,7 @@ function renderRoomStandings() {
       row.style.gap = '6px';
       row.style.width = '100%';
       row.style.justifyContent = 'center';
-      if (m.pid === S.pid) row.style.fontWeight = '700';
+      if (m.pid === MP_PID) row.style.fontWeight = '700';
       const fi = flagImg(m.country);
       if (fi) row.appendChild(fi);
       const code = document.createElement('span');
@@ -1842,7 +2260,7 @@ function renderDeadCard() {
     const date = game.date;
     const day = date ? S.days[date] : null;
     const used = day ? day.attempts.length : 0;
-    againBtn.style.display = (game.practice || used < CONFIG.maxAttempts) ? '' : 'none';
+    againBtn.style.display = (game.multiplayer ? 'none' : ((game.practice || used < CONFIG.maxAttempts) ? '' : 'none'));
   }
   const shareBtn = $('shareBtn');
   if (shareBtn) shareBtn.style.display = game.practice ? 'none' : '';
@@ -1962,18 +2380,27 @@ function updateTutorialHand() {
   hand.classList.add('show');
 }
 
-function startTutorial() {
+function startTutorial(practice) {
+  practice = !!practice;
   ensureAudio();
   analytics.track('tutorial_start');
   latestSummary = null;
-  const seed = CONFIG.tutorialSeed || 'vein1|tutorial|0';
-  // TUTORIAL_SEED exported? use string
-  const ts = 'vein1|tutorial|0';
+  let date = null, salt = 0, seed;
+  if (practice) {
+    const bytes = new Uint8Array(8);
+    crypto.getRandomValues(bytes);
+    seed = 'vein1|practice|' + [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+  } else {
+    date = todayUtc();
+    if (!S.days[date]) S.days[date] = { salt: dailySalt(date), attempts: [], best: 0, submitted: false };
+    salt = S.days[date].salt;
+    seed = dailySeed(date, salt);
+  }
   game = {
-    state: createState(ts),
-    practice: true,
-    date: null,
-    salt: 0,
+    state: createState(seed),
+    practice,
+    date,
+    salt,
     moves: [],
     prevTunnel: null,
     tutorial: true,
@@ -1981,6 +2408,12 @@ function startTutorial() {
     attemptConsumed: false,
     tutorialStep: 0,
     tutorialTimer: 0,
+    darkTriggerDepth: darkmode.darkTriggerDepth(seed),
+    darkNextDepthM: darkmode.darkTriggerDepth(seed),
+    darkDurationMs: darkmode.darkDurationMs(seed),
+    darkTriggered: false,
+    darkUntil: 0,
+    lightUntil: 0,
   };
   mode = 'play';
   ui.showScreen('play');
@@ -2007,16 +2440,16 @@ function startTutorial() {
     depth: game.state.depth * CONFIG.metersPerRow,
   });
   moveQueue = [];
+  game.tutorialStep = 0;
+  game.tutorialSeq = [];
+  game.tutorialExpected = -1;
+  game.tutorialStart = performance.now();
+  game.tutorialDuration = 6000;
   startLoop();
   if (!S.scoringHintShown) {
     const sh = $('scoreHint');
     if (sh) sh.style.display = 'flex';
   }
-  game.tutorialStep = 0;
-  game.tutorialSeq = [2];
-  game.tutorialExpected = game.tutorialSeq[0];
-  updateTutorialHand();
-  updateTutorialPrompt();
   const tsk = $('tutorialSkip');
   if (tsk) tsk.style.display = '';
 }
@@ -2035,6 +2468,10 @@ async function loadCountry() {
   const list = $('countryList');
   if (list) list.innerHTML = '';
   const date = todayUtc();
+  const rankingTitleEl = $('rankingTitle');
+  if (rankingTitleEl) rankingTitleEl.textContent = 'Ranking';
+  const rankingDateEl = $('rankingDate');
+  if (rankingDateEl) rankingDateEl.textContent = date;
   try {
     const data = await net.fetchDaily(date);
     if (!data) {
@@ -2043,39 +2480,42 @@ async function loadCountry() {
     }
     const hasData = (data.countries && data.countries.length > 0) || (data.global && data.global.n > 0);
     if (!hasData) {
-      // calm empty state: icon + number
       if (list) {
         const row = document.createElement('div');
         row.className = 'countryRow';
-        const flag = document.createElement('span');
-        flag.innerHTML = ui.icon('globe', 16);
-        const avg = document.createElement('span');
-        avg.textContent = '0';
-        const n = countEl(0);
-        row.appendChild(flag);
-        row.appendChild(avg);
-        row.appendChild(n);
+        row.style.justifyContent = 'center';
+        row.textContent = 'No one has played today yet.';
         list.appendChild(row);
       }
       return;
     }
-    // global average row
-    if (list && data.global) {
-      const row = document.createElement('div');
-      row.className = 'countryRow';
-      const flag = document.createElement('span');
-      flag.innerHTML = ui.icon('globe', 16);
-      const name = document.createElement('span');
-      name.textContent = 'ALL';
-      const avg = document.createElement('span');
-      avg.textContent = Math.round(data.global.avg || 0);
-      const n = countEl(data.global.n || 0);
-      row.appendChild(flag);
-      row.appendChild(name);
-      row.appendChild(avg);
-      row.appendChild(n);
-      list.appendChild(row);
+    const mpData = await net.mpRanking().catch(() => null);
+    const winsByCountry = {};
+    if (mpData && Array.isArray(mpData.countries)) {
+      for (const c of mpData.countries) winsByCountry[c.c] = c.wins || 0;
     }
+    const header = document.createElement('div');
+    header.className = 'countryRow rankingHeader';
+    const hFlag = document.createElement('span');
+    hFlag.style.width = '24px';
+    header.appendChild(hFlag);
+    const hCountry = document.createElement('span');
+    hCountry.className = 'countryName';
+    hCountry.textContent = 'Country';
+    header.appendChild(hCountry);
+    const hAvg = document.createElement('span');
+    hAvg.className = 'countryAvg';
+    hAvg.textContent = 'Avg score';
+    header.appendChild(hAvg);
+    const hPlayers = document.createElement('span');
+    hPlayers.className = 'countryPlayers';
+    hPlayers.textContent = 'Players';
+    header.appendChild(hPlayers);
+    const hWins = document.createElement('span');
+    hWins.className = 'countryWins';
+    hWins.textContent = 'Wins';
+    header.appendChild(hWins);
+    if (list) list.appendChild(header);
     const countries = (data.countries || []).slice(0, 10);
     for (const c of countries) {
       const row = document.createElement('div');
@@ -2083,14 +2523,33 @@ async function loadCountry() {
       const fi = flagImg(c.c);
       if (fi) row.appendChild(fi);
       const name = document.createElement('span');
+      name.className = 'countryName';
       name.textContent = c.c;
       row.appendChild(name);
       const avg = document.createElement('span');
-      avg.textContent = Math.round(c.shrunk || c.avg || 0);
+      avg.className = 'countryAvg';
+      avg.textContent = Math.round(c.avg || 0);
       const n = countEl(c.n);
+      n.className = 'countryPlayers';
       row.appendChild(avg);
       row.appendChild(n);
+      const wins = document.createElement('span');
+      wins.className = 'countryWins';
+      wins.textContent = String(winsByCountry[c.c] || 0);
+      row.appendChild(wins);
       if (list) list.appendChild(row);
+      if (S.country && c.c === S.country) {
+        const bestToday = (S.days[date] && S.days[date].best) || 0;
+        if (bestToday > 0) {
+          const note = document.createElement('div');
+          note.style.fontSize = '12px';
+          note.style.color = 'var(--muted)';
+          note.style.textAlign = 'center';
+          note.style.width = '100%';
+          note.textContent = 'Your best today: ' + bestToday;
+          if (list) list.appendChild(note);
+        }
+      }
     }
     // pin own if not in list
     if (S.country && !countries.find((c) => c.c === S.country)) {
@@ -2101,14 +2560,31 @@ async function loadCountry() {
         const fi = flagImg(own.c);
         if (fi) row.appendChild(fi);
         const name = document.createElement('span');
+        name.className = 'countryName';
         name.textContent = own.c;
         row.appendChild(name);
         const avg = document.createElement('span');
-        avg.textContent = Math.round(own.shrunk || own.avg || 0);
+        avg.className = 'countryAvg';
+        avg.textContent = Math.round(own.avg || 0);
         const n = countEl(own.n);
+        n.className = 'countryPlayers';
         row.appendChild(avg);
         row.appendChild(n);
+        const wins = document.createElement('span');
+        wins.className = 'countryWins';
+        wins.textContent = String(winsByCountry[own.c] || 0);
+        row.appendChild(wins);
         if (list) list.appendChild(row);
+        const bestToday = (S.days[date] && S.days[date].best) || 0;
+        if (bestToday > 0) {
+          const note = document.createElement('div');
+          note.style.fontSize = '12px';
+          note.style.color = 'var(--muted)';
+          note.style.textAlign = 'center';
+          note.style.width = '100%';
+          note.textContent = 'Your best today: ' + bestToday;
+          if (list) list.appendChild(note);
+        }
       } else if (S.country) {
         // show own country even before any submission
         const row = document.createElement('div');
@@ -2116,50 +2592,21 @@ async function loadCountry() {
         const fi = flagImg(S.country);
         if (fi) row.appendChild(fi);
         const name = document.createElement('span');
+        name.className = 'countryName';
         name.textContent = S.country;
         row.appendChild(name);
         const avg = document.createElement('span');
+        avg.className = 'countryAvg';
         avg.textContent = '0';
         const n = countEl(0);
+        n.className = 'countryPlayers';
         row.appendChild(avg);
         row.appendChild(n);
+        const wins = document.createElement('span');
+        wins.className = 'countryWins';
+        wins.textContent = '0';
+        row.appendChild(wins);
         if (list) list.appendChild(row);
-      }
-    }
-    // Best countries (rooms) - only when live multiplayer is enabled
-    const rList = $('roomCountryList');
-    if (rList) {
-      rList.innerHTML = '';
-      if (!net.mpEnabled()) {
-        // rooms disabled: keep the section hidden (see setupMpVisibility)
-      } else try {
-        const rData = await net.mpRanking();
-        const rc = (rData && rData.countries) || [];
-        if (rc.length === 0) {
-          const row = document.createElement('div');
-          row.className = 'countryRow';
-          row.textContent = 'No rooms yet';
-          rList.appendChild(row);
-        } else {
-          for (const c of rc.slice(0, 10)) {
-            const row = document.createElement('div');
-            row.className = 'countryRow' + (c.c === S.country ? ' me' : '');
-            const fi = flagImg(c.c);
-            if (fi) row.appendChild(fi);
-            const name = document.createElement('span');
-            name.textContent = c.c;
-            row.appendChild(name);
-            const sc = document.createElement('span');
-            sc.textContent = (c.sum || 0) + ' pts';
-            row.appendChild(sc);
-            const w = document.createElement('span');
-            w.textContent = (c.wins || 0) + ' wins';
-            row.appendChild(w);
-            rList.appendChild(row);
-          }
-        }
-      } catch {
-        // ignore
       }
     }
   } catch {
@@ -2192,11 +2639,14 @@ function openPicker() {
       btn.style.padding = '2px';
       btn.style.boxSizing = 'border-box';
       btn.style.overflow = 'hidden';
+      if (S.country === c.code) { btn.style.borderColor = '#f5c518'; btn.style.boxShadow = '0 0 0 2px #f5c518'; }
       const fi = flagImg(c.code);
       if (fi) { fi.width = 28; fi.height = 18; fi.style.maxWidth = '100%'; fi.style.height = 'auto'; btn.appendChild(fi); }
       else btn.textContent = c.code;
       const lbl = document.createElement('span');
       lbl.style.fontSize = '12px';
+      lbl.style.color = '#f6efe5';
+      lbl.style.fontWeight = '700';
       lbl.textContent = c.code;
       btn.appendChild(lbl);
       btn.addEventListener('click', () => {
@@ -2217,34 +2667,37 @@ function openMinerPicker() {
   const overlay = $('minerPickerOverlay');
   if (!overlay) return;
   overlay.style.display = 'flex';
-  const defaults = { skin:'#f2d6b3', suit:'#4a74b8', suitDark:'#24457a', helmet:'#ffe06a', helmetDark:'#e0a800', lamp:'#fff9d6', lampCore:'#ffde5c', hatStyle:'hardhat', pickaxe:'iron' };
+  const defaults = { skin:'#f2d6b3', suit:'#4a74b8', suitDark:'#24457a', helmet:'#ffe06a', helmetDark:'#e0a800', lamp:'#fff9d6', lampCore:'#ffde5c', hatStyle:'hardhat', pickaxe:'iron', pickaxeStyle:'classic', backpack:false, backpackColor:'#3a2e24' };
   const draft = JSON.parse(JSON.stringify(S.colors || defaults));
   if (!draft.hatStyle) draft.hatStyle = 'hardhat';
   if (!draft.pickaxe) draft.pickaxe = 'iron';
+  if (!draft.pickaxeStyle) draft.pickaxeStyle = 'classic';
+  if (draft.backpack === undefined) draft.backpack = false;
+  if (!draft.backpackColor) draft.backpackColor = '#3a2e24';
   // stage canvas
   const stage = $('minerStage');
   if (stage) stage.innerHTML = '';
   const scvs = document.createElement('canvas');
-  scvs.width = 260; scvs.height = 190;
-  scvs.style.display = 'block'; scvs.style.margin = '0 auto';
+  scvs.width = 240; scvs.height = 140;
+  scvs.style.display = 'block'; scvs.style.width = '100%'; scvs.style.height = 'auto'; scvs.style.maxHeight = '140px'; scvs.style.margin = '4px auto';
   if (stage) stage.appendChild(scvs);
   const sr = new Renderer(scvs);
-  sr.T = 72; sr.cssW = 260; sr.cssH = 190; sr.camY = 0;
+  sr.resize = function() {};
+  sr.T = 70; sr.cssW = 240; sr.cssH = 140; sr.camY = 0;
+  sr.dpr = 1;
+  scvs.width = 240; scvs.height = 140;
+  scvs.style.width = '100%'; scvs.style.height = 'auto';
+  sr.ctx.setTransform(1, 0, 0, 1, 0, 0);
   let stageAnim = null;
   function refreshStage() {
     const ctx = scvs.getContext('2d');
-    ctx.clearRect(0,0,260,190);
-    // lit stage
-    const g = ctx.createRadialGradient(130, 95, 10, 130, 95, 130);
-    g.addColorStop(0, 'rgba(245,197,24,0.18)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = '#1a120e'; ctx.fillRect(0,0,260,190);
-    ctx.fillStyle = g; ctx.fillRect(0,0,260,190);
-    // rock ledge (full width, under boots)
-    ctx.fillStyle = '#3a2e24'; ctx.fillRect(0, 132, 260, 22);
-    ctx.fillStyle = '#2a1e16'; ctx.fillRect(0, 154, 260, 8);
-    ctx.fillStyle = 'rgba(255,255,255,0.05)'; ctx.fillRect(0, 132, 260, 2);
+    ctx.clearRect(0,0,240,140);
+    const g = ctx.createRadialGradient(120, 50, 10, 120, 70, 120);
+    g.addColorStop(0, 'rgba(245,197,24,0.16)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = '#1a120e'; ctx.fillRect(0,0,240,140);
+    ctx.fillStyle = g; ctx.fillRect(0,0,240,140);
     sr.minerColors = draft;
-    sr.drawMiner(1.15, 1.32, draft, performance.now(), { isOpponent:false, opacity:1, digging:false, speedActive:false });
+    sr.drawMiner(1.05, 1.5, draft, performance.now(), { isOpponent:false, opacity:1, digging:false, speedActive:false });
   }
   refreshStage();
   stageAnim = setInterval(refreshStage, 60);
@@ -2252,25 +2705,25 @@ function openMinerPicker() {
 
   const container = $('minerSwatches');
   container.innerHTML = '';
-  container.style.paddingBottom = '140px';
+  container.style.paddingBottom = '120px';
   const mkLabel = (txt) => { const d = document.createElement('div'); d.textContent = txt; d.style.fontSize = '13px'; d.style.fontWeight = '700'; d.style.color = '#f5e6c8'; d.style.margin = '10px 0 4px'; d.style.display = 'flex'; d.style.alignItems = 'center'; d.style.gap = '6px'; return d; };
   const mkRow = (items, selectedFn, onSelect, renderBtn) => {
     const row = document.createElement('div');
-    row.style.display = 'grid'; row.style.gridTemplateColumns = 'repeat(4, 1fr)'; row.style.gap = '8px';
+    row.style.display = 'grid'; row.style.gridTemplateColumns = 'repeat(4, 1fr)'; row.style.gap = '6px'; row.style.boxSizing = 'border-box';
     for (const it of items) {
       const b = document.createElement('button');
-      b.style.minWidth = '44px'; b.style.minHeight = '44px'; b.style.borderRadius = '10px';
+      b.style.minWidth = '56px'; b.style.minHeight = '56px'; b.style.borderRadius = '10px';
       b.style.border = '2px solid #5a4a3e'; b.style.background = '#2a1e16'; b.style.color = '#f5e6c8';
       b.style.cursor = 'pointer'; b.style.padding = '4px'; b.style.display = 'flex'; b.style.flexDirection = 'column';
-      b.style.alignItems = 'center'; b.style.justifyContent = 'center'; b.style.gap = '2px'; b.style.fontSize = '11px';
-      b.style.position = 'relative';
+      b.style.alignItems = 'center'; b.style.justifyContent = 'center'; b.style.gap = '2px'; b.style.fontSize = '10px';
+      b.style.position = 'relative'; b.style.boxSizing = 'border-box';
       renderBtn(b, it);
       const sel = selectedFn(it);
       if (sel) { b.style.borderColor = '#f5c518'; b.style.boxShadow = '0 0 0 2px #f5c518'; }
       // tick
       if (sel) {
         const tick = document.createElement('span');
-        tick.textContent = '✓'; tick.style.position = 'absolute'; tick.style.top = '2px'; tick.style.right = '4px';
+        tick.innerHTML = ui.icon('tick', 12); tick.style.position = 'absolute'; tick.style.top = '2px'; tick.style.right = '4px';
         tick.style.color = '#f5c518'; tick.style.fontWeight = '700'; tick.style.fontSize = '12px';
         b.appendChild(tick);
       }
@@ -2282,54 +2735,85 @@ function openMinerPicker() {
 
   let rebuild = () => {
     container.innerHTML = '';
-    // Hat style
-    container.appendChild(mkLabel(i18n.t('miner.hatStyle')));
+    const H = (v, svgInner) => ({ v, t: v, _svg: svgInner });
+    // Hat style (6+)
+    container.appendChild(mkLabel('Hat style'));
     const hatStyles = [
-      { v:'hardhat', icon:'🪖', t:'Hard hat' },
-      { v:'beanie', icon:'🧶', t:'Beanie' },
-      { v:'cap', icon:'🧢', t:'Cap' },
-      { v:'bandana', icon:'🟥', t:'Bandana' },
+      { v:'hardhat', t:'Hard hat' },
+      { v:'beanie', t:'Beanie' },
+      { v:'cap', t:'Cap' },
+      { v:'bandana', t:'Bandana' },
+      { v:'fullhat', t:'Helmet' },
+      { v:'visor', t:'Visor' },
     ];
-    container.appendChild(mkRow(hatStyles, (it)=>draft.hatStyle===it.v, (it)=>{ draft.hatStyle=it.v; }, (b,it)=>{ const col=draft.helmet||'#ffe06a'; const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'); svg.setAttribute('width','34'); svg.setAttribute('height','26'); svg.setAttribute('viewBox','0 0 34 26'); let inner=''; if(it.v==='hardhat'){ inner='<path d="M4 16 Q17 2 30 16 Z" fill="'+col+'"/><rect x="2" y="16" width="30" height="5" rx="2" fill="'+col+'" opacity=".85"/>'; } else if(it.v==='beanie'){ inner='<path d="M6 18 Q17 4 28 18 Z" fill="'+col+'"/><rect x="6" y="16" width="22" height="5" rx="2" fill="'+col+'" opacity=".7"/>'; } else if(it.v==='cap'){ inner='<path d="M7 18 Q17 6 27 18 Z" fill="'+col+'"/><rect x="2" y="18" width="30" height="4" rx="2" fill="'+col+'" opacity=".9"/>'; } else { inner='<rect x="6" y="12" width="22" height="8" rx="3" fill="'+col+'"/><path d="M6 12 L17 4 L28 12 Z" fill="'+col+'" opacity=".85"/>'; } svg.innerHTML=inner; b.appendChild(svg); const lbl=document.createElement('span'); lbl.textContent=it.t; b.appendChild(lbl); } ));
+    container.appendChild(mkRow(hatStyles, (it)=>draft.hatStyle===it.v, (it)=>{ draft.hatStyle=it.v; }, (b,it)=>{ const col=draft.helmet||'#ffe06a'; const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'); svg.setAttribute('width','30'); svg.setAttribute('height','24'); svg.setAttribute('viewBox','0 0 30 24'); let inner=''; if(it.v==='hardhat'){ inner='<path d="M3 14 Q15 1 27 14 Z" fill="'+col+'"/><rect x="2" y="14" width="26" height="4" rx="2" fill="'+col+'" opacity=".85"/>'; } else if(it.v==='beanie'){ inner='<path d="M5 16 Q15 3 25 16 Z" fill="'+col+'"/><rect x="5" y="14" width="20" height="4" rx="2" fill="'+col+'" opacity=".7"/>'; } else if(it.v==='cap'){ inner='<path d="M6 16 Q15 5 24 16 Z" fill="'+col+'"/><rect x="2" y="16" width="26" height="3" rx="2" fill="'+col+'" opacity=".9"/>'; } else if(it.v==='bandana'){ inner='<path d="M4 15 L15 5 L26 15 Z" fill="'+col+'" opacity=".95"/><rect x="22" y="12" width="5" height="7" rx="2" fill="'+col+'" opacity=".85"/><path d="M24 19 L21 23" stroke="'+col+'" stroke-width="2" stroke-linecap="round" fill="none"/><path d="M26 19 L29 23" stroke="'+col+'" stroke-width="2" stroke-linecap="round" fill="none"/>'; } else if(it.v==='fullhat'){ inner='<path d="M4 18 Q15 2 26 18 Z" fill="'+col+'"/><rect x="3" y="17" width="24" height="5" rx="2" fill="'+col+'" opacity=".8"/><circle cx="15" cy="9" r="2" fill="#fff" opacity=".8"/>'; } else { inner='<path d="M6 16 Q15 6 24 16 Z" fill="'+col+'" opacity=".9"/><rect x="4" y="15" width="22" height="3" rx="2" fill="'+col+'" opacity=".9"/><rect x="6" y="9" width="18" height="2" rx="1" fill="#fff" opacity=".6"/>'; } svg.innerHTML=inner; b.appendChild(svg); const lbl=document.createElement('span'); lbl.textContent=it.t; b.appendChild(lbl); } ));
     // Hat colour
-    container.appendChild(mkLabel(i18n.t('miner.hatColor')));
+    container.appendChild(mkLabel('Hat colour'));
     const hatCols = ['#ffe06a','#ff6b6b','#6bcfff','#7cff6b','#c084fc','#ff9f43','#ffffff','#2d2d2d'];
-    container.appendChild(mkRow(hatCols.map(c=>({v:c})), (it)=>draft.helmet===it.v, (it)=>{ draft.helmet=it.v; draft.helmetDark=it.v; }, (b,it)=>{ const sw=document.createElement('span'); sw.style.width='24px'; sw.style.height='24px'; sw.style.borderRadius='50%'; sw.style.background=it.v; sw.style.display='inline-block'; b.appendChild(sw); } ));
-    // Suit colour
-    container.appendChild(mkLabel(i18n.t('miner.suitColor')));
-    const suitCols = ['#4a74b8','#2e86de','#e4572e','#27ae60','#8e44ad','#d35400','#1a1a1a','#f5f5f5'];
+    container.appendChild(mkRow(hatCols.map(c=>({v:c})), (it)=>draft.helmet===it.v, (it)=>{ draft.helmet=it.v; draft.helmetDark=it.v; }, (b,it)=>{ const sw=document.createElement('span'); sw.style.width='22px'; sw.style.height='22px'; sw.style.borderRadius='4px'; sw.style.background=it.v; sw.style.display='inline-block'; b.appendChild(sw); } ));
+    // Jacket colour
+    container.appendChild(mkLabel('Jacket colour'));
+    const jacketCols = ['#4a74b8','#2e86de','#e4572e','#27ae60','#8e44ad','#d35400','#1a1a1a','#f5f5f5'];
     const suitDarkMap = {'#4a74b8':'#24457a','#2e86de':'#1b5fa0','#e4572e':'#a8321a','#27ae60':'#1e8449','#8e44ad':'#6c3483','#d35400':'#9c3d00','#1a1a1a':'#000000','#f5f5f5':'#cfcfcf'};
-    container.appendChild(mkRow(suitCols.map(c=>({v:c})), (it)=>draft.suit===it.v, (it)=>{ draft.suit=it.v; draft.suitDark=suitDarkMap[it.v]||it.v; }, (b,it)=>{ const sw=document.createElement('span'); sw.style.width='24px'; sw.style.height='24px'; sw.style.borderRadius='50%'; sw.style.background=it.v; sw.style.display='inline-block'; b.appendChild(sw); } ));
+    container.appendChild(mkRow(jacketCols.map(c=>({v:c})), (it)=>draft.suit===it.v, (it)=>{ draft.suit=it.v; draft.suitDark=suitDarkMap[it.v]||it.v; }, (b,it)=>{ const sw=document.createElement('span'); sw.style.width='22px'; sw.style.height='22px'; sw.style.borderRadius='4px'; sw.style.background=it.v; sw.style.display='inline-block'; b.appendChild(sw); } ));
+    // Trouser colour
+    container.appendChild(mkLabel('Trouser colour'));
+    const trouserCols = ['#24457a','#1b5fa0','#a8321a','#1e8449','#6c3483','#9c3d00','#000000','#cfcfcf'];
+    container.appendChild(mkRow(trouserCols.map(c=>({v:c})), (it)=>draft.suitDark===it.v, (it)=>{ draft.suitDark=it.v; }, (b,it)=>{ const sw=document.createElement('span'); sw.style.width='22px'; sw.style.height='22px'; sw.style.borderRadius='4px'; sw.style.background=it.v; sw.style.display='inline-block'; b.appendChild(sw); } ));
     // Skin tone
-    container.appendChild(mkLabel(i18n.t('miner.skinTone')));
-    const skinCols = ['#f2d6b3','#d4a574','#8d5524','#3b2211'];
-    container.appendChild(mkRow(skinCols.map(c=>({v:c})), (it)=>draft.skin===it.v, (it)=>{ draft.skin=it.v; }, (b,it)=>{ const sw=document.createElement('span'); sw.style.width='24px'; sw.style.height='24px'; sw.style.borderRadius='50%'; sw.style.background=it.v; sw.style.display='inline-block'; b.appendChild(sw); } ));
-    // Pickaxe
-    container.appendChild(mkLabel(i18n.t('miner.pickaxe')));
-    const picks = [
-      { v:'iron', icon:'⛏️', t:'Iron', col:'#d8d8d8' },
-      { v:'gold', icon:'⛏️', t:'Gold', col:'#ffd700' },
-      { v:'crystal', icon:'⛏️', t:'Crystal', col:'#bfe7ff' },
+    container.appendChild(mkLabel('Skin tone'));
+    const skinCols = ['#f2d6b3','#d4a574','#b8865a','#8d5524','#5a3820','#3b2211'];
+    container.appendChild(mkRow(skinCols.map(c=>({v:c})), (it)=>draft.skin===it.v, (it)=>{ draft.skin=it.v; }, (b,it)=>{ const sw=document.createElement('span'); sw.style.width='22px'; sw.style.height='22px'; sw.style.borderRadius='50%'; sw.style.background=it.v; sw.style.display='inline-block'; b.appendChild(sw); } ));
+    // Pickaxe shape
+    container.appendChild(mkLabel('Pickaxe shape'));
+    const pickShapes = [
+      { v:'classic', t:'Classic' },
+      { v:'wide', t:'Wide' },
+      { v:'pointed', t:'Pointed' },
+      { v:'axe', t:'Axe' },
     ];
-    container.appendChild(mkRow(picks, (it)=>draft.pickaxe===it.v, (it)=>{ draft.pickaxe=it.v; }, (b,it)=>{ b.innerHTML = '<span style="font-size:20px;color:'+it.col+'">'+it.icon+'</span><span>'+it.t+'</span>'; } ));
-    // Lamp glow
-    container.appendChild(mkLabel(i18n.t('miner.lampGlow')));
+    container.appendChild(mkRow(pickShapes, (it)=>draft.pickaxeStyle===it.v, (it)=>{ draft.pickaxeStyle=it.v; }, (b,it)=>{ const col=(draft.pickaxe==='gold'?'#ffd700':draft.pickaxe==='crystal'?'#bfe7ff':draft.pickaxe==='copper'?'#d4845a':draft.pickaxe==='emerald'?'#5fd38d':'#d8d8d8'); const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'); svg.setAttribute('width','26'); svg.setAttribute('height','22'); svg.setAttribute('viewBox','0 0 26 22'); let inner=''; if(it.v==='classic'){ inner='<path d="M13 18 L13 6" stroke="'+col+'" stroke-width="3" stroke-linecap="round"/><path d="M9 6 L17 6 L19 9 L13 11 L7 9 Z" fill="'+col+'"/>'; } else if(it.v==='wide'){ inner='<path d="M13 18 L13 6" stroke="'+col+'" stroke-width="3" stroke-linecap="round"/><path d="M7 6 L19 6 L21 9 L13 12 L5 9 Z" fill="'+col+'"/>'; } else if(it.v==='pointed'){ inner='<path d="M13 18 L13 6" stroke="'+col+'" stroke-width="3" stroke-linecap="round"/><path d="M10 6 L16 6 L18 8 L13 12 L8 8 Z" fill="'+col+'"/>'; } else { inner='<path d="M13 18 L13 6" stroke="'+col+'" stroke-width="3" stroke-linecap="round"/><path d="M10 4 L20 4 L20 10 L10 10 Z" fill="'+col+'"/>'; } svg.innerHTML=inner; b.appendChild(svg); const lbl=document.createElement('span'); lbl.textContent=it.t; b.appendChild(lbl); } ));
+    // Pickaxe colour
+    container.appendChild(mkLabel('Pickaxe colour'));
+    const pickCols = [
+      { v:'iron', t:'Iron', col:'#d8d8d8' },
+      { v:'gold', t:'Gold', col:'#ffd700' },
+      { v:'crystal', t:'Crystal', col:'#bfe7ff' },
+      { v:'copper', t:'Copper', col:'#d4845a' },
+      { v:'emerald', t:'Emerald', col:'#5fd38d' },
+    ];
+    container.appendChild(mkRow(pickCols, (it)=>draft.pickaxe===it.v, (it)=>{ draft.pickaxe=it.v; }, (b,it)=>{ const sw=document.createElement('span'); sw.style.width='22px'; sw.style.height='22px'; sw.style.borderRadius='4px'; sw.style.background=it.col; sw.style.display='inline-block'; b.appendChild(sw); const lbl=document.createElement('span'); lbl.textContent=it.t; b.appendChild(lbl); } ));
+    // Visor / lamp glow
+    container.appendChild(mkLabel('Visor glow'));
     const glows = [
       { v:'warm', t:'Warm', lamp:'#fff9d6', core:'#ffde5c' },
       { v:'white', t:'White', lamp:'#ffffff', core:'#e8f4ff' },
       { v:'cyan', t:'Cyan', lamp:'#bfe7ff', core:'#00e5ff' },
       { v:'pink', t:'Pink', lamp:'#ffd6f0', core:'#ff4fd8' },
+      { v:'green', t:'Green', lamp:'#d6ffe0', core:'#39ff14' },
+      { v:'orange', t:'Orange', lamp:'#ffe0c8', core:'#ff8c00' },
     ];
-    container.appendChild(mkRow(glows, (it)=>draft.lampCore===it.core, (it)=>{ draft.lamp=it.lamp; draft.lampCore=it.core; }, (b,it)=>{ const sw=document.createElement('span'); sw.style.width='24px'; sw.style.height='24px'; sw.style.borderRadius='50%'; sw.style.background=it.core; sw.style.display='inline-block'; sw.style.boxShadow='0 0 8px '+it.core; b.appendChild(sw); const lbl=document.createElement('span'); lbl.textContent=it.t; b.appendChild(lbl); } ));
+    container.appendChild(mkRow(glows, (it)=>draft.lampCore===it.core, (it)=>{ draft.lamp=it.lamp; draft.lampCore=it.core; }, (b,it)=>{ const sw=document.createElement('span'); sw.style.width='22px'; sw.style.height='22px'; sw.style.borderRadius='50%'; sw.style.background=it.core; sw.style.display='inline-block'; sw.style.boxShadow='0 0 8px '+it.core; b.appendChild(sw); const lbl=document.createElement('span'); lbl.textContent=it.t; b.appendChild(lbl); } ));
+    // Backpack
+    container.appendChild(mkLabel('Backpack'));
+    const backs = [
+      { v:false, t:'None' },
+      { v:true, t:'Pack', col:'#3a2e24' },
+    ];
+    container.appendChild(mkRow(backs, (it)=>draft.backpack===it.v, (it)=>{ draft.backpack=it.v; if(it.v) draft.backpackColor=draft.backpackColor||'#3a2e24'; }, (b,it)=>{ if(it.v){ const sw=document.createElement('span'); sw.style.width='22px'; sw.style.height='22px'; sw.style.borderRadius='4px'; sw.style.background='#3a2e24'; sw.style.display='inline-block'; b.appendChild(sw);} else { const sp=document.createElement('span'); sp.textContent='—'; sp.style.fontSize='18px'; b.appendChild(sp);} const lbl=document.createElement('span'); lbl.textContent=it.t; b.appendChild(lbl); } ));
+    // Backpack colour
+    if (draft.backpack) {
+      container.appendChild(mkLabel('Backpack colour'));
+      const backCols = ['#3a2e24','#4a74b8','#e4572e','#27ae60','#8e44ad'];
+      container.appendChild(mkRow(backCols.map(c=>({v:c})), (it)=>draft.backpackColor===it.v, (it)=>{ draft.backpackColor=it.v; }, (b,it)=>{ const sw=document.createElement('span'); sw.style.width='22px'; sw.style.height='22px'; sw.style.borderRadius='4px'; sw.style.background=it.v; sw.style.display='inline-block'; b.appendChild(sw); } ));
+    }
     // presets
-    container.appendChild(mkLabel(i18n.t('miner.presets')));
+    container.appendChild(mkLabel('Presets'));
     const presetRow = document.createElement('div');
     presetRow.style.display = 'flex'; presetRow.style.gap = '6px'; presetRow.style.flexWrap = 'wrap';
     const presets = [
-      { name: 'Default', colors: { skin:'#f2d6b3', suit:'#4a74b8', suitDark:'#24457a', helmet:'#ffe06a', helmetDark:'#e0a800', lamp:'#fff9d6', lampCore:'#ffde5c', hatStyle:'hardhat', pickaxe:'iron' } },
-      { name: 'Red', colors: { skin:'#f2d6b3', suit:'#e4572e', suitDark:'#a8321a', helmet:'#ff6b6b', helmetDark:'#c0392b', lamp:'#fff9d6', lampCore:'#ffde5c', hatStyle:'hardhat', pickaxe:'iron' } },
-      { name: 'Green', colors: { skin:'#f2d6b3', suit:'#27ae60', suitDark:'#1e8449', helmet:'#7cff6b', helmetDark:'#27ae60', lamp:'#fff9d6', lampCore:'#ffde5c', hatStyle:'beanie', pickaxe:'crystal' } },
-      { name: 'Purple', colors: { skin:'#f2d6b3', suit:'#8e44ad', suitDark:'#6c3483', helmet:'#c084fc', helmetDark:'#7d3c98', lamp:'#e8f4ff', lampCore:'#00e5ff', hatStyle:'cap', pickaxe:'gold' } },
+      { name: 'Default', colors: { skin:'#f2d6b3', suit:'#4a74b8', suitDark:'#24457a', helmet:'#ffe06a', helmetDark:'#e0a800', lamp:'#fff9d6', lampCore:'#ffde5c', hatStyle:'hardhat', pickaxe:'iron', pickaxeStyle:'classic', backpack:false, backpackColor:'#3a2e24' } },
+      { name: 'Red', colors: { skin:'#f2d6b3', suit:'#e4572e', suitDark:'#a8321a', helmet:'#ff6b6b', helmetDark:'#c0392b', lamp:'#fff9d6', lampCore:'#ffde5c', hatStyle:'hardhat', pickaxe:'iron', pickaxeStyle:'classic', backpack:true, backpackColor:'#a8321a' } },
     ];
     for (const prs of presets) {
       const b = document.createElement('button'); b.className = 'btn'; b.textContent = prs.name; b.style.fontSize = '12px'; b.style.padding = '6px 10px'; b.style.minHeight = '36px';
@@ -2350,6 +2834,10 @@ function openMinerPicker() {
     S.colors = draft;
     persist();
     if (renderer) renderer.minerColors = S.colors;
+    if (game && game.multiplayer && mpRoomId) {
+      try { net.mpUpdate({ roomId: (game && game.roomId) || mpRoomId, pid: MP_PID, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, chain: game.state.chain.len, energy: game.state.energy, alive: !game.state.over, row: game.state.row, col: game.state.col, items: JSON.stringify({ bombs: game.state.bombs || 0, shield: game.state.shield || 0, doubler: game.state.doublerCharges || 0, colors: S.colors }) }).catch(() => {}); } catch {}
+      try { boardsync.emit({ type: 'look', pid: MP_PID, colors: S.colors }); } catch {}
+    }
     if (stageAnim) clearInterval(stageAnim);
     overlay.style.display = 'none';
   }; }
@@ -2358,7 +2846,7 @@ function openMinerPicker() {
 function handlePlay() {
   if (mode !== 'home') return;
   if (!S.tutorialDone) {
-    startTutorial();
+    startTutorial(false);
     return;
   }
   if (S.run && !S.run.practice && resumeSavedRun()) return;
@@ -2367,7 +2855,7 @@ function handlePlay() {
 
 function handlePractice() {
   if (!S.tutorialDone) {
-    startTutorial();
+    startTutorial(true);
     return;
   }
   if (S.run && S.run.practice && resumeSavedRun()) return;
@@ -2399,7 +2887,7 @@ function handleShare() {
   }
   const text = share.buildShareText({
     dayNumber: dayNumber(date),
-    flag: S.country ? flagFor(S.country) : '🏳️',
+    flag: S.country ? flagFor(S.country) : '',
     score: best ? best.score : game.state.score,
     meters: (best ? best.depth : game.state.depth) || 0,
     chains: st.chains || game.state.chains,
@@ -2437,6 +2925,12 @@ function resumeSavedRun() {
       tutorial: false,
       started: true,
       attemptConsumed: false,
+      darkTriggerDepth: darkmode.darkTriggerDepth(seed),
+      darkNextDepthM: darkmode.darkTriggerDepth(seed),
+      darkDurationMs: darkmode.darkDurationMs(seed),
+      darkTriggered: false,
+      darkUntil: 0,
+      lightUntil: 0,
     };
     // replay moves
     try {
@@ -2453,8 +2947,17 @@ function resumeSavedRun() {
       game.magnetPulls = pulls;
     } catch {}
     game.attemptConsumed = game.moves.length > 0;
+    if (!game.state.over && !(game.darkUntil > 0) && (game.state.depth * CONFIG.metersPerRow) >= (game.darkNextDepthM == null ? (game.darkTriggerDepth || 0) : game.darkNextDepthM)) {
+      game.darkUntil = performance.now() + darkmode.darkDurationMs(game.state.seed, game.state.depth * CONFIG.metersPerRow, game.moves.length);
+    }
     mode = 'play';
     ui.showScreen('play');
+    const hudElR = document.querySelector('.hud');
+    if (hudElR) hudElR.style.display = '';
+    const chainElR = document.querySelector('.chainBarWrap');
+    if (chainElR) chainElR.style.display = '';
+    const lrbR = $('legendRunBtn');
+    if (lrbR) lrbR.style.display = 'none';
     renderer.setGame(game);
     renderer.playerVisual.row = game.state.row;
     renderer.playerVisual.col = game.state.col;
@@ -2544,6 +3047,7 @@ function boot() {
   const canvas = $('canvas');
   renderer = new Renderer(canvas);
   try { renderer.minerColors = S.colors; } catch {}
+
   initInput(canvas, {
     left: () => { moveQueue.push(0); },
     right: () => { moveQueue.push(1); },
@@ -2553,9 +3057,14 @@ function boot() {
   const unlock = () => {
     ensureAudio();
     const c = audio.getCtx();
-    if (c && c.state === 'suspended') c.resume();
+    if (c && c.state !== 'running') { try { c.resume(); } catch {} }
     window.removeEventListener('pointerdown', unlock);
   };
+  // keep audio alive on every tap while playing
+  canvas.addEventListener('pointerdown', () => {
+    if (mode !== 'play') return;
+    try { ensureAudio(); const c = audio.getCtx(); if (c && c.state !== 'running' && c.state !== 'closed') c.resume(); } catch {}
+  }, { passive: true });
   window.addEventListener('pointerdown', unlock, { once: true });
 
   const handleVisibilityChange = () => {
@@ -2563,14 +3072,17 @@ function boot() {
       if (document.hidden) {
         pauseGame();
         audio.suspendAudio();
-      } else if (game && game.paused) {
-        const po = $('pauseOverlay');
-        if (po) po.classList.add('active');
+      } else {
+        audio.resumeAudio();
+        if (game && game.paused) {
+          const po = $('pauseOverlay');
+          if (po) po.classList.add('active');
+        }
       }
     } catch {}
   };
   try { document.addEventListener('visibilitychange', handleVisibilityChange); } catch {}
-  try { window.addEventListener('pagehide', () => { try { p2p.sendBye(); } catch {}; pauseGame(); audio.suspendAudio(); }); } catch {}
+  try { window.addEventListener('pagehide', () => { try { p2p.sendBye(); } catch {}; try { if (mpRoomId) net.mpLeave({ roomId: mpRoomId, pid: MP_PID, role: mpRole }); } catch {}; pauseGame(); audio.suspendAudio(); }); } catch {}
   try {
     window.addEventListener('blur', () => {
       if (mode === 'play' && game && !(game.state && game.state.over)) {
@@ -2594,6 +3106,8 @@ function boot() {
         if (input) { input.value = ''; setTimeout(() => input.focus(), 50); }
         const m = $('joinCodeMsg');
         if (m) m.textContent = '';
+        const submitBtn = $('joinCodeSubmit');
+        if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = i18n.t('mp.join'); }
       }
     });
   }
@@ -2669,16 +3183,26 @@ function boot() {
   if (pauseHomeBtn) {
     pauseHomeBtn.addEventListener('click', () => { homeFromPause(); });
   }
+  const pauseBtn = $('pauseBtn');
+  if (pauseBtn) {
+    pauseBtn.innerHTML = ui.icon('pause', 16);
+    pauseBtn.addEventListener('click', () => { try { pauseGame(); } catch {} });
+  }
   const soundBtn = $('soundBtn');
   if (soundBtn) {
     soundBtn.addEventListener('click', () => {
       S.mute = !S.mute;
       audio.setMuted(S.mute);
+      try { audio.resumeAudio(); } catch {}
       soundBtn.innerHTML = S.mute ? ui.icon('soundOff', 16) : ui.icon('sound', 16);
       applyButtonLabels();
       persist();
     });
     soundBtn.innerHTML = S.mute ? ui.icon('soundOff', 16) : ui.icon('sound', 16);
+  }
+  const bombBtn = $('bombBtn');
+  if (bombBtn) {
+    bombBtn.addEventListener('click', () => { useBombNow(); });
   }
   const vibeBtn = $('vibeBtn');
   if (vibeBtn) {

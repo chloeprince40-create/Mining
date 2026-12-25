@@ -7,10 +7,13 @@
     "test": "node --test test/*.test.js",
     "icons": "node tools/icons.js",
     "balance": "node tools/balance.js",
-    "build": "node scripts/build.mjs"
+    "build": "node scripts/build.mjs",
+    "deploy": "wrangler deploy",
+    "preview": "wrangler dev"
   },
   "devDependencies": {
-    "esbuild": "^0.24.2"
+    "esbuild": "^0.24.2",
+    "wrangler": "^4.177.0"
   },
   "allowScripts": {
     "esbuild@0.24.2": true

@@ -3,7 +3,7 @@
 import { CONFIG } from './config.js';
 import { rng, h01 } from './rng.js';
 
-export const T = { EMPTY: 0, DIRT: 1, ROCK: 2, ROCKFALL: 3, BATTERY: 4, GEM0: 5, GEM1: 6, HARDROCK: 7, SPEEDPICK: 8, SHIELD: 9, MAGNET: 10, DOUBLER: 11, BOMB: 12, GEODE: 13 };
+export const T = { EMPTY: 0, DIRT: 1, ROCK: 2, ROCKFALL: 3, BATTERY: 4, GEM0: 5, GEM1: 6, HARDROCK: 7, SPEEDPICK: 8, SHIELD: 9, MAGNET: 10, DOUBLER: 11, BOMB: 12, GEODE: 13, GHOST: 14, CANDLE: 15 };
 export const TUTORIAL_SEED = 'vein1|tutorial|0';
 
 export const isGem = (t) => t === T.GEM0 || t === T.GEM1;
@@ -21,6 +21,8 @@ export function kindOf(t) {
   if (t === T.MAGNET) return 'magnet';
   if (t === T.DOUBLER) return 'doubler';
   if (t === T.BOMB) return 'bomb';
+  if (t === T.GHOST) return 'ghost';
+  if (t === T.CANDLE) return 'candle';
   return 'gem';
 }
 
@@ -107,10 +109,12 @@ function buildChunk(seed, k) {
         t = T.GEM0 + Math.floor(h01(seed, 'sc', row, col) * 2);
       }
       if (!isGem(t) && row > CONFIG.safeRows) {
-        const rockBase = CONFIG.rock.base + zone * 0.03 + (rockStorm ? 0.08 : 0);
+        const deepRockBase = CONFIG.rock.base + zone * 0.03 + (rockStorm ? 0.08 : 0);
+        const rockBase = row < 10 ? 0.08 : deepRockBase;
         const p = Math.min(CONFIG.rock.max, rockBase + CONFIG.rock.perRow * row);
         if (h01(seed, 'r', row, col) < p) {
-          t = (zone >= 1 && h01(seed, 'hr', row, col) < 0.35) ? T.HARDROCK : T.ROCK;
+          const hardP = row < 10 ? Math.min(0.7, 0.35 + zone * 0.08) : Math.min(0.95, 0.55 + zone * 0.12 + Math.min(0.2, row * 0.002));
+          t = (zone >= 1 && h01(seed, 'hr', row, col) < hardP) ? T.HARDROCK : T.ROCK;
         }
       }
       // v22: geode treasure — rare bonus, chance grows with depth beyond row 20
@@ -122,9 +126,16 @@ function buildChunk(seed, k) {
       if (t === T.DIRT && row > CONFIG.safeRows) {
         const itemProb = 0.06 + zone * 0.03;
         if (h01(seed, 'it', row, col) < itemProb) {
-          const r = h01(seed, 'itk', row, col);
-          t = r < 0.2 ? T.SHIELD : r < 0.4 ? T.MAGNET : r < 0.6 ? T.DOUBLER : r < 0.8 ? T.BOMB : T.SPEEDPICK;
+          if (row >= 12 && h01(seed, 'gh', row, col) < 0.08) t = T.GHOST;
+          else {
+            const r = h01(seed, 'itk', row, col);
+            t = r < 0.2 ? T.SHIELD : r < 0.4 ? T.MAGNET : r < 0.6 ? T.DOUBLER : r < 0.8 ? T.BOMB : T.SPEEDPICK;
+          }
         }
+      }
+      // Light candle: rare light item, findable in normal play and in dark mode.
+      if (t === T.DIRT && CONFIG.candleChance > 0 && h01(seed, 'cdl', row, col) < CONFIG.candleChance) {
+        t = T.CANDLE;
       }
       // Guarantee one item in the first 6 rows of chunk 0.
       if (t === T.DIRT && k === 0 && row === 5 && col === 2) t = T.MAGNET;
@@ -141,10 +152,17 @@ function buildChunk(seed, k) {
 
   // Tutorial overrides (section 5).
   if (seed === TUTORIAL_SEED && k === 0) {
+    // a small vein of gems so the mine reads as full
+    base[1 * COLS + 2] = T.GEM0;
     base[1 * COLS + 3] = T.GEM0;
+    base[1 * COLS + 4] = T.GEM1;
+    base[2 * COLS + 2] = T.GEM0;
     base[2 * COLS + 3] = T.GEM0;
+    base[2 * COLS + 4] = T.GEM0;
+    base[3 * COLS + 2] = T.GEM1;
     base[3 * COLS + 3] = T.GEM0;
     base[3 * COLS + 4] = T.GEM1;
+    base[4 * COLS + 3] = T.BATTERY;
     base[4 * COLS + 4] = T.BATTERY;
   }
 

@@ -177,10 +177,16 @@ html,body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-sy
 
 </style>
 
+<style id="handFix">
+#hand{position:fixed;display:none;transform:translate(-50%,-50%);pointer-events:none;z-index:7;animation:handTap .9s ease-in-out infinite}
+#hand svg{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#hand.show{display:block}
+@keyframes handTap{0%,100%{transform:translate(-50%,-50%) scale(1)}50%{transform:translate(-50%,-50%) scale(.82)}}
+</style>
 <style id="bottomStackFix">
 /* Bottom stack: one full-width Bank bar, the chain line above it, the HUD under it.
    Nothing overlaps anything, and no text is cut. */
-#tutorialPrompt{left:12px !important;right:12px !important;bottom:78px !important;width:auto !important;max-width:none !important;transform:none !important;font-size:15px !important;padding:8px 12px !important}
+#tutorialPrompt{display:none !important}
 .hud{bottom:8px !important}
 </style>
 <style id="homeRedesign">
@@ -215,7 +221,6 @@ html,body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-sy
 </head>
 <body>
 <div id="app">
-  <div id="zoneBanner" style="position:fixed;bottom:92px;left:50%;transform:translateX(-50%);z-index:6;padding:4px 12px;background:rgba(20,14,10,0.75);border:1px solid rgba(120,200,255,0.4);border-radius:999px;font-size:14px;font-weight:800;color:#bfe7ff;pointer-events:none;display:none;opacity:0;transition:opacity .5s ease;white-space:nowrap"></div>
   <canvas id="canvas"></canvas>
   <div class="hud">
     <div class="left">
@@ -229,8 +234,10 @@ html,body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-sy
       <span id="flag"></span>
       <span id="rank"></span>
       <span id="itemStatus" style="font-size:14px;font-weight:800;color:#9ad6ff;margin-right:4px"></span>
+      <button id="pauseBtn" class="btn" style="min-width:42px;padding:8px 10px;font-size:16px"></button>
       <button id="soundBtn" class="btn" style="min-width:42px;padding:8px 10px;font-size:16px"></button>
       <button id="vibeBtn" class="btn" style="min-width:42px;padding:8px 10px;font-size:16px" data-i18n-aria="vibe.toggle"></button>
+      <button id="bombBtn" class="btn" style="display:none;min-width:48px;min-height:48px;padding:8px 10px;font-size:18px"></button>
     </div>
   </div>
   <div id="roomStrip"></div>
@@ -244,18 +251,18 @@ html,body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-sy
 
     <div class="homeStats">
       <div class="statTile">
-        <div class="statTileIcon" id="homeStatFlag">🌐</div>
+        <div class="statTileIcon" id="homeStatFlag"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></div>
         <div class="statTileNum" id="homeStatRank">—</div>
         <div class="statTileLabel" data-i18n="home.statRank">Rank</div>
       </div>
       <div class="statTile">
-        <div class="statTileIcon">🏆</div>
+        <div class="statTileIcon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h10v4a5 5 0 0 1-5 5 5 5 0 0 1-5-5V4z"/><path d="M7 6H4a2 2 0 0 0 0 4h3M17 6h3a2 2 0 0 0 0 4h-3"/><path d="M10 13v3M14 13v3M8 19h8"/></svg></div>
         <div class="statTileNum" id="homeStatBest">0</div>
         <div class="statTileLabel" data-i18n="home.statToday">Today</div>
         <div class="statTileBadge" id="homeStatStreak"></div>
       </div>
       <div class="statTile">
-        <div class="statTileIcon">🥇</div>
+        <div class="statTileIcon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="14" r="5"/><path d="M9 9l-2-6h10l-2 6"/></svg></div>
         <div class="statTileNum" id="homeStatRecord">0</div>
         <div class="statTileLabel" data-i18n="home.statRecord">Record</div>
         <div class="statTileBadges">
@@ -310,10 +317,11 @@ html,body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-sy
   <div id="howto" class="screen howto">
     <div class="title" data-i18n="howto.title">How to play</div>
     <div class="card">
-      <div class="line"><span>⛏️</span><span data-i18n="howto.1"></span></div>
-      <div class="line"><span>💎</span><span data-i18n="howto.2"></span></div>
-      <div class="line"><span>⚡</span><span data-i18n="howto.3"></span></div>
-      <div class="line"><span>🧲</span><span data-i18n="howto.5"></span></div>
+      <div class="line"><span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l8-8"/><path d="M12 12l6-6"/><path d="M14 4l6 6"/></svg></span><span data-i18n="howto.1"></span></div>
+      <div class="line"><span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12,3 20,12 12,21 4,12"/></svg></span><span data-i18n="howto.2"></span></div>
+      <div class="line"><span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z"/></svg></span><span data-i18n="howto.3"></span></div>
+      <div class="line"><span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><ellipse cx="12" cy="9" rx="7" ry="4" fill="#e3c17a" stroke="#8f6530" stroke-width="1.5"/><ellipse cx="11" cy="7.5" rx="4" ry="2" fill="#f7e7bc"/><rect x="11" y="13" width="2" height="2" fill="#e8b85a"/><rect x="12" y="16" width="2" height="2" fill="#e8b85a"/></svg></span><span data-i18n="howto.sand"></span></div>
+      <div class="line"><span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3v8a6 6 0 0 0 12 0V3"/><path d="M6 3H4M18 3h2"/><path d="M6 11h-2M18 11h2"/></svg></span><span data-i18n="howto.5"></span></div>
     </div>
     <button id="howtoBack" class="btn"></button>
   </div>
@@ -377,9 +385,14 @@ html,body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-sy
     <div class="row" style="width:100%;max-width:400px;justify-content:flex-start">
       <button id="countryBack" class="btn" style="min-width:40px;padding:6px 10px"></button>
     </div>
+    <h2 id="rankingTitle" style="margin:6px 0 2px;font-size:22px">Ranking</h2>
+    <div id="rankingDate" style="font-size:13px;color:var(--muted)"></div>
+    <div id="rankingReset" style="font-size:13px;color:var(--muted);margin-bottom:8px;text-align:center;max-width:360px">The mine and this board reset at 00:00 UTC (01:00 in Italy).</div>
     <div id="countryList" style="display:flex;flex-direction:column;gap:8px;width:100%;align-items:center;flex:1;justify-content:center"></div>
+    <div id="rankingExplain" style="font-size:12px;color:var(--muted);margin-top:8px;text-align:center;max-width:360px">Average score per player today. "Wins" come from two-player games.</div>
     <div id="roomCountryBox" style="width:100%;max-width:400px;margin-top:8px;display:none">
-      <div style="font-weight:700;margin-bottom:6px;text-align:center">Best countries (rooms)</div>
+      <div style="font-weight:700;margin-bottom:2px;text-align:center" data-i18n="country.bestRooms">Best countries (rooms)</div>
+      <div style="font-size:13px;color:var(--muted);margin-bottom:6px;text-align:center" data-i18n="country.winsNote">Wins = multiplayer games won today</div>
       <div id="roomCountryList" style="display:flex;flex-direction:column;gap:6px;align-items:center"></div>
     </div>
   </div>
@@ -393,12 +406,12 @@ html,body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-sy
     <button id="pickerSkip" class="btn"></button>
   </div>
 </div>
-<div id="minerPickerOverlay" style="display:none;position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.72);padding:0;overflow-y:auto;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)">
-  <div class="card" style="width:100%;max-width:420px;margin:0 auto;background:#1a1410;color:#f5e6c8;padding:16px 16px 120px;border-radius:0 0 16px 16px;min-height:100vh;box-shadow:0 0 40px rgba(0,0,0,.6)">
+<div id="minerPickerOverlay" style="display:none;position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.72);padding:0;overflow-x:hidden;overflow-y:auto;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)">
+  <div class="card" style="width:100%;max-width:100%;margin:0 auto;background:#1a1410;color:#f5e6c8;padding:16px 16px 100px;border-radius:0 0 16px 16px;min-height:100vh;box-shadow:0 0 40px rgba(0,0,0,.6);overflow-x:hidden;box-sizing:border-box">
     <div class="title" id="minerPickerTitle" style="color:#f5c518;font-size:20px;font-weight:700;text-align:center;margin-bottom:12px">Miner</div>
-    <div id="minerStage" style="position:relative;height:200px;margin:0 auto 16px;max-width:260px"></div>
-    <div id="minerSwatches"></div>
-    <div style="position:sticky;left:0;right:0;bottom:0;padding:12px 16px;background:linear-gradient(0deg,#1a1410 60%,transparent);display:flex;gap:10px;justify-content:center;max-width:420px;margin:0 auto;z-index:5">
+    <div id="minerStage" style="position:relative;height:260px;min-height:260px;flex:0 0 auto;margin:0 auto 16px;max-width:320px;background:radial-gradient(120% 80% at 50% 30%,#3a2e24 0%,#1a120e 70%);border:1px solid #5a4a3e;border-radius:12px;overflow:hidden"></div>
+    <div id="minerSwatches" style="padding-bottom:120px"></div>
+    <div style="position:fixed;left:0;right:0;bottom:0;padding:12px 16px;background:linear-gradient(0deg,#1a1410 70%,transparent);display:flex;gap:10px;justify-content:center;z-index:61;box-sizing:border-box">
       <button id="minerPickerCancel" class="btn" style="flex:1;min-height:44px">Cancel</button>
       <button id="minerPickerSave" class="btn btnPrimary" style="flex:2;min-height:44px;background:#f5c518;color:#1a1410;font-weight:700">Save</button>
     </div>
@@ -406,20 +419,20 @@ html,body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-sy
 </div>
 <div id="mpWaiting" class="screen" style="z-index:50;background:var(--bg)">
   <div class="card" style="align-items:center;text-align:center">
-    <div id="mpWaitingText">Looking for players...</div>
+    <div id="mpWaitingText" data-i18n="mp.waiting">Looking for players...</div>
     <div id="mpWaitingCount"></div>
-    <button id="mpTryAgainBtn" class="btn" style="display:none">Try again</button>
-    <button id="mpCancelBtn" class="btn">Cancel</button>
+    <button id="mpTryAgainBtn" class="btn" style="display:none" data-i18n="mp.tryAgain">Try again</button>
+    <button id="mpCancelBtn" class="btn" data-i18n="mp.cancel">Cancel</button>
   </div>
 </div>
 <div id="joinCodeOverlay" class="screen" style="z-index:55;background:var(--bg)">
   <div class="card" style="align-items:center;text-align:center;gap:12px;max-width:320px">
-    <div style="font-size:18px;font-weight:700">Join with code</div>
+    <div style="font-size:18px;font-weight:700" data-i18n="mp.joinWithCode">Join with code</div>
     <input id="joinCodeInput" type="text" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" style="font-size:32px;letter-spacing:6px;text-align:center;text-transform:uppercase;width:200px;padding:8px;border-radius:10px;border:1px solid #5a4a3e;background:var(--panel);color:var(--text)">
     <div id="joinCodeMsg" style="font-size:16px;opacity:.8;min-height:16px"></div>
     <div class="row">
-      <button id="joinCodeSubmit" class="btn">Join</button>
-      <button id="joinCodeCancel" class="btn">Cancel</button>
+      <button id="joinCodeSubmit" class="btn" data-i18n="mp.join">Join</button>
+      <button id="joinCodeCancel" class="btn" data-i18n="mp.cancel">Cancel</button>
     </div>
   </div>
 </div>
@@ -438,8 +451,8 @@ html,body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-sy
   </div>
 </div>
 <div id="toast"></div>
-<div id="hand"></div>
+<div id="hand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11V5a2 2 0 0 1 4 0v6"/><path d="M9 11v3"/><path d="M13 11V6a2 2 0 0 1 4 0v8c0 3-2 6-6 6-2.5 0-4.5-1.5-5.5-4L3 12a2 2 0 0 1 3-2.6L9 11"/></svg></div>
 <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
-<script type="module">import('./app.42a9764f4a.js').catch(e=>console.error('app load failed',e));</script>
+<script type="module">import('./app.f9de02376e.js').catch(e=>console.error('app load failed',e));</script>
 </body>
 </html>

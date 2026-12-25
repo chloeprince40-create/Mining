@@ -1,3 +1,4 @@
+// build f9de02376e
 import { CONFIG } from './engine/config.js';
 import { dailySalt, dailySeed } from './engine/daily.js';
 import { simulate } from './engine/engine.js';
@@ -12,7 +13,9 @@ const SECURITY = {
 const PID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LOOSE_PID_RE = /^[0-9a-f-]{36}$/i;
 const EVENT_RE = /^[a-z][a-z0-9_]{1,39}$/;
-const MP_GRACE_MS = 5 * 60 * 1000;
+const MP_GRACE_MS = 10 * 60 * 1000;
+const MP_WAITING_MEMBER_STALE_MS = 25 * 1000;
+const MP_WAITING_ROOM_MAX_AGE_MS = 60 * 1000;
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -87,6 +90,8 @@ async function migrate(db) {
       score INTEGER NOT NULL DEFAULT 0,
       depth INTEGER NOT NULL DEFAULT 0,
       chain INTEGER NOT NULL DEFAULT 0,
+      energy INTEGER NOT NULL DEFAULT 100,
+      items TEXT,
       alive INTEGER NOT NULL DEFAULT 1,
       row INTEGER NOT NULL DEFAULT 0,
       col INTEGER NOT NULL DEFAULT 3,
@@ -138,6 +143,8 @@ async function migrate(db) {
   const alters = [
     'ALTER TABLE mp_rooms ADD COLUMN result_recorded INTEGER NOT NULL DEFAULT 0',
     'ALTER TABLE mp_rooms ADD COLUMN code TEXT',
+    'ALTER TABLE mp_members ADD COLUMN energy INTEGER NOT NULL DEFAULT 100',
+    'ALTER TABLE mp_members ADD COLUMN items TEXT',
   ];
   for (const sql of alters) {
     try {
@@ -238,10 +245,10 @@ async function handleScore(request, env) {
   const pullList = Array.isArray(pulls) ? pulls : [];
   if (pullList.length > 500) return err('BAD_PULLS', 400);
 
-  // Version handshake: an old cached client must not silently lose its run.
-  if (ruleVersion !== undefined && Number(ruleVersion) !== CONFIG.ruleVersion) {
-    return err('UPDATE_REQUIRED', 409, { ruleVersion: CONFIG.ruleVersion });
-  }
+  // Version handshake: accept runs from any client version. The server replays
+  // the moves with the current engine, so a stale cached client can still
+  // submit instead of losing its run.
+  // (ruleVersion is ignored; salt + replay validation remain authoritative.)
 
   // date window: today or yesterday, >= launchDate
   const t = todayUtc();
@@ -412,7 +419,7 @@ async function handleDaily(request, env) {
       shrunk: (s.sum + CONFIG.shrinkK * globalMean) / (s.n + CONFIG.shrinkK),
     }))
     .filter((s) => s.n >= 1)
-    .sort((a, b) => b.shrunk - a.shrunk);
+    .sort((a, b) => (b.avg - a.avg) || (b.n - a.n) || String(a.c).localeCompare(String(b.c)));
 
   const data = {
     ok: true,
@@ -501,6 +508,7 @@ async function handleHealth(request, env) {
 }
 
 async function recordRoomResult(db, roomId, force = false, membersOverride = null) {
+  try {
   const room = await db.prepare('SELECT * FROM mp_rooms WHERE id = ?').bind(roomId).first();
   if (!room || room.result_recorded) return;
   if (room.status !== 'playing' && room.status !== 'finished') return;
@@ -540,38 +548,55 @@ async function recordRoomResult(db, roomId, force = false, membersOverride = nul
       .bind(winner).run();
   }
   await db.prepare('UPDATE mp_rooms SET result_recorded = 1 WHERE id = ?').bind(roomId).run();
+  } catch (e) {
+    console.error('recordRoomResult failed', e && e.message);
+  }
 }
 
 async function pruneMembers(db, roomId, now) {
+  try {
+  const roomInfo = await db.prepare('SELECT status FROM mp_rooms WHERE id = ?').bind(roomId).first();
+  const status = (roomInfo && roomInfo.status) || '';
+  const staleMs = status === 'waiting' ? MP_WAITING_MEMBER_STALE_MS : MP_GRACE_MS;
+  const cutoff = now - staleMs;
   const pre = await db.prepare('SELECT pid, country, score, depth, alive, last_seen FROM mp_members WHERE room_id = ?').bind(roomId).all();
   const preMembers = pre.results || [];
-  const remaining = preMembers.filter((m) => (m.last_seen || 0) >= now - MP_GRACE_MS);
-  if (remaining.length === 0 && preMembers.length > 0) {
-    await recordRoomResult(db, roomId, true, preMembers);
-  } else {
-    await recordRoomResult(db, roomId);
+  const remaining = preMembers.filter((m) => (m.last_seen || 0) >= cutoff);
+  if (status === 'playing' || status === 'finished') {
+    if (remaining.length === 0 && preMembers.length > 0) {
+      await recordRoomResult(db, roomId, true, preMembers);
+    } else {
+      await recordRoomResult(db, roomId);
+    }
   }
-  await db.prepare('DELETE FROM mp_members WHERE room_id = ? AND last_seen < ?').bind(roomId, now - MP_GRACE_MS).run();
+  await db.prepare('DELETE FROM mp_members WHERE room_id = ? AND last_seen < ?').bind(roomId, cutoff).run();
   const cnt = await db.prepare('SELECT COUNT(*) AS c FROM mp_members WHERE room_id = ?').bind(roomId).first();
-  await db.prepare('UPDATE mp_rooms SET player_count = ? WHERE id = ?').bind((cnt && cnt.c) || 0, roomId).run();
-  const room = await db.prepare('SELECT player_count FROM mp_rooms WHERE id = ?').bind(roomId).first();
-  if (room && room.player_count === 0) {
+  const count = (cnt && cnt.c) || 0;
+  await db.prepare('UPDATE mp_rooms SET player_count = ? WHERE id = ?').bind(count, roomId).run();
+  if (status === 'waiting' && count === 0 && preMembers.length > 0) {
+    await db.prepare("UPDATE mp_rooms SET status = 'abandoned', code = NULL, player_count = 0 WHERE id = ?").bind(roomId).run();
+  } else if ((status === 'playing' || status === 'finished') && count === 0) {
     await db.prepare("UPDATE mp_rooms SET status = 'finished' WHERE id = ?").bind(roomId).run();
+  }
+  } catch (e) {
+    console.error('pruneMembers failed', e && e.message);
   }
 }
 
 async function maybeStartRoom(db, roomId, now) {
+  try {
   const room = await db.prepare('SELECT * FROM mp_rooms WHERE id = ?').bind(roomId).first();
   if (!room || room.status !== 'waiting') return;
   const cntRow = await db.prepare('SELECT COUNT(*) AS c FROM mp_members WHERE room_id = ?').bind(roomId).first();
   const count = (cntRow && cntRow.c) || 0;
-  const age = now - room.created_at;
   let start = false;
   if (count >= 2) start = true;
-  else if (count >= 1 && age >= 30000) start = true;
   if (start) {
     const startedAt = now + 3500;
     await db.prepare("UPDATE mp_rooms SET status = 'playing', started_at = ?, player_count = ? WHERE id = ?").bind(startedAt, count, roomId).run();
+  }
+  } catch (e) {
+    console.error('maybeStartRoom failed', e && e.message);
   }
 }
 
@@ -599,42 +624,76 @@ async function handleMpJoin(request, env) {
   await ensureSchema(db);
   const now = Date.now();
 
-  // remove stale waiting rooms older than 120s
-  const stale = await db.prepare("SELECT id FROM mp_rooms WHERE status = 'waiting' AND created_at < ?").bind(now - 120000).all();
-  for (const r of stale.results || []) {
-    await db.prepare('DELETE FROM mp_members WHERE room_id = ?').bind(r.id).run();
-    await db.prepare('DELETE FROM mp_rooms WHERE id = ?').bind(r.id).run();
+  // Drop waiting rooms whose host/member is stale or that are too old to reuse.
+  let staleRooms = { results: [] };
+  try {
+    staleRooms = await db.prepare("SELECT id FROM mp_rooms WHERE (status = 'waiting' OR status = 'abandoned') AND created_at < ?").bind(now - MP_WAITING_ROOM_MAX_AGE_MS).all();
+  } catch (e) {
+    console.error('staleRooms query failed', e && e.message);
+    staleRooms = { results: [] };
+  }
+  for (const r of staleRooms.results || []) {
+    try { await db.prepare('DELETE FROM mp_members WHERE room_id = ?').bind(r.id).run(); } catch (e) { console.error('prune members failed', e && e.message); }
+    try { await db.prepare('DELETE FROM mp_rooms WHERE id = ?').bind(r.id).run(); } catch (e) { console.error('prune room failed', e && e.message); }
   }
 
   const codeClean = typeof joinCode === 'string' ? joinCode.trim().toUpperCase().replace(/\s+/g, '') : '';
   let roomId;
   if (codeClean) {
-    const room = await db.prepare("SELECT * FROM mp_rooms WHERE status = 'waiting' AND code = ? AND player_count < 2").bind(codeClean).first();
+    const room = await db.prepare('SELECT * FROM mp_rooms WHERE code = ?').bind(codeClean).first();
     if (!room) return err('NO_ROOM', 404);
-    roomId = room.id;
-    await db.prepare('INSERT OR IGNORE INTO mp_members (room_id, pid, country, joined_at, last_seen) VALUES (?, ?, ?, ?, ?)').bind(roomId, pid, countryClean, now, now).run();
-    await db.prepare('UPDATE mp_members SET country = ?, last_seen = ? WHERE room_id = ? AND pid = ?').bind(countryClean, now, roomId, pid).run();
-    await pruneMembers(db, roomId, now);
-    await maybeStartRoom(db, roomId, now);
-  } else {
-    const room = await db.prepare("SELECT * FROM mp_rooms WHERE status = 'waiting' AND player_count < 2 ORDER BY created_at ASC LIMIT 1").first();
-    if (room) {
+    if (room.status === 'playing') {
+      const member = await db.prepare('SELECT pid FROM mp_members WHERE room_id = ? AND pid = ?').bind(room.id, pid).first();
+      if (!member) return err('ROOM_STARTED', 409);
       roomId = room.id;
+      await db.prepare('UPDATE mp_members SET country = ?, last_seen = ? WHERE room_id = ? AND pid = ?').bind(countryClean, now, roomId, pid).run();
+      await pruneMembers(db, roomId, now);
+    } else if (room.status === 'waiting') {
+      if (now - room.created_at > MP_WAITING_ROOM_MAX_AGE_MS) {
+        await db.prepare("UPDATE mp_rooms SET status = 'abandoned', code = NULL, player_count = 0 WHERE id = ?").bind(room.id).run();
+        await db.prepare('DELETE FROM mp_members WHERE room_id = ?').bind(room.id).run();
+        return err('NO_ROOM', 404);
+      }
+      await pruneMembers(db, room.id, now);
+      const fresh = await db.prepare('SELECT * FROM mp_rooms WHERE id = ?').bind(room.id).first();
+      if (!fresh || fresh.status !== 'waiting') {
+        return err(fresh && fresh.status === 'playing' ? 'ROOM_STARTED' : 'NO_ROOM', fresh && fresh.status === 'playing' ? 409 : 404);
+      }
+      const cntRow = await db.prepare('SELECT COUNT(*) AS c FROM mp_members WHERE room_id = ?').bind(fresh.id).first();
+      const count = (cntRow && cntRow.c) || 0;
+      if (count >= 2) return err('ROOM_FULL', 409);
+      roomId = fresh.id;
       await db.prepare('INSERT OR IGNORE INTO mp_members (room_id, pid, country, joined_at, last_seen) VALUES (?, ?, ?, ?, ?)').bind(roomId, pid, countryClean, now, now).run();
       await db.prepare('UPDATE mp_members SET country = ?, last_seen = ? WHERE room_id = ? AND pid = ?').bind(countryClean, now, roomId, pid).run();
       await pruneMembers(db, roomId, now);
       await maybeStartRoom(db, roomId, now);
     } else {
-      roomId = crypto.randomUUID();
-      const bytes = new Uint8Array(8);
-      crypto.getRandomValues(bytes);
-      const seed = 'vein1|mp|' + [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
-      const code = [...crypto.getRandomValues(new Uint8Array(4))].map((b) => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[b % 24]).join('');
-      await db.prepare("INSERT INTO mp_rooms (id, seed, code, status, created_at, player_count) VALUES (?, ?, ?, 'waiting', ?, 1)").bind(roomId, seed, code, now).run();
-      await db.prepare('INSERT INTO mp_members (room_id, pid, country, joined_at, last_seen) VALUES (?, ?, ?, ?, ?)').bind(roomId, pid, countryClean, now, now).run();
+      return err('NO_ROOM', 404);
+    }
+  } else {
+    // A host always gets a fresh room; do not reuse other players' waiting rooms.
+    roomId = crypto.randomUUID();
+    const bytes = new Uint8Array(8);
+    crypto.getRandomValues(bytes);
+    const seed = 'vein1|mp|' + [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+    const code = [...crypto.getRandomValues(new Uint8Array(4))].map((b) => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[b % 24]).join('');
+    await db.prepare("INSERT INTO mp_rooms (id, seed, code, status, created_at, player_count) VALUES (?, ?, ?, 'waiting', ?, 1)").bind(roomId, seed, code, now).run();
+    await db.prepare('INSERT INTO mp_members (room_id, pid, country, joined_at, last_seen) VALUES (?, ?, ?, ?, ?)').bind(roomId, pid, countryClean, now, now).run();
+  }
+  let r = null;
+  try {
+    r = await db.prepare('SELECT * FROM mp_rooms WHERE id = ?').bind(roomId).first();
+  } catch (e) {
+    console.error('final room fetch failed', e && e.message);
+  }
+  if (!r) {
+    try {
+      r = await db.prepare('SELECT * FROM mp_rooms WHERE id = ?').bind(roomId).first();
+    } catch (e) {
+      console.error('final room fetch retry failed', e && e.message);
     }
   }
-  const r = await db.prepare('SELECT * FROM mp_rooms WHERE id = ?').bind(roomId).first();
+  if (!r) return err('NOT_FOUND', 404);
   return json({ ok: true, roomId, seed: r.seed, code: r.code, status: r.status, startedAt: r.started_at, playerCount: r.player_count });
 }
 
@@ -647,19 +706,24 @@ async function handleMpRoom(request, env) {
   const db = env.DB;
   await ensureSchema(db);
   const now = Date.now();
-  await db.prepare('UPDATE mp_members SET last_seen = ? WHERE room_id = ? AND pid = ?').bind(now, roomId, pid).run();
+  const seen = await db.prepare('SELECT last_seen FROM mp_members WHERE room_id = ? AND pid = ?').bind(roomId, pid).first();
+  if (!seen || now - (seen.last_seen || 0) > 5000) {
+    await db.prepare('UPDATE mp_members SET last_seen = ? WHERE room_id = ? AND pid = ?').bind(now, roomId, pid).run();
+  }
   await pruneMembers(db, roomId, now);
   await maybeStartRoom(db, roomId, now);
   await recordRoomResult(db, roomId);
   const room = await db.prepare('SELECT * FROM mp_rooms WHERE id = ?').bind(roomId).first();
   if (!room) return err('NOT_FOUND', 404);
-  const mems = await db.prepare('SELECT pid, country, score, depth, chain, alive, row, col, last_seen FROM mp_members WHERE room_id = ?').bind(roomId).all();
+  const mems = await db.prepare('SELECT pid, country, score, depth, chain, energy, items, alive, row, col, last_seen FROM mp_members WHERE room_id = ?').bind(roomId).all();
   const members = (mems.results || []).map((m) => ({
     pid: m.pid,
     country: m.country,
     score: m.score,
     depth: m.depth,
     chain: m.chain,
+    energy: m.energy,
+    items: m.items,
     alive: !!m.alive,
     row: m.row,
     col: m.col,
@@ -679,19 +743,65 @@ async function handleMpUpdate(request, env) {
   } catch {
     return err('BAD_JSON', 400);
   }
-  const { roomId, pid, score, depth, chain, alive, row, col } = body || {};
+  const { roomId, pid, score, depth, chain, alive, row, col, energy, items } = body || {};
   if (!roomId || typeof pid !== 'string' || !LOOSE_PID_RE.test(pid)) return err('BAD_PARAMS', 400);
   const db = env.DB;
   await ensureSchema(db);
   const now = Date.now();
+  // Do not let a late in-flight update resurrect a dead player: if already dead,
+  // ignore any update claiming alive, and keep the best score/depth.
+  const cur = await db.prepare('SELECT alive, score, depth FROM mp_members WHERE room_id = ? AND pid = ?').bind(roomId, pid).first();
+  const incomingAlive = !!alive;
+  if (cur && cur.alive === 0 && incomingAlive) {
+    await db.prepare('UPDATE mp_members SET last_seen = ? WHERE room_id = ? AND pid = ?').bind(now, roomId, pid).run();
+    await pruneMembers(db, roomId, now);
+    await recordRoomResult(db, roomId);
+    return json({ ok: true });
+  }
+  const newAlive = (cur && cur.alive === 0) ? 0 : (incomingAlive ? 1 : 0);
+  const newScore = Math.max(Number(score) || 0, (cur && Number(cur.score)) || 0);
+  const newDepth = Math.max(Number(depth) || 0, (cur && Number(cur.depth)) || 0);
   const result = await db
-    .prepare('UPDATE mp_members SET score = ?, depth = ?, chain = ?, alive = ?, row = ?, col = ?, last_seen = ? WHERE room_id = ? AND pid = ?')
-    .bind(Number(score) || 0, Number(depth) || 0, Number(chain) || 0, alive ? 1 : 0, Number(row) || 0, Number(col) || 0, now, roomId, pid)
+    .prepare('UPDATE mp_members SET score = ?, depth = ?, chain = ?, energy = ?, items = ?, alive = ?, row = ?, col = ?, last_seen = ? WHERE room_id = ? AND pid = ?')
+    .bind(newScore, newDepth, Number(chain) || 0, Number(energy) || 0, typeof items === 'string' ? items : (items == null ? null : JSON.stringify(items)), newAlive, Number(row) || 0, Number(col) || 0, now, roomId, pid)
     .run();
   const changes = (result && result.meta && result.meta.changes) || 0;
   if (!changes) return err('NOT_MEMBER', 403);
   await pruneMembers(db, roomId, now);
   await recordRoomResult(db, roomId);
+  return json({ ok: true });
+}
+
+async function handleMpLeave(request, env) {
+  if (!originOk(request)) return err('BAD_ORIGIN', 403);
+  if (!mpEnabled(env)) return err('MP_DISABLED', 503);
+  let body;
+  try {
+    const text = await request.text();
+    if (text.length > 2048) return err('TOO_LARGE', 413);
+    body = JSON.parse(text);
+  } catch {
+    return err('BAD_JSON', 400);
+  }
+  const { roomId, pid, role } = body || {};
+  if (!roomId || typeof pid !== 'string' || !LOOSE_PID_RE.test(pid)) return err('BAD_PARAMS', 400);
+  const db = env.DB;
+  await ensureSchema(db);
+  const now = Date.now();
+  await db.prepare('DELETE FROM mp_members WHERE room_id = ? AND pid = ?').bind(roomId, pid).run();
+  const room = await db.prepare('SELECT status FROM mp_rooms WHERE id = ?').bind(roomId).first();
+  if (room && room.status === 'waiting') {
+    const cntRow = await db.prepare('SELECT COUNT(*) AS c FROM mp_members WHERE room_id = ?').bind(roomId).first();
+    const count = (cntRow && cntRow.c) || 0;
+    if (count === 0 || role === 'host') {
+      await db.prepare("UPDATE mp_rooms SET status = 'abandoned', code = NULL, player_count = 0 WHERE id = ?").bind(roomId).run();
+      await db.prepare('DELETE FROM mp_members WHERE room_id = ?').bind(roomId).run();
+    } else {
+      await db.prepare('UPDATE mp_rooms SET player_count = ? WHERE id = ?').bind(count, roomId).run();
+    }
+  } else if (room && (room.status === 'playing' || room.status === 'finished')) {
+    await pruneMembers(db, roomId, now);
+  }
   return json({ ok: true });
 }
 
@@ -705,42 +815,55 @@ async function handleMpRanking(request, env) {
 
 export default {
   async fetch(request, env, ctx) {
+    try {
     const url = new URL(request.url);
     if (url.pathname === '/api/score' && request.method === 'POST') {
-      return handleScore(request, env);
+      return await handleScore(request, env);
     }
     if (url.pathname === '/api/daily' && request.method === 'GET') {
-      return handleDaily(request, env);
+      return await handleDaily(request, env);
     }
     if (url.pathname === '/api/config' && request.method === 'GET') {
-      return handleConfig(request, env);
+      return await handleConfig(request, env);
     }
     if (url.pathname === '/api/event' && request.method === 'POST') {
-      return handleEvent(request, env);
+      return await handleEvent(request, env);
     }
     if (url.pathname === '/api/health' && request.method === 'GET') {
-      return handleHealth(request, env);
+      return await handleHealth(request, env);
     }
     if (url.pathname === '/api/country' && request.method === 'GET') {
       const c = countryFromRequest(request);
       return json({ ok: true, country: c, source: c ? 'edge' : null });
     }
     if (url.pathname === '/api/mp/join' && request.method === 'POST') {
-      return handleMpJoin(request, env);
+      return await handleMpJoin(request, env);
     }
     if (url.pathname === '/api/mp/room' && request.method === 'GET') {
-      return handleMpRoom(request, env);
+      return await handleMpRoom(request, env);
     }
     if (url.pathname === '/api/mp/update' && request.method === 'POST') {
-      return handleMpUpdate(request, env);
+      return await handleMpUpdate(request, env);
+    }
+    if ((url.pathname === '/api/mp/leave' || url.pathname === '/api/mp/abandon' || url.pathname === '/api/mp/cancel') && request.method === 'POST') {
+      return await handleMpLeave(request, env);
     }
     if (url.pathname === '/api/mp/ranking' && request.method === 'GET') {
-      return handleMpRanking(request, env);
+      return await handleMpRanking(request, env);
     }
     // static assets
     if (env.ASSETS) {
-      return env.ASSETS.fetch(request);
+      try {
+        return await env.ASSETS.fetch(request);
+      } catch (e) {
+        console.error('asset fetch failed', e && e.message);
+        return err('SERVER', 503);
+      }
     }
     return new Response('Not found', { status: 404, headers: SECURITY });
+    } catch (e) {
+      console.error('worker fetch failed', e && (e.stack || e.message));
+      return err('SERVER', 503);
+    }
   },
 };

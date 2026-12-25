@@ -103,24 +103,34 @@ export class Renderer {
       if (x.roundRect) x.roundRect(x0, y0, w, h, r);
       else x.rect(x0, y0, w, h);
     };
-    // dirt: one calm, consistent tone with subtle texture and a clear border
+    // dirt: grain and pebble detail with a lit top and shaded base
     {
       const c = off(Math.round(T * this.dpr), Math.round(T * this.dpr));
       const x = c.getContext('2d'); x.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-      const dg = x.createLinearGradient(0, 0, T, T);
-      dg.addColorStop(0, '#5a4a3e');
+      const dg = x.createLinearGradient(0, 0, 0, T);
+      dg.addColorStop(0, '#6b5a4a');
+      dg.addColorStop(0.4, '#5a4a3e');
       dg.addColorStop(1, '#3a2e24');
       rr(x, 3, 1, 1, T - 2, T - 2);
       x.fillStyle = dg;
       x.fill();
-      // texture
-      for (let i = 0; i < 8; i++) {
+      // grain
+      for (let i = 0; i < 14; i++) {
         const px = (i * 13 + 3) % (T - 6) + 3;
         const py = (i * 17 + 5) % (T - 6) + 3;
-        x.fillStyle = i % 2 ? 'rgba(0,0,0,0.22)' : 'rgba(255,255,255,0.07)';
-        x.fillRect(px, py, 2, 2);
+        x.fillStyle = i % 2 ? 'rgba(0,0,0,0.28)' : 'rgba(255,255,255,0.08)';
+        x.fillRect(px, py, i % 3 === 0 ? 3 : 2, i % 3 === 0 ? 2 : 1);
       }
-      // clear tile border
+      // pebbles
+      x.fillStyle = 'rgba(0,0,0,0.35)';
+      x.beginPath(); x.arc(T*0.25, T*0.7, T*0.06, 0, Math.PI*2); x.fill();
+      x.fillStyle = 'rgba(255,255,255,0.12)';
+      x.beginPath(); x.arc(T*0.7, T*0.3, T*0.05, 0, Math.PI*2); x.fill();
+      // top light edge
+      x.strokeStyle = 'rgba(255,255,255,0.18)';
+      x.lineWidth = 1;
+      x.beginPath(); x.moveTo(2, 2); x.lineTo(T-2, 2); x.stroke();
+      // border
       rr(x, 3, 1, 1, T - 2, T - 2);
       x.strokeStyle = 'rgba(0,0,0,0.6)';
       x.lineWidth = 1.5;
@@ -134,54 +144,76 @@ export class Renderer {
     {
       const c = off(Math.round(T * this.dpr), Math.round(T * this.dpr));
       const x = c.getContext('2d'); x.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-      x.fillStyle = '#1a120e';
+      const g = x.createLinearGradient(0, 0, T, T);
+      g.addColorStop(0, '#1e1612');
+      g.addColorStop(1, '#120c09');
+      x.fillStyle = g;
       x.fillRect(0, 0, T, T);
-      x.strokeStyle = 'rgba(255,255,255,0.06)';
+      // tunnel texture: horizontal strata + small rubble dots
+      x.strokeStyle = 'rgba(255,255,255,0.07)';
       x.lineWidth = 1;
-      x.strokeRect(0.5, 0.5, T - 1, T - 1);
-      x.strokeStyle = 'rgba(255,255,255,0.08)';
-      x.lineWidth = 1;
-      for (let i = 0; i < 3; i++) {
+      for (let i = 0; i < 4; i++) {
         x.beginPath();
-        x.moveTo(2, 3 + i * (T / 4));
-        x.lineTo(T - 2, 6 + i * (T / 4));
+        x.moveTo(1, 4 + i * (T / 4));
+        x.lineTo(T - 1, 7 + i * (T / 4));
         x.stroke();
       }
+      x.fillStyle = 'rgba(255,255,255,0.05)';
+      for (let i = 0; i < 6; i++) {
+        const px = (i * 13 + 3) % (T - 4);
+        const py = (i * 17 + 5) % (T - 4);
+        x.fillRect(px, py, 2, 2);
+      }
+      x.strokeStyle = 'rgba(0,0,0,0.5)';
+      x.lineWidth = 1;
+      x.strokeRect(0.5, 0.5, T - 1, T - 1);
       this.sprites.empty = c;
     }
-    // rock: grey boulder with facets/cracks
+    // rock: chipped stone with light top edge, shaded base, cracks
     for (let v = 0; v < 2; v++) {
       const c = off(Math.round(T * this.dpr), Math.round(T * this.dpr));
       const x = c.getContext('2d'); x.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-      const g = x.createLinearGradient(0, 0, T, T);
-      g.addColorStop(0, v ? '#8a8680' : '#7a7670');
-      g.addColorStop(1, v ? '#4e4a46' : '#44403c');
+      const g = x.createLinearGradient(0, 0, 0, T);
+      g.addColorStop(0, v ? '#9a9690' : '#8a8680');
+      g.addColorStop(0.5, v ? '#6e6a66' : '#64605c');
+      g.addColorStop(1, v ? '#3e3a36' : '#34302c');
       rr(x, 4, 1, 1, T - 2, T - 2);
       x.fillStyle = g;
       x.fill();
+      // top light edge
+      x.strokeStyle = 'rgba(255,255,255,0.22)';
+      x.lineWidth = 1.5;
+      x.beginPath(); x.moveTo(3, 3); x.lineTo(T-3, 3); x.stroke();
+      // base shadow
+      x.fillStyle = 'rgba(0,0,0,0.35)';
+      x.fillRect(2, T-6, T-4, 4);
       rr(x, 4, 1, 1, T - 2, T - 2);
       x.strokeStyle = 'rgba(0,0,0,0.75)';
       x.lineWidth = 1.5;
       x.stroke();
-      x.strokeStyle = 'rgba(0,0,0,0.6)';
+      // cracks
+      x.strokeStyle = 'rgba(0,0,0,0.7)';
       x.lineWidth = 1;
       x.beginPath();
-      x.moveTo(T * 0.25, T * 0.15);
-      x.lineTo(T * 0.55, T * 0.5);
-      x.lineTo(T * 0.3, T * 0.85);
+      x.moveTo(T * 0.22, T * 0.12);
+      x.lineTo(T * 0.48, T * 0.48);
+      x.lineTo(T * 0.28, T * 0.82);
       x.stroke();
       x.beginPath();
-      x.moveTo(T * 0.6, T * 0.2);
-      x.lineTo(T * 0.8, T * 0.6);
+      x.moveTo(T * 0.62, T * 0.18);
+      x.lineTo(T * 0.78, T * 0.55);
       x.stroke();
       // facet highlight
-      x.fillStyle = 'rgba(255,255,255,0.12)';
+      x.fillStyle = 'rgba(255,255,255,0.14)';
       x.beginPath();
-      x.moveTo(T * 0.2, T * 0.2);
-      x.lineTo(T * 0.5, T * 0.15);
-      x.lineTo(T * 0.4, T * 0.45);
+      x.moveTo(T * 0.18, T * 0.18);
+      x.lineTo(T * 0.46, T * 0.14);
+      x.lineTo(T * 0.36, T * 0.42);
       x.closePath();
       x.fill();
+      // chips
+      x.fillStyle = 'rgba(0,0,0,0.25)';
+      x.beginPath(); x.arc(T*0.72, T*0.78, T*0.07, 0, Math.PI*2); x.fill();
       this.sprites['rock' + v] = c;
     }
     // hard rock: dark solid tile with a white cross
@@ -260,13 +292,7 @@ export class Renderer {
       const x = c.getContext('2d'); x.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
       const cx = T / 2, cy = T / 2;
       const g = gemDefs[i];
-      // glow
-      const glow = x.createRadialGradient(cx, cy, T * 0.1, cx, cy, T * 0.52);
-      glow.addColorStop(0, g.glow);
-      glow.addColorStop(1, 'rgba(0,0,0,0)');
-      x.fillStyle = glow;
-      x.fillRect(0, 0, T, T);
-      // shape
+      // shape (no glow, solid gem)
       x.beginPath();
       if (g.shape === 'ruby') {
         const r = T * 0.34, r2 = T * 0.17;
@@ -293,8 +319,8 @@ export class Renderer {
       fill.addColorStop(1, g.dark);
       x.fillStyle = fill;
       x.fill();
-      x.strokeStyle = 'rgba(255,255,255,0.9)';
-      x.lineWidth = 1.6;
+      x.strokeStyle = 'rgba(255,255,255,0.55)';
+      x.lineWidth = 1.2;
       x.stroke();
       // facets
       x.strokeStyle = 'rgba(255,255,255,0.35)';
@@ -303,10 +329,10 @@ export class Renderer {
       x.beginPath(); x.moveTo(cx - T * 0.24, cy); x.lineTo(cx + T * 0.24, cy); x.stroke();
       x.beginPath(); x.moveTo(cx - T * 0.16, cy - T * 0.16); x.lineTo(cx + T * 0.16, cy + T * 0.16); x.stroke();
       // sparkle
-      x.fillStyle = 'rgba(255,255,255,0.95)';
-      x.beginPath(); x.arc(cx - T * 0.12, cy - T * 0.14, T * 0.055, 0, Math.PI * 2); x.fill();
-      x.fillStyle = 'rgba(255,255,255,0.75)';
-      x.beginPath(); x.arc(cx + T * 0.1, cy - T * 0.04, T * 0.03, 0, Math.PI * 2); x.fill();
+      x.fillStyle = 'rgba(255,255,255,0.7)';
+      x.beginPath(); x.arc(cx - T * 0.12, cy - T * 0.14, T * 0.04, 0, Math.PI * 2); x.fill();
+      x.fillStyle = 'rgba(255,255,255,0.45)';
+      x.beginPath(); x.arc(cx + T * 0.1, cy - T * 0.04, T * 0.02, 0, Math.PI * 2); x.fill();
       this.sprites['gem' + i] = c;
     }
     // battery: battery shape with + terminal and charge level
@@ -438,6 +464,23 @@ export class Renderer {
       x.fillStyle = '#ff6b5b';
       x.beginPath();
       x.arc(T * 0.55, T * 0.06, T * 0.06, 0, Math.PI * 2);
+            x.fill();
+
+    });
+
+    this.sprites.ghost = make((x) => {
+      // ghostly figure
+      const g = x.createRadialGradient(T * 0.5, T * 0.45, T * 0.05, T * 0.5, T * 0.5, T * 0.45);
+      g.addColorStop(0, 'rgba(220,240,255,0.95)');
+      g.addColorStop(1, 'rgba(120,180,255,0.2)');
+      x.fillStyle = g;
+      x.beginPath();
+      x.arc(T * 0.5, T * 0.4, T * 0.3, 0, Math.PI * 2);
+      x.fill();
+      x.fillStyle = 'rgba(180,220,255,0.35)';
+      x.beginPath();
+      if (x.ellipse) x.ellipse(T * 0.5, T * 0.72, T * 0.22, T * 0.14, 0, 0, Math.PI * 2);
+      else x.arc(T * 0.5, T * 0.72, T * 0.18, 0, Math.PI * 2);
       x.fill();
     });
 
@@ -463,36 +506,67 @@ export class Renderer {
       }
     });
 
-    // falling rock: cracked boulder lodged in the roof, with dust and a shadow.
+    this.sprites.candle = make((x) => {
+      // candle body
+      x.fillStyle = '#f5e6c8';
+      x.fillRect(T * 0.4, T * 0.45, T * 0.2, T * 0.4);
+      x.strokeStyle = '#7a5a00';
+      x.lineWidth = 1;
+      x.strokeRect(T * 0.4, T * 0.45, T * 0.2, T * 0.4);
+      // flame
+      const g = x.createRadialGradient(T * 0.5, T * 0.38, 1, T * 0.5, T * 0.38, T * 0.16);
+      g.addColorStop(0, '#fff7c2');
+      g.addColorStop(0.5, '#ff9f43');
+      g.addColorStop(1, 'rgba(255,100,0,0)');
+      x.fillStyle = g;
+      x.beginPath();
+      x.arc(T * 0.5, T * 0.38, T * 0.16, 0, Math.PI * 2);
+      x.fill();
+      // wick
+      x.strokeStyle = '#3a2e24';
+      x.lineWidth = 1;
+      x.beginPath();
+      x.moveTo(T * 0.5, T * 0.45);
+      x.lineTo(T * 0.5, T * 0.34);
+      x.stroke();
+    });
+
+    // falling sand: warm mound in the roof, with a stream of golden grains.
     const c = off(Math.round(T * this.dpr), Math.round(T * this.dpr));
     const x = c.getContext('2d'); x.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    // shadow on the tile below
-    x.fillStyle = 'rgba(0,0,0,0.35)';
+    const cx = T * 0.5;
+    const by = T * 0.04;
+    const mound = x.createLinearGradient(cx, by + T * 0.02, cx, by + T * 0.42);
+    mound.addColorStop(0, '#f7e7bc');
+    mound.addColorStop(0.4, '#e3c17a');
+    mound.addColorStop(1, '#8f6530');
+    x.fillStyle = mound;
     x.beginPath();
-    if (x.ellipse) x.ellipse(T/2, T*0.9, T*0.35, T*0.12, 0, 0, Math.PI*2);
-    else x.arc(T/2, T*0.9, T*0.2, 0, Math.PI*2);
+    if (x.ellipse) x.ellipse(cx, by + T * 0.22, T * 0.38, T * 0.22, 0, 0, Math.PI * 2);
+    else x.arc(cx, by + T * 0.22, T * 0.3, 0, Math.PI * 2);
     x.fill();
-    // boulder
-    const g = x.createRadialGradient(T*0.4, T*0.3, T*0.05, T*0.5, T*0.5, T*0.4);
-    g.addColorStop(0, '#8a8a8a');
-    g.addColorStop(1, '#3a3a3a');
-    x.fillStyle = g;
+    x.fillStyle = 'rgba(255,248,220,0.7)';
     x.beginPath();
-    x.arc(T*0.5, T*0.45, T*0.32, 0, Math.PI*2);
+    if (x.ellipse) x.ellipse(cx - T * 0.04, by + T * 0.14, T * 0.22, T * 0.08, -0.3, 0, Math.PI * 2);
+    else x.arc(cx, by + T * 0.14, T * 0.14, 0, Math.PI * 2);
     x.fill();
-    // cracks
-    x.strokeStyle = '#1a1a1a';
-    x.lineWidth = 1.5;
+    x.fillStyle = 'rgba(95,60,25,0.6)';
+    for (let i = 0; i < 10; i++) {
+      const gx = cx + (((i * 37) % 9) / 9 - 0.5) * T * 0.62;
+      const gy = by + (0.12 + ((i * 53) % 6) / 6 * 0.22) * T;
+      x.fillRect(gx, gy, Math.max(1, T * 0.025), Math.max(1, T * 0.025));
+    }
+    x.strokeStyle = 'rgba(90,55,20,0.9)';
+    x.lineWidth = Math.max(1, T * 0.02);
     x.beginPath();
-    x.moveTo(T*0.35, T*0.3); x.lineTo(T*0.55, T*0.6);
-    x.moveTo(T*0.5, T*0.25); x.lineTo(T*0.65, T*0.5);
+    if (x.ellipse) x.ellipse(cx, by + T * 0.22, T * 0.38, T * 0.22, 0, 0, Math.PI * 2);
+    else x.arc(cx, by + T * 0.22, T * 0.3, 0, Math.PI * 2);
     x.stroke();
-    // dust specks
-    x.fillStyle = 'rgba(200,200,200,0.5)';
-    for (let i=0;i<6;i++){
-      x.beginPath();
-      x.arc(T*(0.2+Math.random()*0.6), T*(0.7+Math.random()*0.2), 1.2, 0, Math.PI*2);
-      x.fill();
+    x.fillStyle = 'rgba(232,184,90,0.9)';
+    for (let i = 0; i < 6; i++) {
+      const gx = cx + (i % 3 - 1) * T * 0.06;
+      const gy = by + (0.40 + (i / 6) * 0.45) * T;
+      x.fillRect(gx, gy, Math.max(1, T * 0.03), Math.max(1, T * 0.03));
     }
     this.sprites['rockfall0'] = c;
 
@@ -510,6 +584,22 @@ export class Renderer {
 
   notifyMove(fromRow, fromCol, toRow, toCol) {
     this.playerAnim = { start: performance.now() };
+    // dust puff behind the miner
+    if (!this.reduced && this.particles.length < this.maxParticles) {
+      const T = this.T;
+      const cx = fromCol * T + T/2;
+      const cy = fromRow * T + T*0.8;
+      for (let i = 0; i < 6 && this.particles.length < this.maxParticles; i++) {
+        this.particles.push({
+          x: cx, y: cy,
+          vx: (Math.random()-0.5)*60,
+          vy: -20 - Math.random()*40,
+          life: 0.35,
+          t: performance.now(),
+          color: 'rgba(180,150,110,0.8)',
+        });
+      }
+    }
     if (this.reduced) {
       this.playerVisual.row = toRow;
       this.playerVisual.col = toCol;
@@ -588,6 +678,7 @@ export class Renderer {
 
   notifyRockDrop(row, col) {
     try { this.shake = Math.max(this.shake, 4); this.shakeT = performance.now(); } catch {}
+    try { this.rockDrops = this.rockDrops || []; this.rockDrops.push({ row, col, start: performance.now() }); } catch {}
   }
 
   notifyRockFall(fromRow, toRow, col, durOverride) {
@@ -599,7 +690,9 @@ export class Renderer {
       const lastStart = Math.max.apply(null, recent.map((r) => r.start));
       start = lastStart + 140;
     }
-    const dist = Math.max(1, toRow - fromRow + 1);
+    const clampedFrom = Math.max(0, fromRow);
+    const dist = Math.max(1, toRow - clampedFrom + 1);
+    fromRow = clampedFrom;
     // Miner-column falls (from the ceiling) resolve after the same duration plus a small buffer.
     const dur = (durOverride && durOverride > 0) ? durOverride : (Math.max(650, dist * 90) + (fromRow < 0 ? 100 : 0));
     this.rockFalls.push({ fromRow, toRow, col, start, dur, landed: false });
@@ -770,6 +863,8 @@ export class Renderer {
         else if (tile === 11) sprite = this.sprites.doubler;
         else if (tile === 12) sprite = this.sprites.bomb;
         else if (tile === 13) sprite = this.sprites.geode;
+        else if (tile === 14) sprite = this.sprites.ghost;
+        else if (tile === TILE.CANDLE) sprite = this.sprites.candle;
         // rubble from a cave-in fall stays as rock until dug
         if (state.rubble && state.rubble.has(row * 7 + col)) {
           sprite = this.sprites.rubble;
@@ -793,7 +888,54 @@ export class Renderer {
           drawX += (state.col - col) * 3;
           drawY += (state.row - row) * 3;
         }
+        // candle proximity pull: shift the candle toward the miner while being pulled
+        if (tile === TILE.CANDLE && game && game.candlePull && game.candlePull.r === row && game.candlePull.c === col) {
+          const cp = game.candlePull;
+          const progress = Math.min(1, Math.max(0, (now - cp.start) / (cp.duration || 360)));
+          const ease = progress * progress;
+          drawX += (state.col - col) * T * 0.9 * ease;
+          drawY += (state.row - row) * T * 0.9 * ease;
+        }
         if (sprite) ctx.drawImage(sprite, drawX, drawY, T, T);
+        // gem chain flash
+        const gemColorFlash = (tile === 5) ? 0 : (tile === 6) ? 1 : -1;
+        if ((tile === 5 || tile === 6) && chainColor >= 0 && gemColorFlash === chainColor && !(state.mined && state.mined.has(row*7+col))) {
+          const cx = drawX + T/2, cy = drawY + T/2;
+          const pulse = 0.5 + 0.5*Math.sin(now*0.012);
+          const gl = ctx.createRadialGradient(cx, cy, 2, cx, cy, T*0.4);
+          gl.addColorStop(0, 'rgba(255,255,255,' + (0.18*pulse) + ')');
+          gl.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.fillStyle = gl;
+          ctx.fillRect(drawX, drawY, T, T);
+        }
+        // item glow
+        const isItem = (tile === 4 || tile === 8 || tile === 9 || tile === 10 || tile === 11 || tile === 12 || tile === 13 || tile === 14 || tile === TILE.CANDLE);
+        if (isItem && !(state.mined && state.mined.has(row * 7 + col))) {
+          const cx = drawX + T/2, cy = drawY + T/2;
+          const flicker = tile === TILE.CANDLE ? (0.25 + 0.15*Math.abs(Math.sin(now*0.07))) : 0.35;
+          const gl = ctx.createRadialGradient(cx, cy, 2, cx, cy, T*0.55);
+          gl.addColorStop(0, 'rgba(255,230,150,' + flicker + ')');
+          gl.addColorStop(1, 'rgba(255,230,150,0)');
+          ctx.fillStyle = gl;
+          ctx.fillRect(drawX, drawY, T, T);
+        }
+        // depth darkening
+        const depthAlpha = Math.min(0.32, row * 0.004 + 0.02);
+        ctx.fillStyle = 'rgba(0,0,0,' + depthAlpha + ')';
+        ctx.fillRect(drawX, drawY, T, T);
+        // dim side walls on edge columns
+        if (col === 0 || col === 6) {
+          const wg = ctx.createLinearGradient(col === 0 ? drawX : drawX + T, 0, col === 0 ? drawX + T*0.6 : drawX + T*0.4, 0);
+          wg.addColorStop(0, 'rgba(0,0,0,0.45)');
+          wg.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = wg;
+          ctx.fillRect(drawX, drawY, T, T);
+        }
+        // top surface light on first two rows
+        if (row <= 1) {
+          ctx.fillStyle = 'rgba(255,244,190,0.08)';
+          ctx.fillRect(drawX, drawY, T, T * 0.35);
+        }
         // bevel/depth on tiles
         if (tile !== 0 && !(state.mined && state.mined.has(row * 7 + col))) {
           ctx.save();
@@ -849,65 +991,69 @@ export class Renderer {
             const phase = ((now / 460) + i * 0.21 + col * 0.13) % 1;
             const dx = x + T * (0.34 + 0.32 * ((i % 3) / 2)) + tremble + Math.sin(i * 2.1 + col) * T * 0.05;
             const dy = y + T * (0.52 + phase * 0.4);
-            ctx.fillStyle = 'rgba(222,213,198,' + (0.62 * (1 - phase)).toFixed(3) + ')';
+            ctx.fillStyle = 'rgba(212,170,100,' + (0.7 * (1 - phase)).toFixed(3) + ')';
             ctx.fillRect(dx, dy, Math.max(1, T * 0.03), Math.max(1, T * 0.03));
           }
           ctx.save();
           ctx.translate(0, dropY);
           const cx = x + T * 0.5 + tremble;
           const by = y;
-          // boulder: jagged bottom, hanging from the roof
-          const bpts = [[-0.44, 0.02], [-0.46, 0.2], [-0.38, 0.32], [-0.26, 0.4], [-0.13, 0.36], [0, 0.47], [0.13, 0.37], [0.27, 0.42], [0.38, 0.31], [0.45, 0.18], [0.44, 0.02]];
-          const g2 = ctx.createLinearGradient(cx - T * 0.35, by, cx + T * 0.3, by + T * 0.45);
-          g2.addColorStop(0, '#9b8d80');
-          g2.addColorStop(0.45, '#6f6257');
-          g2.addColorStop(1, '#3d352e');
-          ctx.fillStyle = g2;
+          // round sand mound: warm yellow-tan dune, light on top, shaded base
+          const moundGrad = ctx.createLinearGradient(cx, by + T * 0.02, cx, by + T * 0.48);
+          moundGrad.addColorStop(0, '#f7e7bc');
+          moundGrad.addColorStop(0.35, '#e3c17a');
+          moundGrad.addColorStop(0.75, '#c99652');
+          moundGrad.addColorStop(1, '#8f6530');
+          ctx.fillStyle = moundGrad;
           ctx.beginPath();
-          for (let i = 0; i < bpts.length; i++) {
-            const px = cx + T * bpts[i][0];
-            const py = by + T * bpts[i][1];
-            if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          if (ctx.ellipse) ctx.ellipse(cx, by + T * 0.26, T * 0.42, T * 0.24, 0, 0, Math.PI * 2);
+          else ctx.arc(cx, by + T * 0.26, T * 0.34, 0, Math.PI * 2);
+          ctx.fill();
+          // light crest
+          ctx.fillStyle = 'rgba(255,248,220,0.75)';
+          ctx.beginPath();
+          if (ctx.ellipse) ctx.ellipse(cx - T * 0.04, by + T * 0.16, T * 0.26, T * 0.10, -0.3, 0, Math.PI * 2);
+          else ctx.arc(cx, by + T * 0.16, T * 0.16, 0, Math.PI * 2);
+          ctx.fill();
+          // shaded base
+          ctx.fillStyle = 'rgba(70,45,18,0.45)';
+          ctx.beginPath();
+          if (ctx.ellipse) ctx.ellipse(cx, by + T * 0.40, T * 0.34, T * 0.10, 0, 0, Math.PI * 2);
+          else ctx.arc(cx, by + T * 0.40, T * 0.2, 0, Math.PI * 2);
+          ctx.fill();
+          // grain speckles
+          ctx.fillStyle = 'rgba(95,60,25,0.65)';
+          for (let i = 0; i < 14; i++) {
+            const gx = cx + T * (((i * 37) % 9) / 9 - 0.5) * 0.72;
+            const gy = by + T * (0.12 + ((i * 53) % 7) / 7 * 0.28);
+            ctx.fillRect(gx, gy, Math.max(1, T * 0.025), Math.max(1, T * 0.025));
           }
-          ctx.closePath();
-          ctx.fill();
-          ctx.strokeStyle = 'rgba(12,10,8,0.9)';
+          ctx.fillStyle = 'rgba(255,240,200,0.55)';
+          for (let i = 0; i < 6; i++) {
+            const gx = cx + T * (((i * 29) % 7) / 7 - 0.5) * 0.5;
+            const gy = by + T * (0.10 + ((i * 41) % 5) / 5 * 0.18);
+            ctx.fillRect(gx, gy, Math.max(1, T * 0.02), Math.max(1, T * 0.02));
+          }
+          // outline (warm brown, not grey)
+          ctx.strokeStyle = 'rgba(90,55,20,0.95)';
           ctx.lineWidth = Math.max(1, T * 0.02);
+          ctx.beginPath();
+          if (ctx.ellipse) ctx.ellipse(cx, by + T * 0.26, T * 0.42, T * 0.24, 0, 0, Math.PI * 2);
+          else ctx.arc(cx, by + T * 0.26, T * 0.34, 0, Math.PI * 2);
           ctx.stroke();
-          // lighter stone facet on the upper left
-          ctx.fillStyle = 'rgba(196,182,166,0.26)';
-          ctx.beginPath();
-          ctx.moveTo(cx - T * 0.4, by + T * 0.05);
-          ctx.lineTo(cx + T * 0.0, by + T * 0.07);
-          ctx.lineTo(cx - T * 0.1, by + T * 0.33);
-          ctx.lineTo(cx - T * 0.34, by + T * 0.27);
-          ctx.closePath();
-          ctx.fill();
-          // cracks
-          ctx.strokeStyle = 'rgba(10,8,6,0.85)';
-          ctx.lineWidth = Math.max(1, T * 0.03);
-          ctx.lineCap = 'round';
-          ctx.beginPath();
-          ctx.moveTo(cx + T * 0.12, by + T * 0.06);
-          ctx.lineTo(cx + T * 0.22, by + T * 0.26);
-          ctx.lineTo(cx + T * 0.1, by + T * 0.36);
-          ctx.moveTo(cx + T * 0.22, by + T * 0.26);
-          ctx.lineTo(cx + T * 0.36, by + T * 0.22);
-          ctx.moveTo(cx + T * 0.62, by + T * 0.05);
-          ctx.lineTo(cx + T * 0.58, by + T * 0.28);
-          ctx.stroke();
-          // small chip about to drop
-          ctx.fillStyle = '#4a4139';
-          ctx.beginPath();
-          ctx.moveTo(cx + T * 0.52, by + T * 0.4);
-          ctx.lineTo(cx + T * 0.6, by + T * 0.41);
-          ctx.lineTo(cx + T * 0.57, by + T * 0.47);
-          ctx.closePath();
-          ctx.fill();
+          // steady stream of golden grains pouring from the underside
+          for (let i = 0; i < 8; i++) {
+            const phase = ((now / 320) + i * 0.13) % 1;
+            const gx = cx + Math.sin(i * 1.7 + now / 500) * T * 0.08;
+            const gy = by + T * (0.46 + phase * 0.46);
+            const alpha = 0.85 * (1 - phase * 0.35);
+            ctx.fillStyle = 'rgba(232,184,90,' + alpha.toFixed(3) + ')';
+            ctx.fillRect(gx, gy, Math.max(1, T * 0.03), Math.max(1, T * 0.03));
+          }
           ctx.restore();
           // dust puff on landing
           if (puff >= 0.95) {
-            ctx.fillStyle = 'rgba(216,208,194,0.6)';
+            ctx.fillStyle = 'rgba(212,170,100,0.65)';
             ctx.beginPath();
             if (ctx.ellipse) ctx.ellipse(x + T * 0.5 + tremble, y + T * 0.95, T * 0.35, T * 0.12, 0, 0, Math.PI * 2);
             else ctx.arc(x + T * 0.5 + tremble, y + T * 0.95, T * 0.2, 0, Math.PI * 2);
@@ -918,10 +1064,14 @@ export class Renderer {
           ctx.strokeStyle = 'rgba(222,110,80,' + pulse.toFixed(3) + ')';
           ctx.lineWidth = Math.max(1.5, T * 0.045);
           ctx.strokeRect(x + 2, y + 2, T - 4, T - 4);
+          // landing cell: where the rock will drop
+          ctx.strokeStyle = 'rgba(255,90,90,0.55)';
+          ctx.lineWidth = Math.max(2, T * 0.06);
+          ctx.strokeRect(x, y + T + 1, T - 1, T - 2);
           ctx.restore();
         }
         // Rock damage cracks (2-4 hits total). More hits = more cracks/chips.
-        const isRock = tile === TILE.ROCK || tile === TILE.HARDROCK;
+        const isRock = (tile === TILE.ROCK || tile === TILE.HARDROCK) && !(state.mined && state.mined.has(row * 7 + col));
         const rh = (isRock && state.rockHits && state.rockHits.get(row * 7 + col)) || 0;
         if (isRock && rh > 0) {
           let hp = 3;
@@ -983,7 +1133,7 @@ export class Renderer {
           marked = remaining >= 1 && remaining <= 2;
           aboutToFall = remaining === 1;
         }
-        if (marked && crack) {
+        if (marked && crack && !(state.mined && state.mined.has(row * 7 + col))) {
           const age = (state.moves ? state.moves.length : 0) - (crack.move || 0);
           const k = crack.k || 1;
           const ratio = Math.max(0, Math.min(1, age / k)); // grows as countdown runs
@@ -1032,8 +1182,8 @@ export class Renderer {
           const targetTile = TILE.GEM0 + game.state.chain.color;
           if (tile === targetTile) {
             const pulse = 0.5 + 0.5 * Math.sin(now / 180);
-            ctx.strokeStyle = 'rgba(180,220,255,' + (0.35 + 0.25 * pulse) + ')';
-            ctx.lineWidth = 1.5;
+            ctx.strokeStyle = 'rgba(180,220,255,' + (0.2 + 0.15 * pulse) + ')';
+            ctx.lineWidth = 1.2;
             ctx.strokeRect(x + 2, y + 2, T - 4, T - 4);
           }
         }
@@ -1043,21 +1193,7 @@ export class Renderer {
           ctx.fillStyle = 'rgba(0,0,0,' + shade + ')';
           ctx.fillRect(x, y, T, T);
         }
-        // battery keeps its +20 badge; other tiles stay clean icons only
-        const mined = state.mined && state.mined.has(row * 7 + col);
-        if (!mined && tile === 4) {
-          const badgeFont = Math.max(11, Math.floor(T / 3.5));
-          ctx.font = 'bold ' + badgeFont + 'px system-ui';
-          const badge = '+' + (CONFIG.batteryGain || 0);
-          const bw = Math.ceil(badge.length * (badgeFont * 0.6)) + 4;
-          const bh = badgeFont + 3;
-          ctx.fillStyle = 'rgba(0,0,0,0.6)';
-          ctx.fillRect(x + T - bw - 2, y + T - bh - 2, bw, bh);
-          ctx.fillStyle = '#F5C518';
-          ctx.textAlign = 'right';
-          ctx.textBaseline = 'bottom';
-          ctx.fillText(badge, x + T - 4, y + T - 3);
-        }
+        // battery value is shown as a short float, not a tile badge, so it never covers nearby gems.
       }
     }
 
@@ -1164,25 +1300,6 @@ export class Renderer {
       try { ctx.fillText(f.text, x, y); } catch {}
       ctx.globalAlpha = 1;
     }
-
-    // tutorial highlight for the tile to tap
-    if (game && game.tutorial && !game.state.over) {
-      const st = game.state;
-      const dir = game.tutorialExpected;
-      let tr = st.row, tc = st.col;
-      if (dir === 0) tc--;
-      else if (dir === 1) tc++;
-      else if (dir === 2) tr++;
-      if (tc >= 0 && tc < 7) {
-        const x = tc * T;
-        const y = tr * T - camY;
-        const pulse = 0.5 + 0.5 * Math.sin(now / 150);
-        ctx.strokeStyle = 'rgba(180,220,255,' + (0.45 + 0.2 * pulse) + ')';
-        ctx.lineWidth = 2;
-        ctx.strokeRect(x + 1, y + 1, T - 2, T - 2);
-      }
-    }
-
     // depth atmosphere (progression feel)
     if (game && game.state) {
       const depthM = (game.state.depth || 0) * (CONFIG.metersPerRow || 5);
@@ -1214,6 +1331,81 @@ export class Renderer {
     vg.addColorStop(1, 'rgba(0,0,0,0.45)');
     ctx.fillStyle = vg;
     ctx.fillRect(0, 0, W, H);
+
+    // Darkness overlay (dark mode). Red danger marks are drawn after this so they stay visible.
+    if (game && game.darkUntil && now < game.darkUntil) {
+      const remaining = game.darkUntil - now;
+      const dur = game.darkDurationMs || (CONFIG.darkMaxMs || 45000);
+      // lift slightly as it ends: fade in last 5 seconds
+      let alpha = 0.82;
+      if (remaining < 5000) alpha = 0.82 * (remaining / 5000);
+      if (alpha > 0) {
+        ctx.save();
+        // candle light: when lit, draw darkness as a radial gradient that is
+        // transparent at the miner (so the board shows) and dark at the radius.
+        if (game.lightUntil && now < game.lightUntil) {
+          const pv = this.playerVisual || { row: 0, col: 3 };
+          const cx = (pv.col != null ? pv.col : (game.state.col || 0)) * T + T / 2;
+          const cy = (pv.row != null ? pv.row : (game.state.row || 0)) * T + T / 2 - camY;
+          const flicker = 1 + 0.06 * Math.sin(now / 90) + 0.03 * Math.sin(now / 157);
+          const r = Math.max(T * 4.5, 180) * flicker;
+          const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+          grad.addColorStop(0, 'rgba(0,0,0,0)');
+          grad.addColorStop(0.55, 'rgba(0,0,0,0)');
+          grad.addColorStop(0.82, 'rgba(0,0,0,' + (alpha * 0.35).toFixed(3) + ')');
+          grad.addColorStop(1, 'rgba(0,0,0,' + alpha.toFixed(3) + ')');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, W, H);
+          // warm tint over the lit area
+          const warm = ctx.createRadialGradient(cx, cy, 0, cx, cy, r * 0.9);
+          warm.addColorStop(0, 'rgba(255,200,110,0.14)');
+          warm.addColorStop(1, 'rgba(255,200,110,0)');
+          ctx.fillStyle = warm;
+          ctx.fillRect(0, 0, W, H);
+          // soft golden edge glow
+          const gr = r * 1.06;
+          const edgeAlpha = 0.16 + 0.05 * Math.sin(now / 110);
+          const g2 = ctx.createRadialGradient(cx, cy, r * 0.88, cx, cy, gr);
+          g2.addColorStop(0, 'rgba(0,0,0,0)');
+          g2.addColorStop(1, 'rgba(255,200,110,' + edgeAlpha.toFixed(3) + ')');
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.fillStyle = g2;
+          ctx.fillRect(cx - gr, cy - gr, gr * 2, gr * 2);
+          ctx.restore();
+        } else {
+          ctx.fillStyle = 'rgba(0,0,0,' + alpha.toFixed(3) + ')';
+          ctx.fillRect(0, 0, W, H);
+        }
+        ctx.restore();
+      }
+      // small remaining-time cue bar at top
+      const frac = Math.max(0, Math.min(1, remaining / dur));
+      ctx.save();
+      ctx.fillStyle = 'rgba(255,255,255,0.18)';
+      ctx.fillRect(0, 0, W, 3);
+      ctx.fillStyle = 'rgba(255,120,90,0.85)';
+      ctx.fillRect(0, 0, W * frac, 3);
+      ctx.restore();
+    }
+    // redraw red danger outlines for falling rocks so they stay above darkness
+    if (game && game.darkUntil && now < game.darkUntil && game.state) {
+      const st = game.state;
+      for (let row = firstRow; row <= lastRow; row++) {
+        for (let col = 0; col < 7; col++) {
+          const t = st.tileAt(st.seed, row, col);
+          if (t !== TILE.ROCKFALL) continue;
+          if (st.mined && st.mined.has(row * 7 + col)) continue;
+          const x = col * T;
+          const y = row * T - camY;
+          ctx.save();
+          ctx.strokeStyle = 'rgba(255,90,90,0.9)';
+          ctx.lineWidth = Math.max(2, T * 0.06);
+          ctx.strokeRect(x, y, T - 1, T - 1);
+          ctx.restore();
+        }
+      }
+    }
 
     // falling-rock warning columns
     if (game && Array.isArray(game.rockWarnings) && game.rockWarnings.length && !game.state.over) {
@@ -1282,7 +1474,7 @@ export class Renderer {
         const accent = pickContrastAccent(this.minerColors, rp.colors);
         const cols = rp.colors || {};
         const close = colorDist((this.minerColors && this.minerColors.suit) || '#4a74b8', cols.suit || '#4a74b8') < 90;
-        const merged = { skin: cols.skin, suit: cols.suit, suitDark: cols.suitDark, helmet: close ? accent : cols.helmet, helmetDark: close ? accent : cols.helmetDark, lamp: close ? accent : cols.lamp, lampCore: cols.lampCore, hatStyle: cols.hatStyle, pickaxe: cols.pickaxe };
+        const merged = { skin: cols.skin, suit: cols.suit, suitDark: cols.suitDark, helmet: cols.helmet, helmetDark: cols.helmetDark, lamp: cols.lamp, lampCore: cols.lampCore, hatStyle: cols.hatStyle, pickaxe: cols.pickaxe };
         // fill defaults
         if (!merged.skin) merged.skin = '#f2d6b3';
         if (!merged.suit) merged.suit = '#4a74b8';
@@ -1293,12 +1485,20 @@ export class Renderer {
         if (!merged.lampCore) merged.lampCore = '#ffde5c';
         if (!merged.hatStyle) merged.hatStyle = 'hardhat';
         if (!merged.pickaxe) merged.pickaxe = 'iron';
-        this.drawMiner(rr, cc, merged, now, { isOpponent: true, opacity: 0.75, ringColor: accent, digging: false, speedActive: false });
+        this.drawMiner(rr, cc, merged, now, { isOpponent: true, opacity: 0.75, ringColor: accent, digging: false, speedActive: false, ghostActive: !!rp.ghost });
       }
     }
     // self miner
     this.drawMiner(this.playerVisual.row, this.playerVisual.col, this.minerColors, now, { isOpponent: false, opacity: 1, digging: this.playerAnim && (now - this.playerAnim.start < ( (this.game && this.game.state && this.game.state.fastUntil !== undefined && this.game.state.fastUntil > this.game.state.moves.length) ? 45 : 140)), speedActive: !!(this.game && this.game.state && this.game.state.fastUntil !== undefined && this.game.state.fastUntil > this.game.state.moves.length) });
     // low-energy pulse indicator handled by DOM; nothing here.
+    // soft blackout vignette at screen edges
+    {
+      const vg = ctx.createRadialGradient(this.cssW/2, this.cssH/2, this.cssH*0.35, this.cssW/2, this.cssH/2, this.cssH*0.75);
+      vg.addColorStop(0, 'rgba(0,0,0,0)');
+      vg.addColorStop(1, 'rgba(0,0,0,0.35)');
+      ctx.fillStyle = vg;
+      ctx.fillRect(0, 0, this.cssW, this.cssH);
+    }
 
     // Compact surface edge: dark rock ceiling with wooden mine entrance beam + lamp.
     // Scrolls away as the miner digs down.
@@ -1448,6 +1648,159 @@ export class Renderer {
     ctx.fillStyle = vig;
     ctx.fillRect(0, 0, W, H);
 
+
+    // Visual tutorial: dim the board and show three large cues.
+    if (game && game.tutorial && !game.state.over) {
+      try {
+        const st = game.state;
+        const TT = this.T;
+        const WW = this.cssW;
+        const HH = this.cssH;
+        const camYY = this.camY;
+        const elapsed = Math.max(0, now - (game.tutorialStart || now));
+        const dur = game.tutorialDuration || 6000;
+        if (elapsed < dur) {
+          const fadeIn = Math.min(1, elapsed / 250);
+          const fadeOut = elapsed > dur - 400 ? Math.max(0, (dur - elapsed) / 400) : 1;
+          const al = Math.min(fadeIn, fadeOut);
+          const minerX = st.col * TT + TT / 2;
+          const minerY = st.row * TT + TT / 2 - camYY;
+          const chainColor = (st.chain && st.chain.color === 1) ? '#6bcfff' : '#ff6b6b';
+          const mined = (st.mined && typeof st.mined.has === 'function') ? st.mined : null;
+          const firstRow = Math.max(0, Math.floor(camYY / TT));
+          const lastRow = Math.floor((camYY + HH) / TT);
+          const tileAt = (r, c) => { try { return st.tileAt(st.seed, r, c); } catch (e) { return -1; } };
+          const isFree = (r, c) => !mined || !mined.has(r * 7 + c);
+
+          // dim the board behind the cues
+          ctx.save();
+          ctx.globalAlpha = al;
+          ctx.fillStyle = 'rgba(0,0,0,0.5)';
+          ctx.fillRect(0, 0, WW, HH);
+          ctx.restore();
+
+          // cue 1 (0.2s to 2.6s): a big white hand swipes left and right over the miner
+          if (elapsed >= 200 && elapsed < 2600) {
+            const p = (elapsed - 200) / 2400;
+            const swing = Math.sin(p * Math.PI * 2) * 1.0;
+            const hx = Math.max(TT * 0.6, Math.min(WW - TT * 0.6, minerX + swing * TT * 1.7));
+            const hy = Math.min(HH - TT * 0.7, Math.max(TT * 0.9, minerY + TT * 0.95));
+            ctx.save();
+            ctx.globalAlpha = al;
+            ctx.translate(hx, hy);
+            ctx.lineWidth = 5;
+            ctx.strokeStyle = 'rgba(0,0,0,0.8)';
+            ctx.fillStyle = '#ffffff';
+            ctx.lineJoin = 'round';
+            const rr = (x0, y0, w, h, r) => {
+              ctx.beginPath();
+              if (ctx.roundRect) ctx.roundRect(x0, y0, w, h, r);
+              else ctx.rect(x0, y0, w, h);
+            };
+            for (let i = 0; i < 4; i++) { rr(-21 + i * 11, -36, 9, 30, 4.5); ctx.fill(); ctx.stroke(); }
+            rr(-25, -16, 50, 36, 13); ctx.fill(); ctx.stroke();
+            ctx.beginPath(); ctx.ellipse(-27, 0, 9, 14, -0.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.restore();
+          }
+
+          // cue 2 (2.6s to 4.4s): two matching gems glow, a thick chain line joins them, +energy pops
+          if (elapsed >= 2600 && elapsed < 4400) {
+            let gems = [];
+            for (let r = firstRow; r <= lastRow && r < 200 && gems.length < 2; r++) {
+              for (let c = 0; c < 7 && gems.length < 2; c++) {
+                const tl = tileAt(r, c);
+                if ((tl === TILE.GEM0 || tl === TILE.GEM1) && isFree(r, c)) gems.push({ r, c });
+              }
+            }
+            if (gems.length >= 2) {
+              const p = (elapsed - 2600) / 1800;
+              const pulse = 0.75 + 0.25 * Math.sin(elapsed / 120);
+              const pts = gems.map(g => ({ x: g.c * TT + TT / 2, y: g.r * TT + TT / 2 - camYY }));
+              ctx.save();
+              ctx.globalAlpha = al * pulse;
+              ctx.strokeStyle = chainColor;
+              ctx.lineWidth = 8;
+              ctx.beginPath();
+              ctx.moveTo(pts[0].x, pts[0].y);
+              ctx.lineTo(pts[1].x, pts[1].y);
+              ctx.stroke();
+              for (const pt of pts) {
+                const rad = TT * 0.4;
+                ctx.globalAlpha = al * 0.45 * pulse;
+                ctx.fillStyle = chainColor;
+                ctx.beginPath(); ctx.arc(pt.x, pt.y, rad, 0, Math.PI * 2); ctx.fill();
+                ctx.globalAlpha = al * pulse;
+                ctx.lineWidth = 5;
+                ctx.beginPath(); ctx.arc(pt.x, pt.y, rad, 0, Math.PI * 2); ctx.stroke();
+              }
+              ctx.globalAlpha = al;
+              ctx.fillStyle = '#ffffff';
+              ctx.font = 'bold 30px system-ui, sans-serif';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+              ctx.lineWidth = 5;
+              const px = pts[0].x;
+              const py = pts[0].y - TT * (1.0 + p * 1.6);
+              const txt = '+' + (CONFIG.batteryGain || 30);
+              ctx.strokeText(txt, px, py);
+              ctx.fillText(txt, px, py);
+              ctx.restore();
+            }
+          }
+
+          // cue 3 (4.4s to 6s): a rock in front of the miner cracks, chips fly
+          if (elapsed >= 4400 && elapsed < 6000) {
+            let rr0 = -1, cc0 = -1;
+            for (let r = firstRow; r <= lastRow && r < 200 && rr0 < 0; r++) {
+              for (let c = 0; c < 7; c++) {
+                const tl = tileAt(r, c);
+                if ((tl === TILE.ROCK || tl === TILE.HARDROCK) && isFree(r, c)) { rr0 = r; cc0 = c; break; }
+              }
+            }
+            if (rr0 >= 0) {
+              const p = Math.min(1, (elapsed - 4400) / 1600);
+              const shake = p < 0.6 ? Math.sin(elapsed / 30) * 5 : 0;
+              const x = cc0 * TT - camYY * 0;
+              const y = rr0 * TT - camYY;
+              ctx.save();
+              ctx.globalAlpha = al;
+              ctx.translate(shake, shake * 0.5);
+              ctx.fillStyle = 'rgba(255,255,255,0.10)';
+              ctx.fillRect(x, y, TT, TT);
+              ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+              ctx.lineWidth = 12;
+              ctx.beginPath();
+              ctx.moveTo(x + TT * 0.2, y + TT * 0.15);
+              ctx.lineTo(x + TT * 0.5, y + TT * 0.45);
+              ctx.lineTo(x + TT * 0.38, y + TT * 0.8);
+              ctx.moveTo(x + TT * 0.5, y + TT * 0.45);
+              ctx.lineTo(x + TT * 0.82, y + TT * 0.6);
+              ctx.stroke();
+              ctx.strokeStyle = '#ffffff';
+              ctx.lineWidth = 6;
+              ctx.beginPath();
+              ctx.moveTo(x + TT * 0.2, y + TT * 0.15);
+              ctx.lineTo(x + TT * 0.5, y + TT * 0.45);
+              ctx.lineTo(x + TT * 0.38, y + TT * 0.8);
+              ctx.moveTo(x + TT * 0.5, y + TT * 0.45);
+              ctx.lineTo(x + TT * 0.82, y + TT * 0.6);
+              ctx.stroke();
+              ctx.fillStyle = '#e8e2d8';
+              for (let i = 0; i < 5; i++) {
+                const ang = (-Math.PI / 2) + (i - 2) * 0.5;
+                const d = TT * (0.35 + p * 0.9);
+                ctx.beginPath();
+                ctx.arc(x + TT / 2 + Math.cos(ang) * d, y + TT / 2 + Math.sin(ang) * d, 3, 0, Math.PI * 2);
+                ctx.fill();
+              }
+              ctx.restore();
+            }
+          }
+        }
+      } catch (e) {}
+    }
+
     ctx.restore();
   }
   drawMiner(row, col, _colors, now, opts) {
@@ -1457,20 +1810,22 @@ export class Renderer {
     const ctx = this.ctx;
     const _depthBefore = this._saveDepth ? this._saveDepth() : 0;
     ctx.save();
+    const ghostActive = (opts && opts.isOpponent) ? !!(opts.ghostActive) : !!(this.game && this.game.state && this.game.state.ghostUntil && this.game.state.ghostUntil > this.game.state.moves.length);
     const _op = (opts && opts.opacity != null) ? opts.opacity : 1;
-    if (_op !== 1) ctx.globalAlpha = _op;
+    const _finalOp = ghostActive ? Math.min(_op, 0.6) : _op;
+    if (_finalOp !== 1) ctx.globalAlpha = _finalOp;
     const T = this.T;
     const camY = this.camY;
     const pr = row;
     const pc = col;
     const colors = opts && opts.colors ? opts.colors : (this.minerColors || { skin:'#f2d6b3', suit:'#4a74b8', suitDark:'#24457a', helmet:'#ffe06a', helmetDark:'#e0a800', lamp:'#fff9d6', lampCore:'#ffde5c' });
-    const skin = colors.skin || '#f2d6b3';
-    const suit = colors.suit || '#4a74b8';
-    const suitDark = colors.suitDark || '#24457a';
-    const helmet = colors.helmet || '#ffe06a';
-    const helmetDark = colors.helmetDark || '#e0a800';
-    const lamp = colors.lamp || '#fff9d6';
-    const lampCore = colors.lampCore || '#ffde5c';
+    const skin = ghostActive ? '#e8f4ff' : (colors.skin || '#f2d6b3');
+    const suit = ghostActive ? '#bfe7ff' : (colors.suit || '#4a74b8');
+    const suitDark = ghostActive ? '#7fb8ff' : (colors.suitDark || '#24457a');
+    const helmet = ghostActive ? '#dcecff' : (colors.helmet || '#ffe06a');
+    const helmetDark = ghostActive ? '#a8cfff' : (colors.helmetDark || '#e0a800');
+    const lamp = ghostActive ? '#ffffff' : (colors.lamp || '#fff9d6');
+    const lampCore = ghostActive ? '#bfe7ff' : (colors.lampCore || '#ffde5c');
     const pickaxe = (colors && colors.pickaxe) ? colors.pickaxe : 'iron';
     const m = T * 0.44;
     const pxRaw = pc * T + T / 2;
@@ -1484,7 +1839,7 @@ export class Renderer {
     const digT = digging ? (now - this.playerAnim.start) / digDur : 0;
     const bob = falling ? 0 : Math.sin(now / 220) * (T * 0.035);
     const squash = digging ? 1 + Math.sin(digT * Math.PI) * 0.06 : 1;
-    const bodyY = py + bob;
+    const bodyY = py + bob + (ghostActive ? Math.sin(now / 260) * (T * 0.14) : 0);
     // magnet pull curve
     if (this.game && this.game.magnetUntil && now < this.game.magnetUntil) {
       ctx.save();
@@ -1553,6 +1908,31 @@ export class Renderer {
         ctx.restore();
       } catch (e) {}
     }
+    // ghost trail + countdown ring
+    if (ghostActive) {
+      ctx.save();
+      for (let i = 1; i <= 4; i++) {
+        ctx.globalAlpha = Math.max(0, 0.32 - i * 0.07);
+        ctx.fillStyle = 'rgba(191,231,255,0.7)';
+        ctx.beginPath();
+        ctx.arc(px, bodyY + i * T * 0.22, Math.max(2, m * (0.32 - i * 0.05)), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+      // countdown ring
+      if (this.game && this.game.state) {
+        const total = (CONFIG && CONFIG.ghostMoves) ? CONFIG.ghostMoves : 12;
+        const rem = Math.max(0, this.game.state.ghostUntil - this.game.state.moves.length);
+        const frac = Math.max(0, Math.min(1, rem / total));
+        ctx.save();
+        ctx.strokeStyle = 'rgba(191,231,255,0.95)';
+        ctx.lineWidth = Math.max(2, T * 0.06);
+        ctx.beginPath();
+        ctx.arc(px, bodyY, m * 1.22, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
     // ground shadow
     ctx.fillStyle = 'rgba(0,0,0,0.28)';
     ctx.beginPath();
@@ -1577,6 +1957,17 @@ export class Renderer {
     ctx.fillStyle = suit;
     br(-m*0.42, m*0.18, m*0.3, m*0.38, 3);
     br(m*0.12, m*0.18, m*0.3, m*0.38, 3);
+    // backpack (optional)
+    if (colors && colors.backpack) {
+      const bc = colors.backpackColor || '#3a2e24';
+      ctx.fillStyle = bc;
+      ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(-m*0.85, -m*0.15, m*0.32, m*0.55, 4); else ctx.rect(-m*0.85, -m*0.15, m*0.32, m*0.55); ctx.fill();
+      ctx.strokeStyle = 'rgba(20,12,8,0.92)'; ctx.lineWidth = Math.max(1.2, T*0.03); ctx.stroke();
+      // straps
+      ctx.strokeStyle = bc; ctx.lineWidth = Math.max(1.5, T*0.04);
+      ctx.beginPath(); ctx.moveTo(-m*0.62, -m*0.05); ctx.lineTo(-m*0.56, m*0.15); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-m*0.62, m*0.25); ctx.lineTo(-m*0.56, m*0.4); ctx.stroke();
+    }
     // body / overalls
     const bodyGrad = ctx.createLinearGradient(-m*0.55, -m*0.15, m*0.55, m*0.55);
     bodyGrad.addColorStop(0, suit); bodyGrad.addColorStop(1, suitDark);
@@ -1607,13 +1998,20 @@ export class Renderer {
     ctx.fillStyle = skin;
     ctx.beginPath(); ctx.arc(0, -m*0.44, m*0.42, 0, Math.PI*2); ctx.fill();
     ctx.strokeStyle = 'rgba(20,12,8,0.92)'; ctx.lineWidth = Math.max(1.5, T * 0.04); ctx.stroke();
-    // eyes
-    ctx.fillStyle = '#1a120e';
-    ctx.beginPath(); ctx.arc(-m*0.15, -m*0.48, m*0.075, 0, Math.PI*2); ctx.fill();
-    ctx.beginPath(); ctx.arc(m*0.15, -m*0.48, m*0.075, 0, Math.PI*2); ctx.fill();
-    ctx.fillStyle = '#fff';
-    ctx.beginPath(); ctx.arc(-m*0.12, -m*0.51, m*0.025, 0, Math.PI*2); ctx.fill();
-    ctx.beginPath(); ctx.arc(m*0.18, -m*0.51, m*0.025, 0, Math.PI*2); ctx.fill();
+    // eyes (idle blink)
+    const blink = (now % 4200) < 160;
+    if (blink) {
+      ctx.strokeStyle = '#1a120e'; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-m*0.22, -m*0.48); ctx.lineTo(-m*0.08, -m*0.48); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(m*0.08, -m*0.48); ctx.lineTo(m*0.22, -m*0.48); ctx.stroke();
+    } else {
+      ctx.fillStyle = '#1a120e';
+      ctx.beginPath(); ctx.arc(-m*0.15, -m*0.48, m*0.075, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(m*0.15, -m*0.48, m*0.075, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.arc(-m*0.12, -m*0.51, m*0.025, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(m*0.18, -m*0.51, m*0.025, 0, Math.PI*2); ctx.fill();
+    }
     // smile
     ctx.strokeStyle = '#5a2e1a'; ctx.lineWidth = 1.4; ctx.lineCap='round';
     ctx.beginPath(); ctx.arc(0, -m*0.36, m*0.16, 0.15*Math.PI, 0.85*Math.PI); ctx.stroke();
@@ -1640,11 +2038,48 @@ export class Renderer {
       br(-m*0.62, -m*0.78, m*1.24, m*0.16, 4);
       ctx.strokeStyle = 'rgba(20,12,8,0.92)'; ctx.lineWidth = Math.max(1.5, T*0.04); ctx.stroke();
     } else if (hatStyle === 'bandana') {
-      ctx.fillStyle = helmet;
-      br(-m*0.56, -m*0.86, m*1.12, m*0.22, 6);
+      // Tied bandana: triangle over hair + knot + two short tails.
+      const bg = ctx.createLinearGradient(-m*0.5, -m*0.9, m*0.5, -m*0.5);
+      bg.addColorStop(0, helmet); bg.addColorStop(1, helmetDark);
+      ctx.fillStyle = bg;
+      ctx.beginPath();
+      ctx.moveTo(-m*0.5, -m*0.6);
+      ctx.lineTo(0, -m*0.9);
+      ctx.lineTo(m*0.3, -m*0.6);
+      ctx.closePath();
+      ctx.fill();
+      // knot
       ctx.fillStyle = helmetDark;
-      br(-m*0.06, -m*0.86, m*0.12, m*0.22, 2);
-      ctx.strokeStyle = 'rgba(20,12,8,0.92)'; ctx.lineWidth = Math.max(1.5, T*0.04); ctx.stroke();
+      ctx.beginPath(); ctx.arc(m*0.28, -m*0.62, m*0.1, 0, Math.PI*2); ctx.fill();
+      // tails
+      ctx.strokeStyle = helmetDark; ctx.lineWidth = Math.max(2, T*0.05); ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(m*0.32, -m*0.58); ctx.lineTo(m*0.46, -m*0.42); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(m*0.3, -m*0.55); ctx.lineTo(m*0.44, -m*0.35); ctx.stroke();
+      ctx.strokeStyle = 'rgba(20,12,8,0.92)'; ctx.lineWidth = Math.max(1.2, T*0.03);
+      ctx.beginPath(); ctx.moveTo(-m*0.5, -m*0.6); ctx.lineTo(m*0.3, -m*0.6); ctx.stroke();
+    } else if (hatStyle === 'fullhat') {
+      const bg = ctx.createLinearGradient(-m*0.45, -m*0.95, m*0.45, -m*0.5);
+      bg.addColorStop(0, helmet); bg.addColorStop(1, helmetDark);
+      ctx.fillStyle = bg;
+      ctx.beginPath(); ctx.arc(0, -m*0.74, m*0.46, Math.PI, 0); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = helmet;
+      ctx.fillRect(-m*0.54, -m*0.76, m*1.08, m*0.18);
+      ctx.strokeStyle = 'rgba(20,12,8,0.92)'; ctx.lineWidth = Math.max(1.8, T*0.05);
+      ctx.strokeRect(-m*0.54, -m*0.76, m*1.08, m*0.18);
+      // lamp
+      ctx.fillStyle = lampCore;
+      ctx.beginPath(); ctx.arc(0, -m*0.74, m*0.12, 0, Math.PI*2); ctx.fill();
+    } else if (hatStyle === 'visor') {
+      const bg = ctx.createLinearGradient(-m*0.4, -m*0.9, m*0.4, -m*0.5);
+      bg.addColorStop(0, helmet); bg.addColorStop(1, helmetDark);
+      ctx.fillStyle = bg;
+      ctx.beginPath(); ctx.arc(0, -m*0.74, m*0.4, Math.PI, Math.PI*0.2); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = helmet;
+      ctx.fillRect(-m*0.6, -m*0.78, m*1.2, m*0.14);
+      ctx.fillStyle = 'rgba(255,255,255,0.55)';
+      ctx.fillRect(-m*0.55, -m*0.62, m*1.1, m*0.12);
+      ctx.strokeStyle = 'rgba(20,12,8,0.92)'; ctx.lineWidth = Math.max(1.5, T*0.04);
+      ctx.strokeRect(-m*0.6, -m*0.78, m*1.2, m*0.14);
     } else {
       const hg = ctx.createLinearGradient(-m*0.4, -m*0.95, m*0.4, -m*0.5);
       hg.addColorStop(0,helmet); hg.addColorStop(1,helmetDark);
@@ -1665,40 +2100,45 @@ export class Renderer {
     ctx.shadowBlur = 0;
     ctx.fillStyle = lampCore; ctx.beginPath(); ctx.arc(0, -m*0.9, m*0.08, 0, Math.PI*2); ctx.fill();
     ctx.strokeStyle = helmetDark; ctx.lineWidth = 1; ctx.stroke();
-    // pickaxe - positioned below head to avoid face overlap
-    const pickAngle = digging ? -1.0 + digT * 1.7 : -0.45;
+    // helmet lamp beam (dark mode)
     ctx.save();
-    ctx.translate(m*0.58, m*0.18 - armSwing*0.2);  // shifted down 0.13T to clear the head
+    ctx.globalAlpha = 0.16;
+    const beam = ctx.createLinearGradient(0, -m*0.9, 0, m*1.9);
+    beam.addColorStop(0, 'rgba(255,244,190,0.7)');
+    beam.addColorStop(1, 'rgba(255,244,190,0)');
+    ctx.fillStyle = beam;
+    ctx.beginPath();
+    ctx.moveTo(-m*0.12, -m*0.9);
+    ctx.lineTo(m*0.12, -m*0.9);
+    ctx.lineTo(m*0.9, m*1.9);
+    ctx.lineTo(-m*0.9, m*1.9);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+    // pickaxe - kept fully inside the miner's tile, behind the body when needed
+    const pickAngle = digging ? -0.7 + digT * 1.2 : -0.3;
+    ctx.save();
+    ctx.translate(m*0.72, m*0.22 - armSwing*0.2);
     ctx.rotate(pickAngle);
     ctx.strokeStyle = '#7a5630'; ctx.lineWidth = 3; ctx.lineCap='round';
-    ctx.beginPath(); ctx.moveTo(0, m*0.15); ctx.lineTo(m*0.05, -m*0.66); ctx.stroke();
-    const pickHeadColor = pickaxe === 'gold' ? '#ffd700' : (pickaxe === 'crystal' ? '#bfe7ff' : '#d8d8d8');
+    ctx.beginPath(); ctx.moveTo(0, m*0.12); ctx.lineTo(m*0.04, -m*0.5); ctx.stroke();
+    const pickHeadColor = pickaxe === 'gold' ? '#ffd700' : pickaxe === 'crystal' ? '#bfe7ff' : pickaxe === 'copper' ? '#d4845a' : pickaxe === 'emerald' ? '#5fd38d' : '#d8d8d8';
+    const pStyle = (colors && colors.pickaxeStyle) ? colors.pickaxeStyle : 'classic';
     ctx.fillStyle = pickHeadColor;
     ctx.beginPath();
-    ctx.moveTo(-m*0.28, -m*0.72); ctx.lineTo(m*0.34, -m*0.72); ctx.lineTo(m*0.42, -m*0.56); ctx.lineTo(m*0.06, -m*0.44);
-    ctx.lineTo(-m*0.06, -m*0.44); ctx.lineTo(-m*0.38, -m*0.56); ctx.closePath(); ctx.fill();
+    if (pStyle === 'wide') {
+      ctx.moveTo(-m*0.3, -m*0.52); ctx.lineTo(m*0.34, -m*0.52); ctx.lineTo(m*0.4, -m*0.4); ctx.lineTo(m*0.08, -m*0.3); ctx.lineTo(-m*0.08, -m*0.3); ctx.lineTo(-m*0.36, -m*0.4); ctx.closePath();
+    } else if (pStyle === 'pointed') {
+      ctx.moveTo(-m*0.2, -m*0.52); ctx.lineTo(m*0.24, -m*0.52); ctx.lineTo(m*0.3, -m*0.42); ctx.lineTo(m*0.06, -m*0.28); ctx.lineTo(-m*0.06, -m*0.28); ctx.lineTo(-m*0.26, -m*0.42); ctx.closePath();
+    } else if (pStyle === 'axe') {
+      ctx.rect(m*0.02, -m*0.56, m*0.3, m*0.22);
+    } else {
+      ctx.moveTo(-m*0.22, -m*0.54); ctx.lineTo(m*0.26, -m*0.54); ctx.lineTo(m*0.32, -m*0.42); ctx.lineTo(m*0.05, -m*0.34); ctx.lineTo(-m*0.05, -m*0.34); ctx.lineTo(-m*0.28, -m*0.42); ctx.closePath();
+    }
+    ctx.fill();
     ctx.strokeStyle = '#666'; ctx.lineWidth = 1; ctx.stroke();
     ctx.restore();
     ctx.restore();
-    // opponent marker ring + arrow
-    if (opts && opts.isOpponent) {
-      ctx.save();
-      if (_op !== 1) ctx.globalAlpha = _op;
-      ctx.strokeStyle = (opts.ringColor || '#00ffff');
-      ctx.lineWidth = Math.max(2, T * 0.05);
-      ctx.beginPath();
-      ctx.arc(px, bodyY, m * 1.05, 0, Math.PI * 2);
-      ctx.stroke();
-      // arrow above
-      ctx.fillStyle = (opts.ringColor || '#00ffff');
-      ctx.beginPath();
-      ctx.moveTo(px, bodyY - m * 1.35);
-      ctx.lineTo(px - m * 0.25, bodyY - m * 1.05);
-      ctx.lineTo(px + m * 0.25, bodyY - m * 1.05);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-    }
     ctx.restore();
 
   }

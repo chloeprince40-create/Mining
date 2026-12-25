@@ -9,5 +9,6 @@
     }
   ],
   "assetsDirectory": "public",
-  "spa": false
+  "spa": false,
+  "buildId": "f9de02376e"
 }

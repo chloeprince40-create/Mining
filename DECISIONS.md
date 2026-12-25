@@ -368,3 +368,175 @@ Known run (tutorial seed `vein1|tutorial|0`, moves down,down,down,right,down):
 - Zone "Lava Field" renamed "Rockfall Cavern"; twist "lava rising" renamed "rockfall rising".
 - Bank button now shows "Bank +N" with "take the bonus now" / "dig gems, then bank".
 - Chain break flies a red "-N bonus" and toasts "Chain broken. Bonus lost."
+
+## Multiplayer relay preference (ruleVersion 41)
+
+- When the app is served by the worker backend, `src/app/net.js` uses `/api/mp/*` and ignores the MQTT path.
+- The MQTT peer-to-peer path is used only on the static GitHub Pages mirror, where there is no backend.
+- Production enables the relay with `ENABLE_MP=1` and the existing D1 binding.
+
+## Dark mode (ruleVersion 43)
+
+- Trigger depth: first threshold 60 m, random spread up to +120 m (60-180 m per run), chosen with `h01(seed, 'darkdepth')`.
+- Duration: random 5 s to 120 s per run, chosen with `h01(seed, 'darkdur')`.
+- Darkness overlay dims the mine; red-outlined falling rocks and red warning lines are redrawn above the overlay.
+- Light candle: rare item (about 0.6% of dirt tiles), grants 8 s of light around the miner.
+
+## Candle as magnet (ruleVersion 44)
+
+- `candleLightMs` raised from 8000 to 12000 ms. Picking up a candle while light is still active refreshes the timer and adds 2000 ms.
+- Lit candle now cuts a warm hole of at least 4 tiles (base 4.5 tiles) around the miner, with a flickering radius and a soft golden edge glow. Red danger marks and red rocks stay drawn above the darkness.
+- Candle proximity pull: any unmined candle within about 2 tiles (Chebyshev distance 2) of the miner is pulled toward her over ~360 ms and collected automatically, granting light without an energy cost. One candle at a time; the candle sprite shifts toward the miner during the pull.
+- Candle rarity unchanged (about 0.006 of dirt tiles) and candles remain in both normal play and dark mode.
+- No new text box or tutorial text; the pickup shows a small floating "+LIGHT" cue.
+- The magnet item itself is unchanged for gems.
+
+## Shorter blackouts (ruleVersion 45)
+
+- Blackout (dark mode) duration shortened from 5-120 s to 4-45 s per run, chosen with `h01(seed, 'darkdur')`. Trigger depth, candle light and everything else unchanged.
+- The overlay still fades in the last 5 seconds before the blackout ends.
+
+## Consistent icon set (ruleVersion 46)
+
+- All game UI icons are now inline SVGs using one shared style: 24x24 viewBox, 2px stroke, rounded caps and joins, `currentColor` (white). No colour emoji remain in the game UI; real country flags stay as flags.
+- `src/app/ui.js` `icon()` extended with bomb, shield, magnet, speed, ghost, crown, trophy, medal, pause and tick. Item status, bomb button, streak badge, ranking crown, customise pickaxe and copy/share toasts use these SVGs.
+- Pause button, home stat tiles, how-to-play lines, tutorial hand and home stat flag use inline SVGs in `public/index.html`. Tutorial hand is now an SVG in `#hand` instead of an emoji pseudo-element.
+- Sizes and touch targets unchanged.
+
+## Sim round 2 tuning (ruleVersion 47)
+
+- Lowered energyStart from 80 to 60 and raised batteryGain from 30 to 40 to shorten sessions and improve reward feel, based on simulated quit reasons ("too long for a session", "lost interest").
+
+## Sim round 3 tuning (ruleVersion 48)
+
+- Lowered energyStart from 60 to 50 and raised depth milestone bonus from 25 to 40 (plus +8 energy) to shorten sessions and improve reward feel.
+
+## Sim round 4 tuning (ruleVersion 49)
+
+- Lowered energyStart from 50 to 45 and raised depth milestone bonus from 40 to 50.
+
+## Sim round 5 tuning (ruleVersion 50)
+
+- Lowered energyStart from 45 to 40 and raised depth milestone bonus from 50 to 60.
+
+## Multiplayer shared mine (ruleVersion 53)
+
+- Two players now share one mine: same seed and layout, with board changes synced from host to guest.
+- Host is authority. Board ops are small messages (tile row/col, what happened, host-assigned sequence number); stale and duplicate sequence numbers are ignored.
+- Ops cover mining a tile, cracking a rock, bomb clears, rock falls, cave-in cracks, dark mode start/end, and candle light.
+- Remote changes apply with the same animation and sound as local ones.
+- A tile already mined cannot be mined again; rock hit counts stay shared.
+- Pairing codes, country flags, ranking, four languages, and one icon style remain unchanged.
+
+## Multiplayer look sync (ruleVersion 54)
+- Each player sends their saved look (hat, pickaxe, colours, glow, bandana) with mpJoin and mpUpdate, including customise changes during a match.
+- Relay members expose the look through the items payload; polling and boardsync look ops apply it to the remote player.
+- Self always draws from S.colors; remote always draws from the look they sent. Never swap.
+- When colours are close, the opponent keeps their chosen base look; only the contrast accent outline/ring changes.
+
+## Sand rock look (ruleVersion 55)
+- The overhead sand tile (ROCKFALL) now draws as a warm tan/gold dune with grain dots and a soft top crest.
+- Falling grains trickle under it while it hangs; a tan dust puff appears on landing.
+- The red warning mark and landing cell outline remain; grey rock and dark hard rock stay distinct.
+- Drawing uses plain canvas paths and rects only, no images or filters.
+
+## Repeated blackouts (ruleVersion 57)
+
+Blackouts are no longer one per run. After a blackout ends, a seeded roll decides whether
+another one happens later. The roll chance and the wait in meters both rise with depth and
+with how long the run has lasted, so short runs get at most one blackout and long deep runs
+get several. The roll uses the run seed, depth, and move count, so the same run replays
+identically and multiplayer stays consistent. Blackouts never stack: a new one starts only
+after the current one has fully ended. Each blackout stays between 4 and 45 seconds with
+the last-5-second fade, candle light, red danger marks, and the small remaining-time bar.
+
+## Pass: deeper difficulty and falling rocks (ruleVersion 58)
+- Removed the depth/zone caps that kept rocks and overhead sand scarce deep down: rock and rockfall chances now rise with row and zone, with higher maxima; hard-rock chance rises with depth.
+- Timed rockfall spawns more columns, more often, with a shorter warning delay; rocks and sand fall at every depth.
+- Red warning lines and red rock outlines remain drawn above darkness; shields still absorb a falling rock.
+- Simulator: deep runs (150m+) now end by rock 38.5% of the time (n=161) vs 15.3% for 50-150m (n=845) and 0% for 0-50m (n=68); average run length 67.2 moves deep.
+
+## Magnet pulls all adjacent chain gems (ruleVersion 59)
+
+- Magnet now pulls every chain-colour gem in the 8 cells around the miner at once, each with its own pull animation, score pop and sound, instead of one gem every 450 ms.
+- While the magnet stays active (about 8 s), any matching gem that comes into the 8 cells as the miner moves is pulled right away.
+- Only gems of the current chain colour are pulled, unchanged.
+- The same `magnetPull` engine rule and `magnetPulls` replay list are used, so scores still verify and the daily ranking stays fair.
+- Multiplayer shows pulls on both screens via the existing board diff (`mine` ops) plus score sync.
+
+## One free column for falling rocks (ruleVersion 60)
+
+- Timed rockfall and hanging sand can never occupy all 7 columns; at least one column
+  stays clear so there is always a way out.
+- `rockfallThreat` caps the fall count at 6 columns; `pickRockfallCols` skips any
+  column that would be the last free one, and drops trailing picks so one stays open.
+- Deeper runs still get more falls and shorter warnings, but the one-free-column rule
+  always holds. Red warning lines and red outlines stay above darkness.
+
+## Smoother difficulty curve (ruleVersion 61)
+
+- Curve now starts calm and ramps smoothly with depth: 0-50 m calm, 50-100 m gentle,
+  100-150 m real pressure, 150+ m hard.
+- Early rocks are scarce: gen rock probability stays low for the first 50 m (rows < 10)
+  and hard-rock chance is lower there; deep rows keep the ruleVersion 60 ramp.
+- Timed rockfall (rockfallThreat) does not fire for the first 40 m (8 rows), then ramps
+  columns (1 + floor((depth-8)/4), capped at 6) and interval (max(1500, 7000 - depth*180)).
+- Energy start 50 and battery gain 50 give a generous early buffer; milestone bonus +4.
+- Gems slightly more common: veinGem 0.85, scatterGem 0.18.
+- One-free-column rule for falling rocks is unchanged.
+- Simulator (200 players, 4 bands): 0-50 m: n=48, avgMoves=47.7, avgDepth=39.3, rockDeath=0.0%;
+  50-100 m: n=372, avgMoves=49.2, avgDepth=68.6, rockDeath=15.1%;
+  100-150 m: n=113, avgMoves=54.0, avgDepth=123.8, rockDeath=8.8%;
+  150+ m: n=75, avgMoves=70.0, avgDepth=202.8, rockDeath=24.0%.
+
+## Sand design (ruleVersion 62)
+
+- Overhead sand now reads as loose sand: warm yellow-tan round mound, lighter crest,
+  grain speckles, shaded base; never grey rock or boulder.
+- A steady stream of golden grains pours from its underside in normal and dark mode.
+- Red warning mark stays when it hangs above the miner; dust puff on landing.
+- Legend and How to play now show a matching sand icon with a one-line entry.
+
+## Multiplayer fixes (ruleVersion 64)
+
+- Removed the contrast ring drawn around the opponent miner. Miners stay distinguishable by their own colours and the opponent flag badge.
+- A player who dies first stays on the shared board in spectate mode, with a "Waiting for the other player..." line, until the other player dies.
+- When both players are dead, the dead screen shows "Play with others" (starts a new multiplayer room) and "Home"; the solo retry button is hidden in multiplayer.
+- The multiplayer score strip now shows exactly two scores, one per player, with flag and colour dot. Country totals and the divider were removed.
+
+## Gem visuals (calmer, solid)
+
+- Removed the radial glow, bright halo and strong sparkle from gem sprites.
+- Gems now read by their solid faceted shape and colour, with a softer white edge and smaller highlight.
+- Reduced the chain-match pulse, highlight stroke and gem-chain flash so they stay subtle.
+- Colourblind shapes (star ruby, hexagon sapphire) and chain visuals remain unchanged.
+
+## Multiplayer result flow fix
+
+- onRunEnd now uses `game.roomId` when updating the server, so a dead player's alive=false reaches the room.
+- Sync polling uses `game.roomId` and triggers the result screen when all players are dead, even if the spectating flag was lost.
+
+## Multiplayer result flow fix (round 2)
+
+- Root cause: the all-dead path in `startMpSync`/`startMpPolling` set `mode = 'dead'` and called `renderDeadCard()` but never called `stopLoop()` or `ui.showScreen('dead')`, so both phones stayed on the play screen with a frozen mine. Also `onRunEnd` sent `mpUpdate` with `alive:false` before setting `spectating`/`selfDead`, and late in-flight `alive:true` updates could resurrect a dead player on the server.
+- Fix: added `finishMpGame()` that sets `mode = 'dead'`, calls `stopLoop()`, `ui.showScreen('dead')`, hides HUD/chain/room strip/mpStatus, and renders the dead card. Both sync paths now call it. `onRunEnd` now sets `game.mpDead`/`spectating`/`selfDead` and `game.state.over` before sending `alive:false`, and all `mpUpdate` call sites skip when `mpDead`/`spectating`/`selfDead`. Worker `handleMpUpdate` ignores `alive:true` when the member is already dead and keeps the best score/depth, preventing late updates from overwriting the final state.
+- Wrong join code: `handleJoinWithCode` fails fast on `NO_ROOM` and shows "Code not found" with a try-again button; cancel aborts an in-flight join via `mpJoinCancelled`.
+- Host timeout: `startMpPolling` times out after 60 seconds using `mpflow.hostWaitTimedOut()` when no second player joins.
+- Tests: added wrong-code and both-dead-result tests in `test/worker.test.js`, and a host-timeout test in `test/mpflow.test.js`.
+
+## Multiplayer room lifecycle fix
+
+- Host "Play with others" now always creates a fresh room; it never reuses another player's waiting room.
+- Waiting room members are dropped after about 25 seconds of inactivity; waiting rooms older than about 60 seconds are deleted and cannot be joined.
+- A waiting room is marked abandoned when its host leaves (cancel, back, page hide) via `/api/mp/leave`, so its code stops working.
+- Joining a room that is already playing returns `ROOM_STARTED` (409) for a player who is not already a member, instead of `NO_ROOM`; the client shows "This code is no longer waiting."
+- Join requests are guarded against duplicate sends, and a successful join is not overwritten by a later error.
+- Tests cover fresh host rooms, stale member drop, old-room rejection, playing-room errors, rejoin, and leave abandonment.
+
+## Multiplayer Worker error handling (ruleVersion 66)
+
+- The Worker's `fetch` handler now wraps every route in try/catch and awaits each handler, so an unhandled exception returns `{ok:false,error:'SERVER'}` with status 503 as JSON instead of Cloudflare's HTML error page. The message is logged with `console.error`.
+- Unguarded statement results were hardened: `handleMpJoin`'s final room fetch is now null-checked with a single retry; `pruneMembers`, `maybeStartRoom`, and `recordRoomResult` are wrapped in try/catch so a transient D1 failure does not crash the request.
+- The stale-room cleanup loop now tolerates per-statement failures.
+- The client (`src/app/net.js`) retries `mpJoin` (create or join) up to two times on a 5xx or network error. `handleMultiplayer` and `handleJoinWithCode` never overwrite a successful join with a later error, and show a clear message on `SERVER`.
+- Tests: added `unhandled worker errors return JSON SERVER 503` in `test/worker.test.js`.

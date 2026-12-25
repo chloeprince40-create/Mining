@@ -113,7 +113,8 @@ const STRINGS = {
   'toast.shield': { en: 'Shield: blocks one falling rock', es: 'Escudo: bloquea una roca cayendo', pt: 'Escudo: bloqueia uma pedra caindo', fr: 'Bouclier : bloque une pierre qui tombe' },
   'toast.magnet': { en: 'Magnet: pulls your chain colour for 8 s', es: 'Imán: atrae el color de tu cadena por 8 s', pt: 'Ímã: atrai a cor da sua cadeia por 8 s', fr: 'Aimant : attire la couleur de ta chaîne pendant 8 s' },
   'toast.doubler': { en: 'Doubler: next 3 gems score x2', es: 'Doblador: las próximas 3 gemas valen x2', pt: 'Dobrador: as próximas 3 gemas valem x2', fr: 'Doubleur : les 3 prochaines gemmes valent x2' },
-  'toast.bomb': { en: 'Bomb: clears rocks around you', es: 'Bomba: limpia las rocas a tu alrededor', pt: 'Bomba: limpa as rochas ao seu redor', fr: 'Bombe : dégage les roches autour de toi' },
+  'toast.bomb': { en: 'Bomb stored', es: 'Bomba guardada', pt: 'Bomba guardada', fr: 'Bombe stockée' },
+  'toast.ghost': { en: 'Ghost: walk through rocks', es: 'Fantasma: atraviesa rocas', pt: 'Fantasma: atravessa rochas', fr: 'Fantôme : traverse les roches' },
   'toast.speedPick': { en: 'Speed pick: faster digging and cracking', es: 'Pico rápido: cava y rompe más rápido', pt: 'Picareta rápida: cava e quebra mais rápido', fr: 'Pioche rapide : creuse et casse plus vite' },
   'toast.shieldBlocked': { en: 'Shield blocked', es: 'Escudo bloqueó', pt: 'Escudo bloqueou', fr: 'Bouclier a bloqué' },
   'toast.magnetPulled': { en: 'Magnet pulled {n} pts', es: 'Imán atrajo {n} pts', pt: 'Ímã atraiu {n} pts', fr: 'Aimant a attiré {n} pts' },
@@ -122,6 +123,7 @@ const STRINGS = {
   'hint.magnet': { en: 'Magnet: pulls your chain colour to you for 8 s', es: 'Imán: atrae el color de tu cadena por 8 s', pt: 'Ímã: atrai a cor da sua cadeia por 8 s', fr: 'Aimant : attire la couleur de ta chaîne pendant 8 s' },
   'hint.doubler': { en: 'Doubler: next 3 gems score x2', es: 'Doblador: las próximas 3 gemas valen x2', pt: 'Dobrador: as próximas 3 gemas valem x2', fr: 'Doubleur : les 3 prochaines gemmes valent x2' },
   'hint.bomb': { en: 'Bomb: blasts rocks around you', es: 'Bomba: destruye rocas a tu alrededor', pt: 'Bomba: destrói rochas ao seu redor', fr: 'Bombe : détruit les roches autour de toi' },
+  'hint.ghost': { en: 'Ghost: walk through rocks', es: 'Fantasma: atraviesa rocas', pt: 'Fantasma: atravessa rochas', fr: 'Fantôme : traverse les roches' },
   'hint.speedPick': { en: 'Speed pick: faster digging and cracking', es: 'Pico rápido: cava y rompe más rápido', pt: 'Picareta rápida: cava e quebra mais rápido', fr: 'Pioche rapide : creuse et casse plus vite' },
   'hint.geode': { en: 'Geode: +50 treasure', es: 'Geoda: +50 tesoro', pt: 'Geodo: +50 tesouro', fr: 'Géode : +50 trésor' },
   'hint.battery': { en: 'Battery: +30 energy', es: 'Batería: +30 energía', pt: 'Bateria: +30 energia', fr: 'Batterie : +30 énergie' },
@@ -173,6 +175,7 @@ const STRINGS = {
   'howto.1': { en: 'Tap lit tiles to dig.', es: 'Toca casillas iluminadas para cavar.', pt: 'Toque nos blocos acesos para cavar.', fr: 'Touche les cases éclairées pour creuser.' },
   'howto.2': { en: 'Chain same gems for points.', es: 'Encadena gemas iguales para puntos.', pt: 'Encadeie gemas iguais para pontos.', fr: 'Enchaîne les mêmes gemmes pour des points.' },
   'howto.3': { en: 'Watch your energy.', es: 'Cuida tu energía.', pt: 'Cuide da sua energia.', fr: 'Gère ton énergie.' },
+  'howto.sand': { en: 'Falling sand costs 5 energy and breaks your chain.', es: 'La arena cayendo cuesta 5 energía y rompe la cadena.', pt: 'A areia caindo custa 5 energia e quebra a corrente.', fr: 'Le sable qui tombe coûte 5 énergie et casse la chaîne.' },
   'howto.5': { en: 'Items help for a few seconds.', es: 'Los objetos ayudan unos segundos.', pt: 'Itens ajudam por alguns segundos.', fr: 'Les objets aident quelques secondes.' },
   'howto.6': { en: 'Dig left, right, or down.', es: 'Cava izquierda, derecha o abajo.', pt: 'Cave esquerda, direita ou baixo.', fr: 'Creuse gauche, droite ou bas.' },
   'howto.7': { en: 'Rocks take two to four hits.', es: 'Las rocas aguantan dos a cuatro golpes.', pt: 'Rochas aguentam dois a quatro golpes.', fr: 'Les roches prennent deux à quatre coups.' },
@@ -187,7 +190,7 @@ const STRINGS = {
   'legend.dig': { en: 'Dig here', es: 'Cava aquí', pt: 'Cave aqui', fr: 'Creuse ici' },
   'legend.dirt': { en: 'Dirt / empty · 1 energy', es: 'Tierra / vacío · 1 energía', pt: 'Terra / vazio · 1 energia', fr: 'Terre / vide · 1 énergie' },
   'legend.rock': { en: 'Rock · 2-4 hits · 2 energy each', es: 'Roca · 2-4 golpes · 2 energía c/u', pt: 'Rocha · 2-4 golpes · 2 energia cada', fr: 'Roche · 2-4 coups · 2 énergie chacun' },
-  'legend.rockfall': { en: 'Falling rock · costs 5 energy · breaks chain', es: 'Roca cayendo · cuesta 5 energía · rompe cadena', pt: 'Pedra caindo · custa 5 energia · quebra corrente', fr: 'Pierre qui tombe · coûte 5 énergie · casse la chaîne' },
+  'legend.rockfall': { en: 'Falling sand · costs 5 energy · breaks chain', es: 'Roca cayendo · cuesta 5 energía · rompe cadena', pt: 'Pedra caindo · custa 5 energia · quebra corrente', fr: 'Pierre qui tombe · coûte 5 énergie · casse la chaîne' },
   'legend.battery': { en: 'Battery · +30 energy', es: 'Batería · +30 energía', pt: 'Bateria · +30 energia', fr: 'Batterie · +30 énergie' },
   'legend.shield': { en: 'Shield · blocks one falling rock', es: 'Escudo · bloquea una roca cayendo', pt: 'Escudo · bloqueia uma pedra caindo', fr: 'Bouclier · bloque une pierre qui tombe' },
   'legend.magnet': { en: 'Magnet · pulls your chain colour for 8 s', es: 'Imán · atrae el color de tu cadena por 8 s', pt: 'Ímã · atrai a cor da sua cadeia por 8 s', fr: 'Aimant · attire la couleur de ta chaîne pendant 8 s' },
@@ -198,8 +201,8 @@ const STRINGS = {
   'legend.gem0': { en: 'Red gem · chain for points', es: 'Gema roja · encadena para puntos', pt: 'Gema vermelha · corrente = pontos', fr: 'Gemme rouge · chaîne = points' },
   'legend.gem1': { en: 'Blue gem · chain for points', es: 'Gema azul · encadena para puntos', pt: 'Gema azul · corrente = pontos', fr: 'Gemme bleue · chaîne = points' },
   'legend.note': { en: 'Chain bonus: x2 at 5 gems, x3 at 10. A different color or a falling rock breaks the chain. Dig until you run out of energy.', es: 'Bonus de cadena: x2 a las 5 gemas, x3 a las 10. Otro color o una roca cayendo rompen la cadena. Cava hasta quedarte sin energía.', pt: 'Bônus de corrente: x2 em 5 gemas, x3 em 10. Outra cor ou uma pedra caindo quebram a corrente. Cave até a energia acabar.', fr: 'Bonus de chaîne : x2 à 5 gemmes, x3 à 10. Une autre couleur ou une pierre qui tombe casse la chaîne. Creuse jusqu’à manquer d’énergie.' },
-  'share.copied': { en: '✓ Copied', es: '✓ Copiado', pt: '✓ Copiado', fr: '✓ Copié' },
-  'share.shared': { en: '✓ Shared', es: '✓ Compartido', pt: '✓ Compartilhado', fr: '✓ Partagé' },
+  'share.copied': { en: 'Copied', es: 'Copiado', pt: 'Copiado', fr: 'Copié' },
+  'share.shared': { en: 'Shared', es: 'Compartido', pt: 'Compartilhado', fr: 'Partagé' },
   'share.failed': { en: 'Copy failed', es: 'No se pudo copiar', pt: 'Falha ao copiar', fr: 'Échec de la copie' },
   'share.chain': { en: 'chain', es: 'cadena', pt: 'corrente', fr: 'chaîne' },
   'update.title': { en: 'New version available', es: 'Nueva versión disponible', pt: 'Nova versão disponível', fr: 'Nouvelle version disponible' },
@@ -223,6 +226,37 @@ const STRINGS = {
 };
 
 const LANG_LABELS = { en: 'EN', es: 'ES', pt: 'PT', fr: 'FR' };
+
+const _EXTRA_COUNTRY_KEYS = {
+  'country.bestRooms': { en: 'Best countries (rooms)', es: 'Mejores países (salas)', pt: 'Melhores países (salas)', fr: 'Meilleurs pays (salles)' },
+  'country.winsNote': { en: 'Wins = multiplayer games won today', es: 'Victorias = partidas multijugador ganadas hoy', pt: 'Vitórias = partidas multijogador ganhas hoje', fr: 'Victoires = parties multijoueur gagnées aujourd’hui' },
+  'country.gameWins': { en: 'game wins', es: 'partidas ganadas', pt: 'partidas ganhas', fr: 'parties gagnées' },
+};
+Object.assign(STRINGS, _EXTRA_COUNTRY_KEYS);
+
+const _MP_KEYS = {
+  'mp.shareCode': { en: 'Share code', es: 'Comparte código', pt: 'Compartilhe o código', fr: 'Partage le code' },
+  'mp.copy': { en: 'Copy', es: 'Copiar', pt: 'Copiar', fr: 'Copier' },
+  'mp.copied': { en: 'Copied', es: 'Copiado', pt: 'Copiado', fr: 'Copié' },
+  'mp.joinWithCode': { en: 'Join with code', es: 'Unirse con código', pt: 'Entrar com código', fr: 'Rejoindre avec un code' },
+  'mp.join': { en: 'Join', es: 'Unirse', pt: 'Entrar', fr: 'Rejoindre' },
+  'mp.joining': { en: 'Joining...', es: 'Conectando...', pt: 'Conectando...', fr: 'Connexion...' },
+  'mp.connecting': { en: 'Connecting...', es: 'Conectando...', pt: 'Conectando...', fr: 'Connexion...' },
+  'mp.connected': { en: 'Connected. Starting...', es: 'Conectado. Empezando...', pt: 'Conectado. Começando...', fr: 'Connecté. Démarrage...' },
+  'mp.enterCode': { en: 'Enter a code.', es: 'Ingresa un código.', pt: 'Digite um código.', fr: 'Entre un code.' },
+  'mp.codeNotFound': { en: 'Code not found. Check the code and try again.', es: 'Código no encontrado. Verifica e intenta de nuevo.', pt: 'Código não encontrado. Verifique e tente de novo.', fr: 'Code introuvable. Vérifie et réessaie.' },
+  'mp.cannotConnect': { en: 'Cannot connect right now. Try again later.', es: 'No se puede conectar ahora. Intenta más tarde.', pt: 'Não foi possível conectar agora. Tente mais tarde.', fr: 'Connexion impossible maintenant. Réessaie plus tard.' },
+  'mp.joinFailed': { en: 'Join failed.', es: 'Error al unirse.', pt: 'Falha ao entrar.', fr: 'Échec de la connexion.' },
+  'mp.waiting': { en: 'Looking for players...', es: 'Buscando jugadores...', pt: 'Buscando jogadores...', fr: 'Recherche de joueurs...' },
+  'mp.otherLeft': { en: 'Other player left', es: 'El otro jugador se fue', pt: 'O outro jogador saiu', fr: 'L’autre joueur est parti' },
+  'mp.startingIn': { en: 'Starting in {n}...', es: 'Empieza en {n}...', pt: 'Começa em {n}...', fr: 'Début dans {n}...' },
+  'mp.go': { en: 'Go!', es: '¡Ya!', pt: 'Vai!', fr: 'C’est parti !' },
+  'mp.tryAgain': { en: 'Try again', es: 'Reintentar', pt: 'Tentar de novo', fr: 'Réessayer' },
+  'mp.cancel': { en: 'Cancel', es: 'Cancelar', pt: 'Cancelar', fr: 'Annuler' },
+  'mp.players': { en: '{n} player', es: '{n} jugador', pt: '{n} jogador', fr: '{n} joueur' },
+  'mp.playersOther': { en: '{n} players', es: '{n} jugadores', pt: '{n} jogadores', fr: '{n} joueurs' },
+};
+Object.assign(STRINGS, _MP_KEYS);
 
 let current = 'en';
 

@@ -34,9 +34,14 @@ export function multFor(len) {
 }
 
 export function createState(seedStr, tileAt = getTile) {
-  return {
+  const baseTileAt = tileAt;
+  const state = {
     seed: seedStr,
-    tileAt,
+    tileAt: (seed, row, col) => {
+      const key = row * COLS + col;
+      if (state.settledRocks && state.settledRocks.has(key)) return T.ROCK;
+      return baseTileAt(seed, row, col);
+    },
     row: 0,
     col: CONFIG.startCol,
     depth: 0,
@@ -53,13 +58,17 @@ export function createState(seedStr, tileAt = getTile) {
     cracks: [],
     rubble: new Set(),
     rockHits: new Map(),
+    settledRocks: new Set(),
     speed: 0,
     caveIn: false,
     pendingCaveIns: [],
     zone: 0,
     goals: { collected: 0, maxPerRun: CONFIG.goals ? CONFIG.goals.maxPerRun : 3 },
     magnetMoves: 0,
+    bombs: 0,
+    ghostUntil: 0,
   };
+  return state;
 }
 
 export function closeChain(state, events) {
@@ -73,6 +82,7 @@ export function closeChain(state, events) {
 }
 
 function endIfDrained(state, events) {
+  if (state.energy < 0) state.energy = 0;
   if (!state.over && state.energy <= 0) {
     closeChain(state, events);
     state.over = true;
@@ -80,6 +90,33 @@ function endIfDrained(state, events) {
     return true;
   }
   return false;
+}
+
+function settleOverheadRockfall(state, events, row, col) {
+  if (row <= 0 || col < 0 || col >= COLS) return;
+  if (!state.settledRocks) state.settledRocks = new Set();
+  const ghostActive = !!(state.ghostUntil && state.ghostUntil > state.moves.length);
+  if (ghostActive) return;
+  const key = (row - 1) * COLS + col;
+  if (state.settledRocks.has(key)) return;
+  if (state.mined && state.mined.has(key)) return;
+  if (state.rubble && state.rubble.has(key)) return;
+  let overTile;
+  try { overTile = state.tileAt(state.seed, row - 1, col); } catch { overTile = 0; }
+  if (overTile !== T.ROCKFALL) return;
+  if ((state.shield || 0) > 0) {
+    state.shield--;
+    events.push({ type: 'shieldBlock' });
+  } else {
+    state.energy = Math.max(0, state.energy - (CONFIG.cost.rockfall || 5));
+    if (state.chain && state.chain.len > 0) closeChain(state, events);
+    events.push({ type: 'rockfall' });
+  }
+  state.settledRocks.add(key);
+  // A falling boulder replaces whatever was in that cell: drop stale hit/crack state.
+  if (state.rockHits) state.rockHits.delete(key);
+  if (Array.isArray(state.cracks)) state.cracks = state.cracks.filter((c) => (c.row * CONFIG.cols + c.col) !== key);
+  events.push({ type: 'rockFall', fromRow: row - 1, toRow: row, col });
 }
 
 // oneTile(state, dir, fast) mutates state for a single tile dig and returns its events.
@@ -98,6 +135,10 @@ function oneTile(state, dir, fast) {
     return events;
   }
 
+  // Sand rock: a rockfall tile directly overhead falls when the miner stands under it.
+  settleOverheadRockfall(state, events, state.row, state.col);
+  if (state.over) return events;
+
   // 2. Tile and position.
   const key = nr * COLS + nc;
   if (!state.rockHits) state.rockHits = new Map();
@@ -114,7 +155,8 @@ function oneTile(state, dir, fast) {
 
   // Rocks take 2-4 hits. Each hit costs energy; the miner stays put until it breaks.
   // With speed active, a single hit counts as two hits.
-  if (tile === T.ROCK || tile === T.HARDROCK) {
+  const ghostActive = !!(state.ghostUntil && state.ghostUntil > state.moves.length);
+  if ((tile === T.ROCK || tile === T.HARDROCK) && !ghostActive) {
     let hits = state.rockHits.get(key) || 0;
     const hp = rockHpAt(state.seed, nr, nc) + (tile === T.HARDROCK ? 2 : 0);
     state.energy -= CONFIG.cost.rock;
@@ -128,6 +170,7 @@ function oneTile(state, dir, fast) {
       return events;
     }
     state.rockHits.delete(key);
+    if (Array.isArray(state.cracks)) state.cracks = state.cracks.filter((c) => (c.row * CONFIG.cols + c.col) !== key);
     tile = T.EMPTY;
   }
   // v22: geode treasure — instant bonus
@@ -143,20 +186,16 @@ function oneTile(state, dir, fast) {
   }
   if (tile === T.DOUBLER) { state.doublerCharges = (state.doublerCharges || 0) + 3; events.push({ type: 'doubler' }); }
   if (tile === T.BOMB) {
-    state.bombReady = true; events.push({ type: 'bomb' });
-    // Clear rocks around the miner.
-    let cleared = 0;
-    for (const [dr, dc] of [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[-1,1],[1,-1],[1,1]]) {
-      const rr = nr + dr, cc = nc + dc;
-      if (rr < 0 || cc < 0 || cc >= COLS) continue;
-      const key2 = rr * COLS + cc;
-      if (state.mined && state.mined.has(key2)) continue;
-      const t2 = state.tileAt(state.seed, rr, cc);
-      if (t2 !== T.ROCK && t2 !== T.HARDROCK && t2 !== T.ROCKFALL) continue;
-      state.mined.add(key2);
-      cleared++;
-    }
-    if (cleared > 0) events.push({ type: 'bombClear', count: cleared });
+    state.bombs = (state.bombs || 0) + 1;
+    events.push({ type: 'bomb' });
+  }
+  if (tile === T.GHOST) {
+    const dur = (CONFIG && CONFIG.ghostMoves) ? CONFIG.ghostMoves : 12;
+    state.ghostUntil = (state.moves.length + 1) + dur;
+    events.push({ type: 'ghost' });
+  }
+  if (tile === T.CANDLE) {
+    events.push({ type: 'candle' });
   }
   if (tile === T.SPEEDPICK) {
     state.speedPick = (state.speedPick || 0) + 1;
@@ -166,9 +205,12 @@ function oneTile(state, dir, fast) {
     state.fastUntil = (state.moves.length + 1) + dur;
   }
 
-  state.mined.add(key);
+  const passThroughRock = ghostActive && (tile === T.ROCK || tile === T.HARDROCK || tile === T.ROCKFALL);
+  if (!passThroughRock) state.mined.add(key);
   state.row = nr;
   state.col = nc;
+  // Sand rock: stepping into the cell right under a rockfall makes it drop.
+  settleOverheadRockfall(state, events, state.row, state.col);
   const prevDepth = state.depth;
   if (nr > state.depth) state.depth = nr;
   if (state.zone === undefined) state.zone = 0;
@@ -184,7 +226,7 @@ function oneTile(state, dir, fast) {
   const prevMs = Math.floor(prevDepth / milestoneStep);
   const newMs = Math.floor(state.depth / milestoneStep);
   if (newMs > prevMs) {
-    const bonus = 25 * (newMs - prevMs);
+    const bonus = 60 * (newMs - prevMs);
     state.score += bonus;
     state.energy = Math.min(CONFIG.energyMax, state.energy + 4);
     events.push({ type: 'milestone', depth: state.depth, bonus });
@@ -193,6 +235,7 @@ function oneTile(state, dir, fast) {
   // 3. Energy cost.
   let cost = CONFIG.cost[kindOf(tile)] || 1;
   if ((tile === T.ROCK || tile === T.HARDROCK) && zoneFor(nr) === 0) cost = 1;
+  if (ghostActive) cost = 0;
   state.energy -= cost;
   events.push({ type: 'move', dir, row: nr, col: nc, tile });
 
@@ -217,7 +260,7 @@ function oneTile(state, dir, fast) {
     state.chain.value = (state.chain.value || 0) + pts;
     if (len > state.longest) state.longest = len;
     events.push({ type: 'gem', color: c, len, pts });
-  } else if (tile === T.ROCKFALL) {
+  } else if (tile === T.ROCKFALL && !ghostActive) {
     if (state.shield && state.shield > 0) {
       state.shield--;
       events.push({ type: 'shieldBlock' });
@@ -233,6 +276,38 @@ function oneTile(state, dir, fast) {
   if (state.magnetMoves && state.magnetMoves > 0) state.magnetMoves--;
   // 5. End check. The battery effect runs before this check.
   endIfDrained(state, events);
+  return events;
+}
+
+// Use a stored bomb. Returns events; consumes one bomb only if rocks are in range.
+export function useBomb(state) {
+  const events = [];
+  if (!state || state.over || !(state.bombs > 0)) return events;
+  const COLS = CONFIG.cols;
+  const rocks = [];
+  for (const [dr, dc] of [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[-1,1],[1,-1],[1,1]]) {
+    const rr = state.row + dr, cc = state.col + dc;
+    if (rr < 0 || cc < 0 || cc >= COLS) continue;
+    const key = rr * COLS + cc;
+    if (state.mined && state.mined.has(key)) continue;
+    const t = state.tileAt(state.seed, rr, cc);
+    if (t !== T.ROCK && t !== T.HARDROCK && t !== T.ROCKFALL) continue;
+    rocks.push(key);
+  }
+  if (rocks.length === 0) {
+    events.push({ type: 'bombNoTarget' });
+    return events;
+  }
+  state.bombs--;
+  for (const key of rocks) {
+    state.mined.add(key);
+    // Clear any partial-hit/crack state so nothing stale remains on the now-empty tile.
+    if (state.rockHits) state.rockHits.delete(key);
+    if (Array.isArray(state.cracks)) state.cracks = state.cracks.filter((c) => (c.row * CONFIG.cols + c.col) !== key);
+    if (state.settledRocks) state.settledRocks.delete(key);
+  }
+  events.push({ type: 'bombUse', count: rocks.length });
+  events.push({ type: 'bombClear', count: rocks.length });
   return events;
 }
 
@@ -331,6 +406,8 @@ export function decodeMoves(str) {
 
 export function hasLegalMove(state) {
   if (!state || state.over) return false;
+  const ghostActive = !!(state.ghostUntil && state.ghostUntil > state.moves.length);
+  if (ghostActive) return true;
   for (const d of [0, 1, 2]) {
     let nr = state.row, nc = state.col;
     if (d === 0) nc--;

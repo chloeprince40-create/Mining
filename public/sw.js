@@ -35,8 +35,8 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  // Network-first for page loads so a new deploy is picked up on the next refresh.
-  if (req.mode === 'navigate') {
+  // Network-first for the app bundle and page loads so a new deploy is picked up on the next refresh.
+  if (url.pathname === '/app.js' || req.mode === 'navigate') {
     e.respondWith(
       fetch(req)
         .then((res) => {
@@ -65,3 +65,5 @@ self.addEventListener('fetch', (e) => {
     }),
   );
 });
+
+/* v60 */
