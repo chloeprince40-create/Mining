@@ -2938,13 +2938,19 @@ function boot() {
 
   // Config / rule-version handshake: never let a stale cached client lose a run silently.
   (async () => {
-    const cfg = await net.fetchConfig();
-    if (!cfg) return;
-    if (Number(cfg.ruleVersion) !== CONFIG.ruleVersion) {
-      triggerUpdateRequired(true);
-      return;
+    const tryConfig = async () => {
+      const cfg = await net.fetchConfig();
+      if (!cfg) return false;
+      if (Number(cfg.ruleVersion) !== CONFIG.ruleVersion) {
+        triggerUpdateRequired(true);
+        return true;
+      }
+      setupMpVisibility(net.mpEnabled());
+      return true;
+    };
+    if (!(await tryConfig())) {
+      setTimeout(() => { tryConfig(); }, 3000);
     }
-    setupMpVisibility(net.mpEnabled());
   })();
 
   if ('serviceWorker' in navigator) {

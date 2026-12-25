@@ -34,12 +34,24 @@ export function applyConfig(cfg) {
 export function mpEnabled() {
   // Use the server relay when the app is served by the worker.
   if (backend) return !!features.mp;
-  // On a static host (GitHub Pages mirror), use the MQTT peer-to-peer path.
-  return p2p.mpEnabled();
+  // MQTT peer-to-peer path is only for the static GitHub Pages mirror.
+  if (isStaticMirror()) return p2p.mpEnabled();
+  return false;
 }
 
 export function relayEnabled() {
   return backend && !!features.mp;
+}
+
+function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
+
+function isStaticMirror() {
+  try {
+    const h = (typeof location !== 'undefined' && location && location.hostname) ? String(location.hostname) : '';
+    return /\.github\.io$/i.test(h);
+  } catch (e) {
+    return false;
+  }
 }
 
 async function postJson(url, body) {
@@ -61,8 +73,6 @@ async function postJson(url, body) {
   return data;
 }
 
-function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
-
 async function postJsonRetry(url, body, attempts = 2) {
   let lastErr = null;
   for (let i = 0; i <= attempts; i++) {
@@ -80,20 +90,29 @@ async function postJsonRetry(url, body, attempts = 2) {
 }
 
 export async function fetchConfig() {
-  if (!backend) return null;
-  try {
-    const res = await fetch(API.config, { cache: 'no-store' });
-    if (!res.ok) {
-      backend = false;
-      return null;
+  // Retry a few times before giving up so a short Worker 5xx burst does not
+  // permanently disable multiplayer for the whole page life.
+  let lastErr = null;
+  for (let i = 0; i < 3; i++) {
+    try {
+      const res = await fetch(API.config, { cache: 'no-store' });
+      if (!res.ok) {
+        lastErr = new Error('HTTP_' + res.status);
+        if (i < 2) { await sleep(150 * (i + 1)); continue; }
+        backend = false;
+        return null;
+      }
+      const data = await res.json();
+      applyConfig(data);
+      backend = true;
+      return data;
+    } catch (e) {
+      lastErr = e;
+      if (i < 2) { await sleep(150 * (i + 1)); continue; }
     }
-    const data = await res.json();
-    applyConfig(data);
-    return data;
-  } catch {
-    backend = false;
-    return null;
   }
+  backend = false;
+  return null;
 }
 
 export async function submitScore(payload) {
