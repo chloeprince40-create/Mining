@@ -640,6 +640,7 @@ export class Renderer {
 
   notifyRockDrop(row, col) {
     try { this.shake = Math.max(this.shake, 4); this.shakeT = performance.now(); } catch {}
+    try { this.rockDrops = this.rockDrops || []; this.rockDrops.push({ row, col, start: performance.now() }); } catch {}
   }
 
   notifyRockFall(fromRow, toRow, col, durOverride) {
@@ -913,65 +914,52 @@ export class Renderer {
             const phase = ((now / 460) + i * 0.21 + col * 0.13) % 1;
             const dx = x + T * (0.34 + 0.32 * ((i % 3) / 2)) + tremble + Math.sin(i * 2.1 + col) * T * 0.05;
             const dy = y + T * (0.52 + phase * 0.4);
-            ctx.fillStyle = 'rgba(222,213,198,' + (0.62 * (1 - phase)).toFixed(3) + ')';
+            ctx.fillStyle = 'rgba(212,170,100,' + (0.7 * (1 - phase)).toFixed(3) + ')';
             ctx.fillRect(dx, dy, Math.max(1, T * 0.03), Math.max(1, T * 0.03));
           }
           ctx.save();
           ctx.translate(0, dropY);
           const cx = x + T * 0.5 + tremble;
           const by = y;
-          // boulder: jagged bottom, hanging from the roof
-          const bpts = [[-0.44, 0.02], [-0.46, 0.2], [-0.38, 0.32], [-0.26, 0.4], [-0.13, 0.36], [0, 0.47], [0.13, 0.37], [0.27, 0.42], [0.38, 0.31], [0.45, 0.18], [0.44, 0.02]];
-          const g2 = ctx.createLinearGradient(cx - T * 0.35, by, cx + T * 0.3, by + T * 0.45);
-          g2.addColorStop(0, '#9b8d80');
-          g2.addColorStop(0.45, '#6f6257');
-          g2.addColorStop(1, '#3d352e');
-          ctx.fillStyle = g2;
+          // sand dune hanging from the roof (warm tan/gold, never grey)
+          const sandGrad = ctx.createLinearGradient(cx - T * 0.46, by, cx + T * 0.46, by + T * 0.42);
+          sandGrad.addColorStop(0, '#f2d6a0');
+          sandGrad.addColorStop(0.5, '#d9a86c');
+          sandGrad.addColorStop(1, '#a8763a');
+          ctx.fillStyle = sandGrad;
           ctx.beginPath();
-          for (let i = 0; i < bpts.length; i++) {
-            const px = cx + T * bpts[i][0];
-            const py = by + T * bpts[i][1];
-            if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-          }
+          ctx.moveTo(cx - T * 0.46, by + T * 0.06);
+          ctx.quadraticCurveTo(cx - T * 0.25, by - T * 0.02, cx, by + T * 0.02);
+          ctx.quadraticCurveTo(cx + T * 0.25, by - T * 0.02, cx + T * 0.46, by + T * 0.06);
+          ctx.quadraticCurveTo(cx + T * 0.40, by + T * 0.34, cx + T * 0.26, by + T * 0.40);
+          ctx.quadraticCurveTo(cx, by + T * 0.46, cx - T * 0.26, by + T * 0.40);
+          ctx.quadraticCurveTo(cx - T * 0.40, by + T * 0.34, cx - T * 0.46, by + T * 0.06);
           ctx.closePath();
           ctx.fill();
-          ctx.strokeStyle = 'rgba(12,10,8,0.9)';
+          // soft top crest
+          ctx.fillStyle = 'rgba(255,240,200,0.55)';
+          ctx.beginPath();
+          ctx.moveTo(cx - T * 0.46, by + T * 0.06);
+          ctx.quadraticCurveTo(cx - T * 0.25, by - T * 0.02, cx, by + T * 0.02);
+          ctx.quadraticCurveTo(cx + T * 0.25, by - T * 0.02, cx + T * 0.46, by + T * 0.06);
+          ctx.quadraticCurveTo(cx + T * 0.25, by + T * 0.10, cx, by + T * 0.11);
+          ctx.quadraticCurveTo(cx - T * 0.25, by + T * 0.10, cx - T * 0.46, by + T * 0.06);
+          ctx.closePath();
+          ctx.fill();
+          // grain dots
+          ctx.fillStyle = 'rgba(120,80,40,0.55)';
+          for (let i = 0; i < 8; i++) {
+            const gx = cx + T * (((i % 4) / 3) - 0.5) * 0.7;
+            const gy = by + T * (0.13 + Math.floor(i / 4) * 0.14);
+            ctx.fillRect(gx, gy, Math.max(1, T * 0.03), Math.max(1, T * 0.03));
+          }
+          ctx.strokeStyle = 'rgba(90,60,30,0.9)';
           ctx.lineWidth = Math.max(1, T * 0.02);
           ctx.stroke();
-          // lighter stone facet on the upper left
-          ctx.fillStyle = 'rgba(196,182,166,0.26)';
-          ctx.beginPath();
-          ctx.moveTo(cx - T * 0.4, by + T * 0.05);
-          ctx.lineTo(cx + T * 0.0, by + T * 0.07);
-          ctx.lineTo(cx - T * 0.1, by + T * 0.33);
-          ctx.lineTo(cx - T * 0.34, by + T * 0.27);
-          ctx.closePath();
-          ctx.fill();
-          // cracks
-          ctx.strokeStyle = 'rgba(10,8,6,0.85)';
-          ctx.lineWidth = Math.max(1, T * 0.03);
-          ctx.lineCap = 'round';
-          ctx.beginPath();
-          ctx.moveTo(cx + T * 0.12, by + T * 0.06);
-          ctx.lineTo(cx + T * 0.22, by + T * 0.26);
-          ctx.lineTo(cx + T * 0.1, by + T * 0.36);
-          ctx.moveTo(cx + T * 0.22, by + T * 0.26);
-          ctx.lineTo(cx + T * 0.36, by + T * 0.22);
-          ctx.moveTo(cx + T * 0.62, by + T * 0.05);
-          ctx.lineTo(cx + T * 0.58, by + T * 0.28);
-          ctx.stroke();
-          // small chip about to drop
-          ctx.fillStyle = '#4a4139';
-          ctx.beginPath();
-          ctx.moveTo(cx + T * 0.52, by + T * 0.4);
-          ctx.lineTo(cx + T * 0.6, by + T * 0.41);
-          ctx.lineTo(cx + T * 0.57, by + T * 0.47);
-          ctx.closePath();
-          ctx.fill();
           ctx.restore();
           // dust puff on landing
           if (puff >= 0.95) {
-            ctx.fillStyle = 'rgba(216,208,194,0.6)';
+            ctx.fillStyle = 'rgba(212,170,100,0.65)';
             ctx.beginPath();
             if (ctx.ellipse) ctx.ellipse(x + T * 0.5 + tremble, y + T * 0.95, T * 0.35, T * 0.12, 0, 0, Math.PI * 2);
             else ctx.arc(x + T * 0.5 + tremble, y + T * 0.95, T * 0.2, 0, Math.PI * 2);

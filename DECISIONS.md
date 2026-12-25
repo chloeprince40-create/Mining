@@ -433,3 +433,9 @@ Known run (tutorial seed `vein1|tutorial|0`, moves down,down,down,right,down):
 - Relay members expose the look through the items payload; polling and boardsync look ops apply it to the remote player.
 - Self always draws from S.colors; remote always draws from the look they sent. Never swap.
 - When colours are close, the opponent keeps their chosen base look; only the contrast accent outline/ring changes.
+
+## Sand rock look (ruleVersion 55)
+- The overhead sand tile (ROCKFALL) now draws as a warm tan/gold dune with grain dots and a soft top crest.
+- Falling grains trickle under it while it hangs; a tan dust puff appears on landing.
+- The red warning mark and landing cell outline remain; grey rock and dark hard rock stay distinct.
+- Drawing uses plain canvas paths and rects only, no images or filters.
