@@ -6,6 +6,7 @@ import { COUNTRY_BY_CODE } from '../engine/countries.js';
 import * as store from './store.js';
 import * as net from './net.js';
 import * as p2p from './p2p.js';
+import * as boardsync from './boardsync.js';
 import * as mpflow from './mpflow.js';
 import * as darkmode from './darkmode.js';
 import * as share from './share.js';
@@ -330,6 +331,7 @@ function startLoop() {
                 }
               }
               if (best) {
+                const snapBefore = (game && game.multiplayer) ? boardSnapshot() : null;
                 const evs = magnetPull(st, best.r, best.c);
                 if (!game.magnetPulls) game.magnetPulls = [];
                 game.magnetPulls.push({ i: (game.moves || []).length, r: best.r, c: best.c });
@@ -339,6 +341,7 @@ function startLoop() {
                     try { renderer.notifyGem(e.row, e.col, st.chain.color, st.chain.len); } catch {}
                   }
                 }
+                if (snapBefore) { const snapAfter = boardSnapshot(); emitBoardDiff(snapBefore, snapAfter); }
                 try { ui.setHud({ score: st.score, energy: st.energy, maxEnergy: CONFIG.energyMax, flag: S.country || '', rank: null, chainLen: st.chain.len, chainColor: st.chain.color, depth: st.depth * CONFIG.metersPerRow }); } catch {}
               }
             }
@@ -386,6 +389,7 @@ function startLoop() {
             try { stillCandle = (st.tileAt(st.seed, cp.r, cp.c) === T.CANDLE); } catch { stillCandle = false; }
             if (!stillCandle) { game.candlePull = null; }
             else if (now - cp.start >= (cp.duration || 360)) {
+              const snapBefore = (game && game.multiplayer) ? boardSnapshot() : null;
               if (!st.mined) st.mined = new Set();
               st.mined.add(key);
               const n = performance.now();
@@ -393,6 +397,7 @@ function startLoop() {
               const extra = (game.lightUntil && n < game.lightUntil) ? 2000 : 0;
               game.lightUntil = n + base + extra;
               try { renderer.notifyFloat('+LIGHT', st.row, st.col, '#fff7c2', 900); } catch {}
+              if (snapBefore) { const snapAfter = boardSnapshot(); emitBoardDiff(snapBefore, snapAfter); }
               try { audio.soundPickup(); } catch {}
               game.candlePull = null;
             }
@@ -898,6 +903,7 @@ function cancelMp() {
   }
   if (mpPollTimer) { clearInterval(mpPollTimer); mpPollTimer = null; }
   if (mpSyncTimer) { clearInterval(mpSyncTimer); mpSyncTimer = null; }
+  try { boardsync.disconnect(); } catch {}
   mpRoomId = null;
   mpRole = null;
   showMpWaiting(false);
@@ -1050,6 +1056,7 @@ function startMpGame(seed, roomId) {
   game.rockWarning = null;
   game.rockWarnings = [];
   game._rockTimers = game._rockTimers || [];
+  try { boardsync.connect(roomId, mpRole || 'host', MP_PID); } catch {}
   startLoop();
   scheduleRockfall(9000);
   try { updateItemStatus(); } catch {}
@@ -1248,6 +1255,7 @@ function updateBombButton() {
 function useBombNow() {
   if (!game || !game.state) return;
   const wasGhost = !!(game.state.ghostUntil && game.state.ghostUntil > game.state.moves.length);
+  const boardBefore = (game && game.multiplayer) ? boardSnapshot() : null;
   const ev = useBomb(game.state);
   let noTarget = false;
   for (const e of ev) {
@@ -1258,9 +1266,129 @@ function useBombNow() {
     try { renderer.notifyFloat('NEED ROCK', game.state.row, game.state.col, '#bfe7ff', 1200); } catch {}
   }
   try { ui.setHud({ score: game.state.score, energy: game.state.energy, maxEnergy: CONFIG.energyMax, flag: S.country || '', rank: null, chainLen: game.state.chain.len, chainColor: game.state.chain.color, depth: game.state.depth * CONFIG.metersPerRow }); } catch {}
+  if (boardBefore) {
+    const boardAfter = boardSnapshot();
+    emitBoardDiff(boardBefore, boardAfter);
+    boardsync.emit({ type: 'bomb', r: game.state.row, c: game.state.col });
+  }
   updateItemStatus();
   updateBombButton();
 }
+
+function boardSnapshot() {
+  if (!game || !game.state) return null;
+  const st = game.state;
+  return {
+    mined: Array.from(st.mined || []),
+    rockHits: Array.from((st.rockHits || new Map()).entries()),
+    cracks: JSON.stringify(st.cracks || []),
+    settled: Array.from(st.settledRocks || []),
+    darkTriggered: !!(game.darkTriggered),
+    darkUntil: game.darkUntil || 0,
+    lightUntil: game.lightUntil || 0,
+  };
+}
+
+function emitBoardDiff(before, after) {
+  if (!game || !game.multiplayer || !before || !after) return;
+  const bs = new Set(before.mined);
+  for (const k of after.mined) {
+    if (!bs.has(k)) boardsync.emit({ type: 'mine', r: Math.floor(k / (CONFIG.cols || 7)), c: k % (CONFIG.cols || 7) });
+  }
+  const brh = new Map(before.rockHits);
+  const arh = new Map(after.rockHits);
+  for (const [k, hits] of arh) {
+    if (brh.get(k) !== hits) boardsync.emit({ type: 'rockHit', r: Math.floor(k / (CONFIG.cols || 7)), c: k % (CONFIG.cols || 7), hits });
+  }
+  const bc = JSON.parse(before.cracks || '[]');
+  const ac = JSON.parse(after.cracks || '[]');
+  for (const cr of ac) {
+    if (!bc.some((b) => b.row === cr.row && b.col === cr.col && b.move === cr.move && b.k === cr.k)) {
+      boardsync.emit({ type: 'crack', r: cr.row, c: cr.col, move: cr.move, k: cr.k });
+    }
+  }
+  for (const cr of bc) {
+    if (!ac.some((a) => a.row === cr.row && a.col === cr.col && a.move === cr.move && a.k === cr.k)) {
+      boardsync.emit({ type: 'crackRemove', r: cr.row, c: cr.col });
+    }
+  }
+  const bset = new Set(before.settled);
+  for (const k of after.settled) {
+    if (!bset.has(k)) {
+      const row = Math.floor(k / (CONFIG.cols || 7));
+      const col = k % (CONFIG.cols || 7);
+      boardsync.emit({ type: 'rockFall', fromRow: row, toRow: row + 1, col });
+    }
+  }
+  if (!before.darkTriggered && after.darkTriggered) boardsync.emit({ type: 'darkStart', duration: Math.max(0, (after.darkUntil || 0) - performance.now()) });
+  if (before.darkUntil && !after.darkUntil) boardsync.emit({ type: 'darkEnd' });
+  if (after.lightUntil > before.lightUntil) boardsync.emit({ type: 'light', duration: Math.max(0, (after.lightUntil || 0) - performance.now()) });
+}
+
+function applyRemoteBoardOp(op) {
+  if (!game || !game.state || !op) return;
+  const st = game.state;
+  const COLS = CONFIG.cols || 7;
+  if (op.type === 'mine') {
+    const key = op.r * COLS + op.c;
+    if (!st.mined) st.mined = new Set();
+    const tile = (st.mined && st.mined.has(key)) ? T.EMPTY : st.tileAt(st.seed, op.r, op.c);
+    st.mined.add(key);
+    if (st.rockHits) st.rockHits.delete(key);
+    if (Array.isArray(st.cracks)) st.cracks = st.cracks.filter((c) => (c.row * COLS + c.col) !== key);
+    if (st.settledRocks) st.settledRocks.delete(key);
+    try {
+      if (T.isGem ? false : false) {}
+    } catch {}
+    try {
+      if (tile === T.GEM0 || tile === T.GEM1) audio.soundGem(tile - T.GEM0, 0);
+      else if (tile === T.BATTERY) audio.soundBattery();
+      else if (tile === T.ROCK || tile === T.HARDROCK || tile === T.ROCKFALL) audio.soundRock();
+      else audio.soundDirt();
+    } catch {}
+    try {
+      if (tile === T.GEM0 || tile === T.GEM1) renderer.notifyGem(op.r, op.c, tile - T.GEM0, 0);
+      renderer.notifyScorePop(0, op.r, op.c);
+    } catch {}
+  } else if (op.type === 'rockHit') {
+    const key = op.r * COLS + op.c;
+    if (!st.rockHits) st.rockHits = new Map();
+    if (!(st.mined && st.mined.has(key))) {
+      st.rockHits.set(key, op.hits);
+      try { audio.soundRock(); } catch {}
+    }
+  } else if (op.type === 'crack') {
+    if (!Array.isArray(st.cracks)) st.cracks = [];
+    if (!st.cracks.some((c) => c.row === op.r && c.col === op.c)) {
+      st.cracks.push({ row: op.r, col: op.c, move: op.move, k: op.k });
+    }
+  } else if (op.type === 'crackRemove') {
+    if (Array.isArray(st.cracks)) st.cracks = st.cracks.filter((c) => !(c.row === op.r && c.col === op.c));
+  } else if (op.type === 'rockFall') {
+    const key = op.fromRow * COLS + op.col;
+    if (!st.settledRocks) st.settledRocks = new Set();
+    st.settledRocks.add(key);
+    if (st.rockHits) st.rockHits.delete(key);
+    if (Array.isArray(st.cracks)) st.cracks = st.cracks.filter((c) => (c.row * COLS + c.col) !== key);
+    try { renderer.notifyRockFall(op.fromRow, op.toRow, op.col); } catch {}
+    try { renderer.notifyShake(); } catch {}
+    try { audio.soundRockfall(); } catch {}
+  } else if (op.type === 'bomb') {
+    try { renderer.notifyBlast(op.r, op.c); } catch {}
+    try { renderer.notifyFloat('BOOM', op.r, op.c, '#ff8a3a', 900); } catch {}
+    try { audio.soundRockfall(); } catch {}
+  } else if (op.type === 'darkStart') {
+    game.darkTriggered = true;
+    game.darkUntil = performance.now() + (op.duration || 0);
+    try { renderer.notifyShake(); } catch {}
+  } else if (op.type === 'darkEnd') {
+    game.darkUntil = 0;
+  } else if (op.type === 'light') {
+    game.lightUntil = Math.max(game.lightUntil || 0, performance.now() + (op.duration || 0));
+  }
+}
+
+boardsync.onOp((op) => { try { applyRemoteBoardOp(op); } catch {} });
 
 function applyMove(dir, auto = false) {
   if (!game || mode !== 'play') return;
@@ -1293,6 +1421,7 @@ function applyMove(dir, auto = false) {
   if (game.state.over) return;
   const ghostBeforeMove = !!(game.state.ghostUntil && game.state.ghostUntil > game.state.moves.length);
   const before = { row: game.state.row, col: game.state.col };
+  const boardBefore = (game && game.multiplayer) ? boardSnapshot() : null;
   const ev = step(game.state, dir);
   if (!ev || ev.length === 0) return;
   // notify renderer move (one pop per tile dug; speed digs two)
@@ -1449,6 +1578,10 @@ function applyMove(dir, auto = false) {
       try { renderer.notifyShake(); } catch {}
     }
   } catch {}
+  if (boardBefore) {
+    const boardAfter = boardSnapshot();
+    emitBoardDiff(boardBefore, boardAfter);
+  }
   // record move
   game.moves.push(dir);
   if (game.multiplayer && mpRoomId) {

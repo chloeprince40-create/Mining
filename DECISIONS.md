@@ -418,3 +418,12 @@ Known run (tutorial seed `vein1|tutorial|0`, moves down,down,down,right,down):
 ## Sim round 5 tuning (ruleVersion 50)
 
 - Lowered energyStart from 45 to 40 and raised depth milestone bonus from 50 to 60.
+
+## Multiplayer shared mine (ruleVersion 53)
+
+- Two players now share one mine: same seed and layout, with board changes synced from host to guest.
+- Host is authority. Board ops are small messages (tile row/col, what happened, host-assigned sequence number); stale and duplicate sequence numbers are ignored.
+- Ops cover mining a tile, cracking a rock, bomb clears, rock falls, cave-in cracks, dark mode start/end, and candle light.
+- Remote changes apply with the same animation and sound as local ones.
+- A tile already mined cannot be mined again; rock hit counts stay shared.
+- Pairing codes, country flags, ranking, four languages, and one icon style remain unchanged.
