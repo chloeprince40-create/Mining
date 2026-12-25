@@ -161,7 +161,7 @@ canvas#canvas{position:absolute;top:0;left:0;touch-action:none}
   --shadow:0 14px 34px rgba(0,0,0,.5);--radius:16px;
 }
 html,body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
-.screen.home,.screen.dead,.screen.country,.screen.picker,.screen.howto{background:radial-gradient(120% 80% at 50% 0%,#2a1e16 0%,var(--bg) 60%)}
+.screen.home,.screen.dead,.screen.country,.screen.picker,.screen.howto,#legendOverlay,#mpWaiting,#joinCodeOverlay{background:radial-gradient(120% 80% at 50% 0%,#2a1e16 0%,var(--bg) 60%)}
 .card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid #5a4533;border-radius:18px;box-shadow:var(--shadow)}
 .btn{background:linear-gradient(180deg,#3a2b20,#221812);border:1px solid #6a5340;border-radius:14px;box-shadow:0 4px 0 #120d09,0 10px 20px rgba(0,0,0,.35);font-weight:800;letter-spacing:.2px}
 .btn:active{transform:translateY(2px);box-shadow:0 2px 0 #120d09,0 5px 10px rgba(0,0,0,.35)}
@@ -217,6 +217,34 @@ html,body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-sy
 .clockArc{fill:none;stroke:var(--blue);stroke-width:5;stroke-linecap:round;transform:rotate(-90deg);transform-origin:50% 50%;stroke-dasharray:169;stroke-dashoffset:50}
 .clockTime{position:absolute;font-size:15px;font-weight:800;color:var(--text);font-variant-numeric:tabular-nums;letter-spacing:-.3px}
 .clockLabel{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
+</style>
+<style id="screenRedesign">
+.screen{gap:8px;padding:calc(env(safe-area-inset-top,0px)+12px) 14px calc(env(safe-area-inset-bottom,0px)+10px) 14px}
+.title{color:var(--gold2);font-size:26px;letter-spacing:.5px;text-shadow:0 2px 0 #5a3a1a}
+.card{width:min(360px,100%);padding:14px 16px;gap:8px;border-radius:18px}
+.row{gap:8px}
+#howto .card{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;padding:12px}
+#howto .line{font-size:14px;gap:8px;padding:4px 0;line-height:1.25}
+#howto .line svg{width:18px;height:18px}
+#howto button{grid-column:1/-1;justify-self:center;margin-top:6px;min-width:160px}
+#legendOverlay .card{padding:12px 14px;gap:6px}
+#legendOverlay .legendRow{font-size:14px;padding:4px 0;gap:8px;line-height:1.2}
+#legendOverlay canvas.legendSym{width:28px;height:28px}
+#legendOverlay .title{font-size:22px}
+#legendOverlay .card > div[style*="font-size:16px"]{font-size:13px;line-height:1.35}
+#country .title,#country h2{color:var(--gold2);font-size:22px;margin:4px 0 2px}
+#country #rankingDate,#country #rankingReset,#country #rankingExplain{font-size:12px;color:var(--muted);margin:2px 0}
+#countryList .countryRow{padding:8px 12px;min-height:42px;font-size:14px}
+#dead .card{padding:16px 14px;gap:6px}
+#deadScore{font-size:52px}
+#deadMsg{font-size:15px}
+#dead .row{gap:6px;margin-top:6px}
+#dead .row button{font-size:14px;padding:8px 10px;min-width:0}
+#mpWaiting .card,#joinCodeOverlay .card,#pauseOverlay .card{padding:16px;gap:10px;border-radius:18px}
+#joinCodeInput{font-size:24px;width:180px;padding:6px}
+#pauseOverlay .card{max-width:300px}
+#pauseOverlay .card > div[style*="font-size:20px"]{color:var(--gold2);font-size:20px}
+#mpWaiting #mpWaitingText,#joinCodeOverlay > .card > div:first-child{font-size:16px;font-weight:700;color:var(--gold2)}
 </style>
 </head>
 <body>
