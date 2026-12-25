@@ -1878,6 +1878,17 @@ export class Renderer {
     ctx.fillStyle = suit;
     br(-m*0.42, m*0.18, m*0.3, m*0.38, 3);
     br(m*0.12, m*0.18, m*0.3, m*0.38, 3);
+    // backpack (optional)
+    if (colors && colors.backpack) {
+      const bc = colors.backpackColor || '#3a2e24';
+      ctx.fillStyle = bc;
+      ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(-m*0.85, -m*0.15, m*0.32, m*0.55, 4); else ctx.rect(-m*0.85, -m*0.15, m*0.32, m*0.55); ctx.fill();
+      ctx.strokeStyle = 'rgba(20,12,8,0.92)'; ctx.lineWidth = Math.max(1.2, T*0.03); ctx.stroke();
+      // straps
+      ctx.strokeStyle = bc; ctx.lineWidth = Math.max(1.5, T*0.04);
+      ctx.beginPath(); ctx.moveTo(-m*0.62, -m*0.05); ctx.lineTo(-m*0.56, m*0.15); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-m*0.62, m*0.25); ctx.lineTo(-m*0.56, m*0.4); ctx.stroke();
+    }
     // body / overalls
     const bodyGrad = ctx.createLinearGradient(-m*0.55, -m*0.15, m*0.55, m*0.55);
     bodyGrad.addColorStop(0, suit); bodyGrad.addColorStop(1, suitDark);
@@ -1941,26 +1952,48 @@ export class Renderer {
       br(-m*0.62, -m*0.78, m*1.24, m*0.16, 4);
       ctx.strokeStyle = 'rgba(20,12,8,0.92)'; ctx.lineWidth = Math.max(1.5, T*0.04); ctx.stroke();
     } else if (hatStyle === 'bandana') {
-      // Folded bandana: triangle over the hair, knot and tails on one side.
+      // Tied bandana: triangle over hair + knot + two short tails.
       const bg = ctx.createLinearGradient(-m*0.5, -m*0.9, m*0.5, -m*0.5);
       bg.addColorStop(0, helmet); bg.addColorStop(1, helmetDark);
       ctx.fillStyle = bg;
       ctx.beginPath();
-      ctx.moveTo(-m*0.55, -m*0.58);
-      ctx.lineTo(0, -m*0.92);
-      ctx.lineTo(m*0.32, -m*0.58);
+      ctx.moveTo(-m*0.5, -m*0.6);
+      ctx.lineTo(0, -m*0.9);
+      ctx.lineTo(m*0.3, -m*0.6);
       ctx.closePath();
       ctx.fill();
+      // knot
       ctx.fillStyle = helmetDark;
-      ctx.beginPath();
-      if (ctx.roundRect) ctx.roundRect(m*0.26, -m*0.72, m*0.2, m*0.34, 5);
-      else ctx.rect(m*0.26, -m*0.72, m*0.2, m*0.34);
-      ctx.fill();
+      ctx.beginPath(); ctx.arc(m*0.28, -m*0.62, m*0.1, 0, Math.PI*2); ctx.fill();
+      // tails
       ctx.strokeStyle = helmetDark; ctx.lineWidth = Math.max(2, T*0.05); ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(m*0.36, -m*0.46); ctx.lineTo(m*0.5, -m*0.3); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(m*0.4, -m*0.48); ctx.lineTo(m*0.56, -m*0.38); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(m*0.32, -m*0.58); ctx.lineTo(m*0.46, -m*0.42); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(m*0.3, -m*0.55); ctx.lineTo(m*0.44, -m*0.35); ctx.stroke();
       ctx.strokeStyle = 'rgba(20,12,8,0.92)'; ctx.lineWidth = Math.max(1.2, T*0.03);
-      ctx.beginPath(); ctx.moveTo(-m*0.55, -m*0.58); ctx.lineTo(m*0.32, -m*0.58); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-m*0.5, -m*0.6); ctx.lineTo(m*0.3, -m*0.6); ctx.stroke();
+    } else if (hatStyle === 'fullhat') {
+      const bg = ctx.createLinearGradient(-m*0.45, -m*0.95, m*0.45, -m*0.5);
+      bg.addColorStop(0, helmet); bg.addColorStop(1, helmetDark);
+      ctx.fillStyle = bg;
+      ctx.beginPath(); ctx.arc(0, -m*0.74, m*0.46, Math.PI, 0); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = helmet;
+      ctx.fillRect(-m*0.54, -m*0.76, m*1.08, m*0.18);
+      ctx.strokeStyle = 'rgba(20,12,8,0.92)'; ctx.lineWidth = Math.max(1.8, T*0.05);
+      ctx.strokeRect(-m*0.54, -m*0.76, m*1.08, m*0.18);
+      // lamp
+      ctx.fillStyle = lampCore;
+      ctx.beginPath(); ctx.arc(0, -m*0.74, m*0.12, 0, Math.PI*2); ctx.fill();
+    } else if (hatStyle === 'visor') {
+      const bg = ctx.createLinearGradient(-m*0.4, -m*0.9, m*0.4, -m*0.5);
+      bg.addColorStop(0, helmet); bg.addColorStop(1, helmetDark);
+      ctx.fillStyle = bg;
+      ctx.beginPath(); ctx.arc(0, -m*0.74, m*0.4, Math.PI, Math.PI*0.2); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = helmet;
+      ctx.fillRect(-m*0.6, -m*0.78, m*1.2, m*0.14);
+      ctx.fillStyle = 'rgba(255,255,255,0.55)';
+      ctx.fillRect(-m*0.55, -m*0.62, m*1.1, m*0.12);
+      ctx.strokeStyle = 'rgba(20,12,8,0.92)'; ctx.lineWidth = Math.max(1.5, T*0.04);
+      ctx.strokeRect(-m*0.6, -m*0.78, m*1.2, m*0.14);
     } else {
       const hg = ctx.createLinearGradient(-m*0.4, -m*0.95, m*0.4, -m*0.5);
       hg.addColorStop(0,helmet); hg.addColorStop(1,helmetDark);
@@ -1988,11 +2021,20 @@ export class Renderer {
     ctx.rotate(pickAngle);
     ctx.strokeStyle = '#7a5630'; ctx.lineWidth = 3; ctx.lineCap='round';
     ctx.beginPath(); ctx.moveTo(0, m*0.12); ctx.lineTo(m*0.04, -m*0.5); ctx.stroke();
-    const pickHeadColor = pickaxe === 'gold' ? '#ffd700' : (pickaxe === 'crystal' ? '#bfe7ff' : '#d8d8d8');
+    const pickHeadColor = pickaxe === 'gold' ? '#ffd700' : pickaxe === 'crystal' ? '#bfe7ff' : pickaxe === 'copper' ? '#d4845a' : pickaxe === 'emerald' ? '#5fd38d' : '#d8d8d8';
+    const pStyle = (colors && colors.pickaxeStyle) ? colors.pickaxeStyle : 'classic';
     ctx.fillStyle = pickHeadColor;
     ctx.beginPath();
-    ctx.moveTo(-m*0.22, -m*0.54); ctx.lineTo(m*0.26, -m*0.54); ctx.lineTo(m*0.32, -m*0.42); ctx.lineTo(m*0.05, -m*0.34);
-    ctx.lineTo(-m*0.05, -m*0.34); ctx.lineTo(-m*0.28, -m*0.42); ctx.closePath(); ctx.fill();
+    if (pStyle === 'wide') {
+      ctx.moveTo(-m*0.3, -m*0.52); ctx.lineTo(m*0.34, -m*0.52); ctx.lineTo(m*0.4, -m*0.4); ctx.lineTo(m*0.08, -m*0.3); ctx.lineTo(-m*0.08, -m*0.3); ctx.lineTo(-m*0.36, -m*0.4); ctx.closePath();
+    } else if (pStyle === 'pointed') {
+      ctx.moveTo(-m*0.2, -m*0.52); ctx.lineTo(m*0.24, -m*0.52); ctx.lineTo(m*0.3, -m*0.42); ctx.lineTo(m*0.06, -m*0.28); ctx.lineTo(-m*0.06, -m*0.28); ctx.lineTo(-m*0.26, -m*0.42); ctx.closePath();
+    } else if (pStyle === 'axe') {
+      ctx.rect(m*0.02, -m*0.56, m*0.3, m*0.22);
+    } else {
+      ctx.moveTo(-m*0.22, -m*0.54); ctx.lineTo(m*0.26, -m*0.54); ctx.lineTo(m*0.32, -m*0.42); ctx.lineTo(m*0.05, -m*0.34); ctx.lineTo(-m*0.05, -m*0.34); ctx.lineTo(-m*0.28, -m*0.42); ctx.closePath();
+    }
+    ctx.fill();
     ctx.strokeStyle = '#666'; ctx.lineWidth = 1; ctx.stroke();
     ctx.restore();
     ctx.restore();

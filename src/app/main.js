@@ -2584,39 +2584,37 @@ function openMinerPicker() {
   const overlay = $('minerPickerOverlay');
   if (!overlay) return;
   overlay.style.display = 'flex';
-  const defaults = { skin:'#f2d6b3', suit:'#4a74b8', suitDark:'#24457a', helmet:'#ffe06a', helmetDark:'#e0a800', lamp:'#fff9d6', lampCore:'#ffde5c', hatStyle:'hardhat', pickaxe:'iron' };
+  const defaults = { skin:'#f2d6b3', suit:'#4a74b8', suitDark:'#24457a', helmet:'#ffe06a', helmetDark:'#e0a800', lamp:'#fff9d6', lampCore:'#ffde5c', hatStyle:'hardhat', pickaxe:'iron', pickaxeStyle:'classic', backpack:false, backpackColor:'#3a2e24' };
   const draft = JSON.parse(JSON.stringify(S.colors || defaults));
   if (!draft.hatStyle) draft.hatStyle = 'hardhat';
   if (!draft.pickaxe) draft.pickaxe = 'iron';
+  if (!draft.pickaxeStyle) draft.pickaxeStyle = 'classic';
+  if (draft.backpack === undefined) draft.backpack = false;
+  if (!draft.backpackColor) draft.backpackColor = '#3a2e24';
   // stage canvas
   const stage = $('minerStage');
   if (stage) stage.innerHTML = '';
   const scvs = document.createElement('canvas');
-  scvs.width = 320; scvs.height = 240;
-  scvs.style.display = 'block'; scvs.style.width = '100%'; scvs.style.height = 'auto'; scvs.style.maxHeight = '240px'; scvs.style.margin = '8px auto';
+  scvs.width = 240; scvs.height = 140;
+  scvs.style.display = 'block'; scvs.style.width = '100%'; scvs.style.height = 'auto'; scvs.style.maxHeight = '140px'; scvs.style.margin = '4px auto';
   if (stage) stage.appendChild(scvs);
   const sr = new Renderer(scvs);
   sr.resize = function() {};
-  sr.T = 80; sr.cssW = 320; sr.cssH = 240; sr.camY = 0;
+  sr.T = 70; sr.cssW = 240; sr.cssH = 140; sr.camY = 0;
   sr.dpr = 1;
-  scvs.width = 320; scvs.height = 240;
+  scvs.width = 240; scvs.height = 140;
   scvs.style.width = '100%'; scvs.style.height = 'auto';
   sr.ctx.setTransform(1, 0, 0, 1, 0, 0);
   let stageAnim = null;
   function refreshStage() {
     const ctx = scvs.getContext('2d');
-    ctx.clearRect(0,0,260,190);
-    // lit stage
-    const g = ctx.createRadialGradient(130, 95, 10, 130, 95, 130);
-    g.addColorStop(0, 'rgba(245,197,24,0.18)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = '#1a120e'; ctx.fillRect(0,0,260,190);
-    ctx.fillStyle = g; ctx.fillRect(0,0,260,190);
-    // rock ledge (full width, under boots)
-    ctx.fillStyle = '#3a2e24'; ctx.fillRect(0, 132, 260, 22);
-    ctx.fillStyle = '#2a1e16'; ctx.fillRect(0, 154, 260, 8);
-    ctx.fillStyle = 'rgba(255,255,255,0.05)'; ctx.fillRect(0, 132, 260, 2);
+    ctx.clearRect(0,0,240,140);
+    const g = ctx.createRadialGradient(120, 50, 10, 120, 70, 120);
+    g.addColorStop(0, 'rgba(245,197,24,0.16)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = '#1a120e'; ctx.fillRect(0,0,240,140);
+    ctx.fillStyle = g; ctx.fillRect(0,0,240,140);
     sr.minerColors = draft;
-    sr.drawMiner(1.15, 1.32, draft, performance.now(), { isOpponent:false, opacity:1, digging:false, speedActive:false });
+    sr.drawMiner(1.05, 1.5, draft, performance.now(), { isOpponent:false, opacity:1, digging:false, speedActive:false });
   }
   refreshStage();
   stageAnim = setInterval(refreshStage, 60);
@@ -2628,14 +2626,14 @@ function openMinerPicker() {
   const mkLabel = (txt) => { const d = document.createElement('div'); d.textContent = txt; d.style.fontSize = '13px'; d.style.fontWeight = '700'; d.style.color = '#f5e6c8'; d.style.margin = '10px 0 4px'; d.style.display = 'flex'; d.style.alignItems = 'center'; d.style.gap = '6px'; return d; };
   const mkRow = (items, selectedFn, onSelect, renderBtn) => {
     const row = document.createElement('div');
-    row.style.display = 'grid'; row.style.gridTemplateColumns = 'repeat(4, 1fr)'; row.style.gap = '8px';
+    row.style.display = 'grid'; row.style.gridTemplateColumns = 'repeat(4, 1fr)'; row.style.gap = '6px'; row.style.boxSizing = 'border-box';
     for (const it of items) {
       const b = document.createElement('button');
-      b.style.minWidth = '44px'; b.style.minHeight = '44px'; b.style.borderRadius = '10px';
+      b.style.minWidth = '56px'; b.style.minHeight = '56px'; b.style.borderRadius = '10px';
       b.style.border = '2px solid #5a4a3e'; b.style.background = '#2a1e16'; b.style.color = '#f5e6c8';
       b.style.cursor = 'pointer'; b.style.padding = '4px'; b.style.display = 'flex'; b.style.flexDirection = 'column';
-      b.style.alignItems = 'center'; b.style.justifyContent = 'center'; b.style.gap = '2px'; b.style.fontSize = '11px';
-      b.style.position = 'relative';
+      b.style.alignItems = 'center'; b.style.justifyContent = 'center'; b.style.gap = '2px'; b.style.fontSize = '10px';
+      b.style.position = 'relative'; b.style.boxSizing = 'border-box';
       renderBtn(b, it);
       const sel = selectedFn(it);
       if (sel) { b.style.borderColor = '#f5c518'; b.style.boxShadow = '0 0 0 2px #f5c518'; }
@@ -2654,54 +2652,85 @@ function openMinerPicker() {
 
   let rebuild = () => {
     container.innerHTML = '';
-    // Hat style
-    container.appendChild(mkLabel(i18n.t('miner.hatStyle')));
+    const H = (v, svgInner) => ({ v, t: v, _svg: svgInner });
+    // Hat style (6+)
+    container.appendChild(mkLabel('Hat style'));
     const hatStyles = [
-      { v:'hardhat', icon:'', t:'Hard hat' },
-      { v:'beanie', icon:'', t:'Beanie' },
-      { v:'cap', icon:'', t:'Cap' },
-      { v:'bandana', icon:'', t:'Bandana' },
+      { v:'hardhat', t:'Hard hat' },
+      { v:'beanie', t:'Beanie' },
+      { v:'cap', t:'Cap' },
+      { v:'bandana', t:'Bandana' },
+      { v:'fullhat', t:'Helmet' },
+      { v:'visor', t:'Visor' },
     ];
-    container.appendChild(mkRow(hatStyles, (it)=>draft.hatStyle===it.v, (it)=>{ draft.hatStyle=it.v; }, (b,it)=>{ const col=draft.helmet||'#ffe06a'; const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'); svg.setAttribute('width','34'); svg.setAttribute('height','26'); svg.setAttribute('viewBox','0 0 34 26'); let inner=''; if(it.v==='hardhat'){ inner='<path d="M4 16 Q17 2 30 16 Z" fill="'+col+'"/><rect x="2" y="16" width="30" height="5" rx="2" fill="'+col+'" opacity=".85"/>'; } else if(it.v==='beanie'){ inner='<path d="M6 18 Q17 4 28 18 Z" fill="'+col+'"/><rect x="6" y="16" width="22" height="5" rx="2" fill="'+col+'" opacity=".7"/>'; } else if(it.v==='cap'){ inner='<path d="M7 18 Q17 6 27 18 Z" fill="'+col+'"/><rect x="2" y="18" width="30" height="4" rx="2" fill="'+col+'" opacity=".9"/>'; } else { inner='<path d="M4 18 L17 6 L30 18 Z" fill="'+col+'" opacity=".95"/><path d="M4 18 L30 18" stroke="'+col+'" stroke-width="2"/><rect x="24" y="14" width="6" height="8" rx="2" fill="'+col+'" opacity=".85"/><path d="M27 22 L24 26" stroke="'+col+'" stroke-width="2" stroke-linecap="round" fill="none"/><path d="M28 22 L31 26" stroke="'+col+'" stroke-width="2" stroke-linecap="round" fill="none"/>'; } svg.innerHTML=inner; b.appendChild(svg); const lbl=document.createElement('span'); lbl.textContent=it.t; b.appendChild(lbl); } ));
+    container.appendChild(mkRow(hatStyles, (it)=>draft.hatStyle===it.v, (it)=>{ draft.hatStyle=it.v; }, (b,it)=>{ const col=draft.helmet||'#ffe06a'; const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'); svg.setAttribute('width','30'); svg.setAttribute('height','24'); svg.setAttribute('viewBox','0 0 30 24'); let inner=''; if(it.v==='hardhat'){ inner='<path d="M3 14 Q15 1 27 14 Z" fill="'+col+'"/><rect x="2" y="14" width="26" height="4" rx="2" fill="'+col+'" opacity=".85"/>'; } else if(it.v==='beanie'){ inner='<path d="M5 16 Q15 3 25 16 Z" fill="'+col+'"/><rect x="5" y="14" width="20" height="4" rx="2" fill="'+col+'" opacity=".7"/>'; } else if(it.v==='cap'){ inner='<path d="M6 16 Q15 5 24 16 Z" fill="'+col+'"/><rect x="2" y="16" width="26" height="3" rx="2" fill="'+col+'" opacity=".9"/>'; } else if(it.v==='bandana'){ inner='<path d="M4 15 L15 5 L26 15 Z" fill="'+col+'" opacity=".95"/><rect x="22" y="12" width="5" height="7" rx="2" fill="'+col+'" opacity=".85"/><path d="M24 19 L21 23" stroke="'+col+'" stroke-width="2" stroke-linecap="round" fill="none"/><path d="M26 19 L29 23" stroke="'+col+'" stroke-width="2" stroke-linecap="round" fill="none"/>'; } else if(it.v==='fullhat'){ inner='<path d="M4 18 Q15 2 26 18 Z" fill="'+col+'"/><rect x="3" y="17" width="24" height="5" rx="2" fill="'+col+'" opacity=".8"/><circle cx="15" cy="9" r="2" fill="#fff" opacity=".8"/>'; } else { inner='<path d="M6 16 Q15 6 24 16 Z" fill="'+col+'" opacity=".9"/><rect x="4" y="15" width="22" height="3" rx="2" fill="'+col+'" opacity=".9"/><rect x="6" y="9" width="18" height="2" rx="1" fill="#fff" opacity=".6"/>'; } svg.innerHTML=inner; b.appendChild(svg); const lbl=document.createElement('span'); lbl.textContent=it.t; b.appendChild(lbl); } ));
     // Hat colour
-    container.appendChild(mkLabel(i18n.t('miner.hatColor')));
+    container.appendChild(mkLabel('Hat colour'));
     const hatCols = ['#ffe06a','#ff6b6b','#6bcfff','#7cff6b','#c084fc','#ff9f43','#ffffff','#2d2d2d'];
-    container.appendChild(mkRow(hatCols.map(c=>({v:c})), (it)=>draft.helmet===it.v, (it)=>{ draft.helmet=it.v; draft.helmetDark=it.v; }, (b,it)=>{ const sw=document.createElement('span'); sw.style.width='24px'; sw.style.height='24px'; sw.style.borderRadius='50%'; sw.style.background=it.v; sw.style.display='inline-block'; b.appendChild(sw); } ));
-    // Suit colour
-    container.appendChild(mkLabel(i18n.t('miner.suitColor')));
-    const suitCols = ['#4a74b8','#2e86de','#e4572e','#27ae60','#8e44ad','#d35400','#1a1a1a','#f5f5f5'];
+    container.appendChild(mkRow(hatCols.map(c=>({v:c})), (it)=>draft.helmet===it.v, (it)=>{ draft.helmet=it.v; draft.helmetDark=it.v; }, (b,it)=>{ const sw=document.createElement('span'); sw.style.width='22px'; sw.style.height='22px'; sw.style.borderRadius='4px'; sw.style.background=it.v; sw.style.display='inline-block'; b.appendChild(sw); } ));
+    // Jacket colour
+    container.appendChild(mkLabel('Jacket colour'));
+    const jacketCols = ['#4a74b8','#2e86de','#e4572e','#27ae60','#8e44ad','#d35400','#1a1a1a','#f5f5f5'];
     const suitDarkMap = {'#4a74b8':'#24457a','#2e86de':'#1b5fa0','#e4572e':'#a8321a','#27ae60':'#1e8449','#8e44ad':'#6c3483','#d35400':'#9c3d00','#1a1a1a':'#000000','#f5f5f5':'#cfcfcf'};
-    container.appendChild(mkRow(suitCols.map(c=>({v:c})), (it)=>draft.suit===it.v, (it)=>{ draft.suit=it.v; draft.suitDark=suitDarkMap[it.v]||it.v; }, (b,it)=>{ const sw=document.createElement('span'); sw.style.width='24px'; sw.style.height='24px'; sw.style.borderRadius='50%'; sw.style.background=it.v; sw.style.display='inline-block'; b.appendChild(sw); } ));
+    container.appendChild(mkRow(jacketCols.map(c=>({v:c})), (it)=>draft.suit===it.v, (it)=>{ draft.suit=it.v; draft.suitDark=suitDarkMap[it.v]||it.v; }, (b,it)=>{ const sw=document.createElement('span'); sw.style.width='22px'; sw.style.height='22px'; sw.style.borderRadius='4px'; sw.style.background=it.v; sw.style.display='inline-block'; b.appendChild(sw); } ));
+    // Trouser colour
+    container.appendChild(mkLabel('Trouser colour'));
+    const trouserCols = ['#24457a','#1b5fa0','#a8321a','#1e8449','#6c3483','#9c3d00','#000000','#cfcfcf'];
+    container.appendChild(mkRow(trouserCols.map(c=>({v:c})), (it)=>draft.suitDark===it.v, (it)=>{ draft.suitDark=it.v; }, (b,it)=>{ const sw=document.createElement('span'); sw.style.width='22px'; sw.style.height='22px'; sw.style.borderRadius='4px'; sw.style.background=it.v; sw.style.display='inline-block'; b.appendChild(sw); } ));
     // Skin tone
-    container.appendChild(mkLabel(i18n.t('miner.skinTone')));
-    const skinCols = ['#f2d6b3','#d4a574','#8d5524','#3b2211'];
-    container.appendChild(mkRow(skinCols.map(c=>({v:c})), (it)=>draft.skin===it.v, (it)=>{ draft.skin=it.v; }, (b,it)=>{ const sw=document.createElement('span'); sw.style.width='24px'; sw.style.height='24px'; sw.style.borderRadius='50%'; sw.style.background=it.v; sw.style.display='inline-block'; b.appendChild(sw); } ));
-    // Pickaxe
-    container.appendChild(mkLabel(i18n.t('miner.pickaxe')));
-    const picks = [
-      { v:'iron', icon:'', t:'Iron', col:'#d8d8d8' },
-      { v:'gold', icon:'', t:'Gold', col:'#ffd700' },
-      { v:'crystal', icon:'', t:'Crystal', col:'#bfe7ff' },
+    container.appendChild(mkLabel('Skin tone'));
+    const skinCols = ['#f2d6b3','#d4a574','#b8865a','#8d5524','#5a3820','#3b2211'];
+    container.appendChild(mkRow(skinCols.map(c=>({v:c})), (it)=>draft.skin===it.v, (it)=>{ draft.skin=it.v; }, (b,it)=>{ const sw=document.createElement('span'); sw.style.width='22px'; sw.style.height='22px'; sw.style.borderRadius='50%'; sw.style.background=it.v; sw.style.display='inline-block'; b.appendChild(sw); } ));
+    // Pickaxe shape
+    container.appendChild(mkLabel('Pickaxe shape'));
+    const pickShapes = [
+      { v:'classic', t:'Classic' },
+      { v:'wide', t:'Wide' },
+      { v:'pointed', t:'Pointed' },
+      { v:'axe', t:'Axe' },
     ];
-    container.appendChild(mkRow(picks, (it)=>draft.pickaxe===it.v, (it)=>{ draft.pickaxe=it.v; }, (b,it)=>{ const span=document.createElement('span'); span.style.color=it.col; span.innerHTML=ui.icon('pickaxe',20); b.appendChild(span); const lbl=document.createElement('span'); lbl.textContent=it.t; b.appendChild(lbl); } ));
-    // Lamp glow
-    container.appendChild(mkLabel(i18n.t('miner.lampGlow')));
+    container.appendChild(mkRow(pickShapes, (it)=>draft.pickaxeStyle===it.v, (it)=>{ draft.pickaxeStyle=it.v; }, (b,it)=>{ const col=(draft.pickaxe==='gold'?'#ffd700':draft.pickaxe==='crystal'?'#bfe7ff':draft.pickaxe==='copper'?'#d4845a':draft.pickaxe==='emerald'?'#5fd38d':'#d8d8d8'); const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'); svg.setAttribute('width','26'); svg.setAttribute('height','22'); svg.setAttribute('viewBox','0 0 26 22'); let inner=''; if(it.v==='classic'){ inner='<path d="M13 18 L13 6" stroke="'+col+'" stroke-width="3" stroke-linecap="round"/><path d="M9 6 L17 6 L19 9 L13 11 L7 9 Z" fill="'+col+'"/>'; } else if(it.v==='wide'){ inner='<path d="M13 18 L13 6" stroke="'+col+'" stroke-width="3" stroke-linecap="round"/><path d="M7 6 L19 6 L21 9 L13 12 L5 9 Z" fill="'+col+'"/>'; } else if(it.v==='pointed'){ inner='<path d="M13 18 L13 6" stroke="'+col+'" stroke-width="3" stroke-linecap="round"/><path d="M10 6 L16 6 L18 8 L13 12 L8 8 Z" fill="'+col+'"/>'; } else { inner='<path d="M13 18 L13 6" stroke="'+col+'" stroke-width="3" stroke-linecap="round"/><path d="M10 4 L20 4 L20 10 L10 10 Z" fill="'+col+'"/>'; } svg.innerHTML=inner; b.appendChild(svg); const lbl=document.createElement('span'); lbl.textContent=it.t; b.appendChild(lbl); } ));
+    // Pickaxe colour
+    container.appendChild(mkLabel('Pickaxe colour'));
+    const pickCols = [
+      { v:'iron', t:'Iron', col:'#d8d8d8' },
+      { v:'gold', t:'Gold', col:'#ffd700' },
+      { v:'crystal', t:'Crystal', col:'#bfe7ff' },
+      { v:'copper', t:'Copper', col:'#d4845a' },
+      { v:'emerald', t:'Emerald', col:'#5fd38d' },
+    ];
+    container.appendChild(mkRow(pickCols, (it)=>draft.pickaxe===it.v, (it)=>{ draft.pickaxe=it.v; }, (b,it)=>{ const sw=document.createElement('span'); sw.style.width='22px'; sw.style.height='22px'; sw.style.borderRadius='4px'; sw.style.background=it.col; sw.style.display='inline-block'; b.appendChild(sw); const lbl=document.createElement('span'); lbl.textContent=it.t; b.appendChild(lbl); } ));
+    // Visor / lamp glow
+    container.appendChild(mkLabel('Visor glow'));
     const glows = [
       { v:'warm', t:'Warm', lamp:'#fff9d6', core:'#ffde5c' },
       { v:'white', t:'White', lamp:'#ffffff', core:'#e8f4ff' },
       { v:'cyan', t:'Cyan', lamp:'#bfe7ff', core:'#00e5ff' },
       { v:'pink', t:'Pink', lamp:'#ffd6f0', core:'#ff4fd8' },
+      { v:'green', t:'Green', lamp:'#d6ffe0', core:'#39ff14' },
+      { v:'orange', t:'Orange', lamp:'#ffe0c8', core:'#ff8c00' },
     ];
-    container.appendChild(mkRow(glows, (it)=>draft.lampCore===it.core, (it)=>{ draft.lamp=it.lamp; draft.lampCore=it.core; }, (b,it)=>{ const sw=document.createElement('span'); sw.style.width='24px'; sw.style.height='24px'; sw.style.borderRadius='50%'; sw.style.background=it.core; sw.style.display='inline-block'; sw.style.boxShadow='0 0 8px '+it.core; b.appendChild(sw); const lbl=document.createElement('span'); lbl.textContent=it.t; b.appendChild(lbl); } ));
+    container.appendChild(mkRow(glows, (it)=>draft.lampCore===it.core, (it)=>{ draft.lamp=it.lamp; draft.lampCore=it.core; }, (b,it)=>{ const sw=document.createElement('span'); sw.style.width='22px'; sw.style.height='22px'; sw.style.borderRadius='50%'; sw.style.background=it.core; sw.style.display='inline-block'; sw.style.boxShadow='0 0 8px '+it.core; b.appendChild(sw); const lbl=document.createElement('span'); lbl.textContent=it.t; b.appendChild(lbl); } ));
+    // Backpack
+    container.appendChild(mkLabel('Backpack'));
+    const backs = [
+      { v:false, t:'None' },
+      { v:true, t:'Pack', col:'#3a2e24' },
+    ];
+    container.appendChild(mkRow(backs, (it)=>draft.backpack===it.v, (it)=>{ draft.backpack=it.v; if(it.v) draft.backpackColor=draft.backpackColor||'#3a2e24'; }, (b,it)=>{ if(it.v){ const sw=document.createElement('span'); sw.style.width='22px'; sw.style.height='22px'; sw.style.borderRadius='4px'; sw.style.background='#3a2e24'; sw.style.display='inline-block'; b.appendChild(sw);} else { const sp=document.createElement('span'); sp.textContent='—'; sp.style.fontSize='18px'; b.appendChild(sp);} const lbl=document.createElement('span'); lbl.textContent=it.t; b.appendChild(lbl); } ));
+    // Backpack colour
+    if (draft.backpack) {
+      container.appendChild(mkLabel('Backpack colour'));
+      const backCols = ['#3a2e24','#4a74b8','#e4572e','#27ae60','#8e44ad'];
+      container.appendChild(mkRow(backCols.map(c=>({v:c})), (it)=>draft.backpackColor===it.v, (it)=>{ draft.backpackColor=it.v; }, (b,it)=>{ const sw=document.createElement('span'); sw.style.width='22px'; sw.style.height='22px'; sw.style.borderRadius='4px'; sw.style.background=it.v; sw.style.display='inline-block'; b.appendChild(sw); } ));
+    }
     // presets
-    container.appendChild(mkLabel(i18n.t('miner.presets')));
+    container.appendChild(mkLabel('Presets'));
     const presetRow = document.createElement('div');
     presetRow.style.display = 'flex'; presetRow.style.gap = '6px'; presetRow.style.flexWrap = 'wrap';
     const presets = [
-      { name: 'Default', colors: { skin:'#f2d6b3', suit:'#4a74b8', suitDark:'#24457a', helmet:'#ffe06a', helmetDark:'#e0a800', lamp:'#fff9d6', lampCore:'#ffde5c', hatStyle:'hardhat', pickaxe:'iron' } },
-      { name: 'Red', colors: { skin:'#f2d6b3', suit:'#e4572e', suitDark:'#a8321a', helmet:'#ff6b6b', helmetDark:'#c0392b', lamp:'#fff9d6', lampCore:'#ffde5c', hatStyle:'hardhat', pickaxe:'iron' } },
-      { name: 'Green', colors: { skin:'#f2d6b3', suit:'#27ae60', suitDark:'#1e8449', helmet:'#7cff6b', helmetDark:'#27ae60', lamp:'#fff9d6', lampCore:'#ffde5c', hatStyle:'beanie', pickaxe:'crystal' } },
-      { name: 'Purple', colors: { skin:'#f2d6b3', suit:'#8e44ad', suitDark:'#6c3483', helmet:'#c084fc', helmetDark:'#7d3c98', lamp:'#e8f4ff', lampCore:'#00e5ff', hatStyle:'cap', pickaxe:'gold' } },
+      { name: 'Default', colors: { skin:'#f2d6b3', suit:'#4a74b8', suitDark:'#24457a', helmet:'#ffe06a', helmetDark:'#e0a800', lamp:'#fff9d6', lampCore:'#ffde5c', hatStyle:'hardhat', pickaxe:'iron', pickaxeStyle:'classic', backpack:false, backpackColor:'#3a2e24' } },
+      { name: 'Red', colors: { skin:'#f2d6b3', suit:'#e4572e', suitDark:'#a8321a', helmet:'#ff6b6b', helmetDark:'#c0392b', lamp:'#fff9d6', lampCore:'#ffde5c', hatStyle:'hardhat', pickaxe:'iron', pickaxeStyle:'classic', backpack:true, backpackColor:'#a8321a' } },
     ];
     for (const prs of presets) {
       const b = document.createElement('button'); b.className = 'btn'; b.textContent = prs.name; b.style.fontSize = '12px'; b.style.padding = '6px 10px'; b.style.minHeight = '36px';
