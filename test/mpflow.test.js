@@ -33,3 +33,7 @@ test('relay is preferred when backend enables mp', () => {
   assert.equal(mpflow.useRelay(false, { mp: true }), false);
   assert.equal(mpflow.useMqtt(false, { mp: false }), true);
 });
+test('host waiting times out after 60 seconds', () => {
+  assert.equal(mpflow.hostWaitTimedOut({ elapsedMs: 59999 }), false);
+  assert.equal(mpflow.hostWaitTimedOut({ elapsedMs: 60000 }), true);
+});

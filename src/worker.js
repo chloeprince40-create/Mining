@@ -694,9 +694,22 @@ async function handleMpUpdate(request, env) {
   const db = env.DB;
   await ensureSchema(db);
   const now = Date.now();
+  // Do not let a late in-flight update resurrect a dead player: if already dead,
+  // ignore any update claiming alive, and keep the best score/depth.
+  const cur = await db.prepare('SELECT alive, score, depth FROM mp_members WHERE room_id = ? AND pid = ?').bind(roomId, pid).first();
+  const incomingAlive = !!alive;
+  if (cur && cur.alive === 0 && incomingAlive) {
+    await db.prepare('UPDATE mp_members SET last_seen = ? WHERE room_id = ? AND pid = ?').bind(now, roomId, pid).run();
+    await pruneMembers(db, roomId, now);
+    await recordRoomResult(db, roomId);
+    return json({ ok: true });
+  }
+  const newAlive = (cur && cur.alive === 0) ? 0 : (incomingAlive ? 1 : 0);
+  const newScore = Math.max(Number(score) || 0, (cur && Number(cur.score)) || 0);
+  const newDepth = Math.max(Number(depth) || 0, (cur && Number(cur.depth)) || 0);
   const result = await db
     .prepare('UPDATE mp_members SET score = ?, depth = ?, chain = ?, energy = ?, items = ?, alive = ?, row = ?, col = ?, last_seen = ? WHERE room_id = ? AND pid = ?')
-    .bind(Number(score) || 0, Number(depth) || 0, Number(chain) || 0, Number(energy) || 0, typeof items === 'string' ? items : (items == null ? null : JSON.stringify(items)), alive ? 1 : 0, Number(row) || 0, Number(col) || 0, now, roomId, pid)
+    .bind(newScore, newDepth, Number(chain) || 0, Number(energy) || 0, typeof items === 'string' ? items : (items == null ? null : JSON.stringify(items)), newAlive, Number(row) || 0, Number(col) || 0, now, roomId, pid)
     .run();
   const changes = (result && result.meta && result.meta.changes) || 0;
   if (!changes) return err('NOT_MEMBER', 403);

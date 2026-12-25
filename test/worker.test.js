@@ -255,3 +255,37 @@ test('multiplayer endpoints are disabled by default', async () => {
   assert.equal(rank.status, 200);
   assert.equal(rank.data.enabled, false);
 });
+
+
+test('multiplayer wrong join code returns NO_ROOM', async () => {
+  const env = { DB: new FakeD1(), ENABLE_MP: '1' };
+  // host creates room via code=nil: actually handleMpJoin without code creates random code and room with status waiting and player_count 1.
+  // We test that joining with code that does not exist returns NO_ROOM 404.
+  const joinRes = await call(env, '/api/mp/join', { method: 'POST', body: { pid: PID_A, country: 'US', colors: {} } });
+  // joinRes ok may have code; we won't rely on its code.
+  const wrong = await call(env, '/api/mp/join', { method: 'POST', body: { pid: PID_B, code: 'THIS_DOES_NOT_EXIST' } });
+  assert.equal(wrong.status, 404);
+  assert.equal(wrong.data.error, 'NO_ROOM');
+  // verify correct join code from host fails if wrong code entered should not happen unless wrong code; we just test bad code.
+});
+
+test('multiplayer update records result when both players dead', async () => {
+  const env = { DB: new FakeD1(), ENABLE_MP: '1' };
+  // create room by host joining without code
+  const create = await call(env, '/api/mp/join', { method: 'POST', body: { pid: PID_A, country: 'US', colors: {} } });
+  const roomId = create.data.roomId;
+  // now guest tries a nonexistent code to keep it simple; instead manually insert guest member
+  await env.DB.prepare('INSERT OR IGNORE INTO mp_members (room_id, pid, country, joined_at, last_seen) VALUES (?, ?, ?, ?, ?)').bind(roomId, PID_B, 'US', Date.now(), Date.now()).run();
+  await env.DB.prepare('UPDATE mp_members SET country = ?, last_seen = ? WHERE room_id = ? AND pid = ?').bind('US', Date.now(), roomId, PID_B).run();
+  await env.DB.prepare("UPDATE mp_rooms SET status = 'playing', player_count = 2, started_at = ? WHERE id = ?").bind(Date.now() - 10000, roomId).run();
+  // update both players as dead
+  await call(env, '/api/mp/update', { method: 'POST', body: { roomId, pid: PID_A, score: 423, depth: 10, chain: 0, energy: 0, alive: false, row: 0, col: 0, items: '{}' } });
+  await call(env, '/api/mp/update', { method: 'POST', body: { roomId, pid: PID_B, score: 374, depth: 8, chain: 0, energy: 0, alive: false, row: 0, col: 0, items: '{}' } });
+  const roomRow = env.DB.prepare('SELECT result_recorded FROM mp_rooms WHERE id = ?').bind(roomId).first();
+  assert.equal(roomRow.result_recorded, 1, 'result_recorded should be 1 after both dead');
+  // also verify country stats updated
+  const stats = env.DB.prepare('SELECT country, score_sum, wins FROM mp_country_stats').all();
+  const us = stats.results.find((r) => r.country === 'US');
+  assert.ok(us, 'US should have stats');
+  assert.ok(us.score_sum > 0, 'score_sum should be >0');
+});

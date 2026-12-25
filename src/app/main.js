@@ -31,6 +31,7 @@ let mpRole = null;
 let mpSyncTimer = null;
 let mpPollTimer = null;
 let mpWaitingShown = false;
+let mpJoinCancelled = false;
 let mode = 'home';
 let moveQueue = [];
 const _D = 'Now dig as deep as you can.';
@@ -312,7 +313,7 @@ function startLoop() {
     // Magnet pulls: while active, pull every chain-colour gem in the 8 cells
     // around the miner at once (and again whenever new ones come into range).
     try {
-      if (mode === 'play' && game && game.state && !game.state.over && !(game && game.paused) && game.magnetUntil) {
+      if (mode === 'play' && game && game.state && !game.state.over && !game.spectating && !game.selfDead && !game.mpDead && !(game && game.paused) && game.magnetUntil) {
         const now = performance.now();
         if (now < game.magnetUntil) {
           const st = game.state;
@@ -902,6 +903,7 @@ function showMpWaiting(show) {
 }
 
 function cancelMp() {
+  mpJoinCancelled = true;
   try { p2p.sendBye(); } catch {}
   try { p2p.cancel(); } catch {}
   if (game && game._rockTimers) {
@@ -915,6 +917,7 @@ function cancelMp() {
   try { boardsync.disconnect(); } catch {}
   mpRoomId = null;
   mpRole = null;
+  const mpStatusEl = $('mpStatus'); if (mpStatusEl) mpStatusEl.style.display = 'none';
   showMpWaiting(false);
   const submitBtn = $('joinCodeSubmit');
   if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = 'Join'; }
@@ -924,6 +927,20 @@ function cancelMp() {
   if (joinOverlay) joinOverlay.classList.remove('active');
   const rs = $('roomStrip');
   if (rs) { rs.style.display = 'none'; rs.innerHTML = ''; }
+}
+
+function finishMpGame() {
+  try { game.spectating = false; } catch {}
+  try { game.selfDead = false; } catch {}
+  mode = 'dead';
+  try { stopLoop(); } catch {}
+  try { ui.showScreen('dead'); } catch {}
+  const hudEl = document.querySelector('.hud'); if (hudEl) hudEl.style.display = 'none';
+  const chainEl = document.querySelector('.chainBarWrap'); if (chainEl) chainEl.style.display = 'none';
+  const gl = $('goalLine'); if (gl) { gl.style.display = 'none'; gl.textContent = ''; }
+  const rs = $('roomStrip'); if (rs) rs.style.display = 'none';
+  const mpStatusEl = $('mpStatus'); if (mpStatusEl) mpStatusEl.style.display = 'none';
+  try { renderDeadCard(); } catch {}
 }
 
 function startMpPolling() {
@@ -956,15 +973,17 @@ function startMpPolling() {
         if (mode === 'dead') renderRoomStandings();
         // both dead -> show result screen
         if ((game.spectating || game.selfDead) && game.remotePlayers.length && game.remotePlayers.every((rp) => !rp.alive)) {
-          game.spectating = false;
-          game.selfDead = false;
-          mode = 'dead';
-          const gl = $('goalLine'); if (gl) { gl.style.display = 'none'; }
-          try { renderDeadCard(); } catch {}
+          finishMpGame();
         }
       }
       // handle waiting fallback
       if (room.status === 'waiting' && mpWaitingShown) {
+        if (mpRole === 'host' && mpflow.hostWaitTimedOut({ elapsedMs: Date.now() - (room.createdAt || Date.now()) })) {
+          try { cancelMp(); } catch {}
+          try { ui.toast('No one joined. Try again.'); } catch {}
+          try { goHome(); } catch {}
+          return;
+        }
         const count = members.length;
         const cntEl = $('mpWaitingCount');
         if (cntEl) cntEl.textContent = count + ' player' + (count === 1 ? '' : 's');
@@ -992,6 +1011,7 @@ function startMpPolling() {
             if (mpPollTimer) { clearInterval(mpPollTimer); mpPollTimer = null; }
             try { startMpGame(room.seed, mpRoomId); } catch (e) {}
             startMpSync();
+          } else {
           }
           if (role === 'host' && ms <= 0 && !guestJoined && Date.now() - room.startedAt > mpflow.HOST_ACK_TIMEOUT_MS) {
             cancelMp();
@@ -1029,11 +1049,7 @@ function startMpSync() {
         if (mode === 'play') updateRoomStrip();
         if (mode === 'dead') renderRoomStandings();
         if ((game.spectating || game.selfDead) && game.remotePlayers.length && game.remotePlayers.every((rp) => !rp.alive)) {
-          game.spectating = false;
-          game.selfDead = false;
-          mode = 'dead';
-          const gl = $('goalLine'); if (gl) { gl.style.display = 'none'; }
-          try { renderDeadCard(); } catch {}
+          finishMpGame();
         }
       }
     } catch (e) {}
@@ -1076,6 +1092,7 @@ function startMpGame(seed, roomId) {
   renderer.remotePlayers = [];
   const rs = $('roomStrip');
   if (rs) rs.style.display = 'flex';
+  const ms0 = $('mpStatus'); if (ms0) ms0.style.display = 'none';
   updateRoomStrip();
   renderer.playerVisual.row = game.state.row;
   renderer.playerVisual.col = game.state.col;
@@ -1102,6 +1119,7 @@ function startMpGame(seed, roomId) {
 }
 
 async function handleMultiplayer() {
+  mpJoinCancelled = false;
   if (!net.mpEnabled()) return;
   if (!S.tutorialDone) {
     startTutorial();
@@ -1160,6 +1178,7 @@ async function handleMultiplayer() {
 }
 
 async function handleJoinWithCode(codeArg) {
+  mpJoinCancelled = false;
   if (!net.mpEnabled()) return;
   const code = String(codeArg || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
   if (!code) {
@@ -1176,28 +1195,9 @@ async function handleJoinWithCode(codeArg) {
   const cntEl = $('mpWaitingCount');
   if (cntEl) cntEl.textContent = '';
   let res = null;
-  let cancelled = false;
-  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const joinAttempt = async () => {
-    const deadline = Date.now() + 10000;
-    while (!cancelled) {
-      try {
-        const r = await net.mpJoin({ pid: MP_PID, country: S.country, code, colors: S.colors });
-        if (r && r.ok) return r;
-        if (r && r.error === 'NO_ROOM' && Date.now() < deadline) {
-          await sleep(1000);
-          continue;
-        }
-        return r;
-      } catch (e) {
-        if (e && e.message === 'NO_ROOM' && Date.now() < deadline) {
-          await sleep(1000);
-          continue;
-        }
-        throw e;
-      }
-    }
-    throw new Error('JOIN_TIMEOUT');
+    if (mpJoinCancelled) throw new Error('JOIN_CANCELLED');
+    return net.mpJoin({ pid: MP_PID, country: S.country, code, colors: S.colors });
   };
   const withWatchdog = async () => {
     let timer = null;
@@ -1207,22 +1207,12 @@ async function handleJoinWithCode(codeArg) {
     try {
       return await Promise.race([joinAttempt(), timeout]);
     } finally {
-      cancelled = true;
       if (timer) clearTimeout(timer);
     }
   };
   try {
-    try {
-      res = await withWatchdog();
-    } catch (e) {
-      if (e && e.message === 'JOIN_TIMEOUT') {
-        cancelled = false;
-        if (txt) txt.textContent = i18n.t('mp.connecting');
-        res = await joinAttempt();
-      } else {
-        throw e;
-      }
-    }
+    res = await withWatchdog();
+    if (mpJoinCancelled) return;
     if (!res || !res.ok) throw new Error((res && res.error) || 'JOIN_FAILED');
     mpRoomId = res.roomId;
     mpRole = 'guest';
@@ -1236,6 +1226,7 @@ async function handleJoinWithCode(codeArg) {
       if (txt) txt.textContent = ms > 0 ? i18n.t('mp.startingIn', { n: Math.ceil(ms / 1000) }) : i18n.t('mp.go');
     }
   } catch (e) {
+    if (mpJoinCancelled) return;
     cancelMp();
     const btn = $('joinCodeSubmit');
     if (btn) { btn.disabled = false; btn.textContent = 'Join'; }
@@ -1444,7 +1435,7 @@ boardsync.onOp((op) => { try { applyRemoteBoardOp(op); } catch {} });
 
 function applyMove(dir, auto = false) {
   if (!game || mode !== 'play') return;
-  if (game.spectating) return;
+  if (game.spectating || game.selfDead || game.mpDead) return;
   // hide first-run scoring hint on first move
   const sh0 = $('scoreHint');
   if (sh0 && sh0.style.display === 'flex') {
@@ -1808,12 +1799,17 @@ function onRunEnd() {
   }
   const mpRid = (game && game.roomId) || mpRoomId;
   if (game && game.multiplayer && mpRid) {
-    net.mpUpdate({ roomId: mpRid, pid: MP_PID, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, chain: game.state.longest || 0, energy: game.state.energy, alive: false, row: game.state.row, col: game.state.col, items: JSON.stringify({ bombs: game.state.bombs || 0, shield: game.state.shield || 0, doubler: game.state.doublerCharges || 0, colors: S.colors }) }).catch(() => {});
-    // Spectate: do not end the screen; watch the other player.
+    try { game.state.over = true; } catch {}
+    game.mpDead = true;
     game.spectating = true;
     game.selfDead = true;
+    net.mpUpdate({ roomId: mpRid, pid: MP_PID, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, chain: game.state.longest || 0, energy: game.state.energy, alive: false, row: game.state.row, col: game.state.col, items: JSON.stringify({ bombs: game.state.bombs || 0, shield: game.state.shield || 0, doubler: game.state.doublerCharges || 0, colors: S.colors }) }).catch(() => {});
+    // Spectate: do not end the screen; watch the other player.
     const gl = $('goalLine');
-    if (gl) { gl.style.display = ''; gl.textContent = 'Waiting for the other player...'; }
+    if (gl) { gl.style.display = ''; gl.textContent = 'You are out. Waiting for the other player...'; }
+    const ms = $('mpStatus');
+    if (ms) { ms.textContent = 'You are out. Waiting for the other player...'; ms.style.display = ''; }
+    try { ui.toast('You are out. Waiting for the other player...', 4000); } catch {}
     analytics.track('run_end', { mode: 'mp_spectate', score: Number(game.state.score) || 0, depth: (Number(game.state.depth) || 0) * CONFIG.metersPerRow, moves: Array.isArray(game.moves) ? game.moves.length : 0 });
     return;
   }

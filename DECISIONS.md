@@ -515,3 +515,11 @@ the last-5-second fade, candle light, red danger marks, and the small remaining-
 
 - onRunEnd now uses `game.roomId` when updating the server, so a dead player's alive=false reaches the room.
 - Sync polling uses `game.roomId` and triggers the result screen when all players are dead, even if the spectating flag was lost.
+
+## Multiplayer result flow fix (round 2)
+
+- Root cause: the all-dead path in `startMpSync`/`startMpPolling` set `mode = 'dead'` and called `renderDeadCard()` but never called `stopLoop()` or `ui.showScreen('dead')`, so both phones stayed on the play screen with a frozen mine. Also `onRunEnd` sent `mpUpdate` with `alive:false` before setting `spectating`/`selfDead`, and late in-flight `alive:true` updates could resurrect a dead player on the server.
+- Fix: added `finishMpGame()` that sets `mode = 'dead'`, calls `stopLoop()`, `ui.showScreen('dead')`, hides HUD/chain/room strip/mpStatus, and renders the dead card. Both sync paths now call it. `onRunEnd` now sets `game.mpDead`/`spectating`/`selfDead` and `game.state.over` before sending `alive:false`, and all `mpUpdate` call sites skip when `mpDead`/`spectating`/`selfDead`. Worker `handleMpUpdate` ignores `alive:true` when the member is already dead and keeps the best score/depth, preventing late updates from overwriting the final state.
+- Wrong join code: `handleJoinWithCode` fails fast on `NO_ROOM` and shows "Code not found" with a try-again button; cancel aborts an in-flight join via `mpJoinCancelled`.
+- Host timeout: `startMpPolling` times out after 60 seconds using `mpflow.hostWaitTimedOut()` when no second player joins.
+- Tests: added wrong-code and both-dead-result tests in `test/worker.test.js`, and a host-timeout test in `test/mpflow.test.js`.

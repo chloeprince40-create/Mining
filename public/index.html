@@ -479,6 +479,7 @@ html,body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-sy
     <button id="pauseHomeBtn" class="btn" style="font-size:18px;padding:12px 24px" data-i18n="pause.home">Home</button>
   </div>
 </div>
+<div id="mpStatus" style="display:none;position:fixed;top:calc(env(safe-area-inset-top,0px)+10px);left:50%;transform:translateX(-50%);z-index:60;background:rgba(20,14,10,.92);color:var(--gold2);padding:10px 14px;border-radius:14px;font-weight:800;box-shadow:var(--shadow);max-width:90vw;text-align:center"></div>
 <div id="toast"></div>
 <div id="hand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11V5a2 2 0 0 1 4 0v6"/><path d="M9 11v3"/><path d="M13 11V6a2 2 0 0 1 4 0v8c0 3-2 6-6 6-2.5 0-4.5-1.5-5.5-4L3 12a2 2 0 0 1 3-2.6L9 11"/></svg></div>
 <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>

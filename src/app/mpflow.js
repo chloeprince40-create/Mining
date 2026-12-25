@@ -35,3 +35,6 @@ export function useRelay(backend, features) {
 export function useMqtt(backend, features) {
   return !useRelay(backend, features);
 }
+export function hostWaitTimedOut({ elapsedMs, timeoutMs = 60000 }) {
+  return Number(elapsedMs) >= Number(timeoutMs);
+}
