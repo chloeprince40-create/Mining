@@ -395,3 +395,10 @@ Known run (tutorial seed `vein1|tutorial|0`, moves down,down,down,right,down):
 
 - Blackout (dark mode) duration shortened from 5-120 s to 4-45 s per run, chosen with `h01(seed, 'darkdur')`. Trigger depth, candle light and everything else unchanged.
 - The overlay still fades in the last 5 seconds before the blackout ends.
+
+## Consistent icon set (ruleVersion 46)
+
+- All game UI icons are now inline SVGs using one shared style: 24x24 viewBox, 2px stroke, rounded caps and joins, `currentColor` (white). No colour emoji remain in the game UI; real country flags stay as flags.
+- `src/app/ui.js` `icon()` extended with bomb, shield, magnet, speed, ghost, crown, trophy, medal, pause and tick. Item status, bomb button, streak badge, ranking crown, customise pickaxe and copy/share toasts use these SVGs.
+- Pause button, home stat tiles, how-to-play lines, tutorial hand and home stat flag use inline SVGs in `public/index.html`. Tutorial hand is now an SVG in `#hand` instead of an emoji pseudo-element.
+- Sizes and touch targets unchanged.

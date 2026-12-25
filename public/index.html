@@ -178,8 +178,8 @@ html,body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-sy
 </style>
 
 <style id="handFix">
-#hand{position:fixed;display:none;font-size:26px;line-height:1;transform:translate(-50%,-50%);pointer-events:none;z-index:7;animation:handTap .9s ease-in-out infinite}
-#hand::before{content:'👆'}
+#hand{position:fixed;display:none;transform:translate(-50%,-50%);pointer-events:none;z-index:7;animation:handTap .9s ease-in-out infinite}
+#hand svg{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #hand.show{display:block}
 @keyframes handTap{0%,100%{transform:translate(-50%,-50%) scale(1)}50%{transform:translate(-50%,-50%) scale(.82)}}
 </style>
@@ -234,8 +234,8 @@ html,body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-sy
       <span id="flag"></span>
       <span id="rank"></span>
       <span id="itemStatus" style="font-size:14px;font-weight:800;color:#9ad6ff;margin-right:4px"></span>
-      <button id="bombBtn" class="btn" style="display:none;min-width:42px;padding:8px 10px;font-size:18px">💣</button>
-      <button id="pauseBtn" class="btn" style="min-width:42px;padding:8px 10px;font-size:16px">⏸</button>
+      <button id="bombBtn" class="btn" style="display:none;min-width:42px;padding:8px 10px;font-size:18px"></button>
+      <button id="pauseBtn" class="btn" style="min-width:42px;padding:8px 10px;font-size:16px"></button>
       <button id="soundBtn" class="btn" style="min-width:42px;padding:8px 10px;font-size:16px"></button>
       <button id="vibeBtn" class="btn" style="min-width:42px;padding:8px 10px;font-size:16px" data-i18n-aria="vibe.toggle"></button>
     </div>
@@ -251,18 +251,18 @@ html,body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-sy
 
     <div class="homeStats">
       <div class="statTile">
-        <div class="statTileIcon" id="homeStatFlag">🌐</div>
+        <div class="statTileIcon" id="homeStatFlag"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></div>
         <div class="statTileNum" id="homeStatRank">—</div>
         <div class="statTileLabel" data-i18n="home.statRank">Rank</div>
       </div>
       <div class="statTile">
-        <div class="statTileIcon">🏆</div>
+        <div class="statTileIcon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h10v4a5 5 0 0 1-5 5 5 5 0 0 1-5-5V4z"/><path d="M7 6H4a2 2 0 0 0 0 4h3M17 6h3a2 2 0 0 0 0 4h-3"/><path d="M10 13v3M14 13v3M8 19h8"/></svg></div>
         <div class="statTileNum" id="homeStatBest">0</div>
         <div class="statTileLabel" data-i18n="home.statToday">Today</div>
         <div class="statTileBadge" id="homeStatStreak"></div>
       </div>
       <div class="statTile">
-        <div class="statTileIcon">🥇</div>
+        <div class="statTileIcon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="14" r="5"/><path d="M9 9l-2-6h10l-2 6"/></svg></div>
         <div class="statTileNum" id="homeStatRecord">0</div>
         <div class="statTileLabel" data-i18n="home.statRecord">Record</div>
         <div class="statTileBadges">
@@ -317,10 +317,10 @@ html,body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-sy
   <div id="howto" class="screen howto">
     <div class="title" data-i18n="howto.title">How to play</div>
     <div class="card">
-      <div class="line"><span>⛏️</span><span data-i18n="howto.1"></span></div>
-      <div class="line"><span>💎</span><span data-i18n="howto.2"></span></div>
-      <div class="line"><span>⚡</span><span data-i18n="howto.3"></span></div>
-      <div class="line"><span>🧲</span><span data-i18n="howto.5"></span></div>
+      <div class="line"><span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l8-8"/><path d="M12 12l6-6"/><path d="M14 4l6 6"/></svg></span><span data-i18n="howto.1"></span></div>
+      <div class="line"><span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12,3 20,12 12,21 4,12"/></svg></span><span data-i18n="howto.2"></span></div>
+      <div class="line"><span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z"/></svg></span><span data-i18n="howto.3"></span></div>
+      <div class="line"><span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3v8a6 6 0 0 0 12 0V3"/><path d="M6 3H4M18 3h2"/><path d="M6 11h-2M18 11h2"/></svg></span><span data-i18n="howto.5"></span></div>
     </div>
     <button id="howtoBack" class="btn"></button>
   </div>
@@ -446,7 +446,7 @@ html,body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-sy
   </div>
 </div>
 <div id="toast"></div>
-<div id="hand"></div>
+<div id="hand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11V5a2 2 0 0 1 4 0v6"/><path d="M9 11v3"/><path d="M13 11V6a2 2 0 0 1 4 0v8c0 3-2 6-6 6-2.5 0-4.5-1.5-5.5-4L3 12a2 2 0 0 1 3-2.6L9 11"/></svg></div>
 <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
 <script type="module">import('./app.js').catch(e=>console.error('app load failed',e));</script>
 </body>
