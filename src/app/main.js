@@ -1133,6 +1133,18 @@ async function handleMultiplayer() {
   if (mpJoinInFlight) return;
   mpJoinInFlight = true;
   try {
+  // Reset any leftover multiplayer state when starting from the dead screen,
+  // so the old room id, role, remote players and dead flags cannot leak.
+  if (game && game.multiplayer) {
+    try { cancelMp(); } catch {}
+    try { game.roomId = null; } catch {}
+    try { game.remotePlayers = []; } catch {}
+    try { game.spectating = false; } catch {}
+    try { game.selfDead = false; } catch {}
+    try { game.mpDead = false; } catch {}
+    game = null;
+    if (renderer) { try { renderer.remotePlayers = []; } catch {} }
+  }
   mpJoinCancelled = false;
   if (!net.mpEnabled()) return;
   if (!S.tutorialDone) {
@@ -2037,150 +2049,76 @@ function renderRoomStandings() {
   const dr = $('deadRank');
   if (!dr || !game || !game.multiplayer) return;
   dr.innerHTML = '';
-  const selfEntry = { pid: MP_PID, country: S.country, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, alive: (mode === 'play') ? !game.state.over : false };
-  // ensure self reflects dead when on dead card
-  selfEntry.alive = false;
-  const members = [selfEntry].concat(game.remotePlayers || []);
-  // group by country
-  const byCountry = new Map();
-  for (const m of members) {
-    const c = m.country || '?';
-    if (!byCountry.has(c)) byCountry.set(c, { country: c, total: 0, bestDepth: 0, players: [] });
-    const g = byCountry.get(c);
-    g.total += (m.score || 0);
-    g.bestDepth = Math.max(g.bestDepth, m.depth || 0);
-    g.players.push(m);
+  const selfScore = game.state.score || 0;
+  const selfDepth = game.state.depth * CONFIG.metersPerRow;
+  const remotes = (game.remotePlayers || []).slice();
+  const friend = remotes[0] || null;
+  // Winner line above the scores.
+  let winnerText = 'Nobody won';
+  if (friend) {
+    const fScore = friend.score || 0;
+    if (selfScore > fScore) winnerText = 'You won';
+    else if (fScore > selfScore) winnerText = 'Your friend won';
+    else winnerText = 'Nobody won';
   }
-  const countries = [...byCountry.values()].sort((a, b) => b.total - a.total || b.bestDepth - a.bestDepth);
-  // Country result block
-  const cTitle = document.createElement('div');
-  cTitle.style.fontWeight = '700';
-  cTitle.style.width = '100%';
-  cTitle.textContent = 'Country result';
-  dr.appendChild(cTitle);
-  const singleCountry = countries.length === 1;
-  countries.forEach((g, idx) => {
+  const winEl = document.createElement('div');
+  winEl.style.width = '100%';
+  winEl.style.textAlign = 'center';
+  winEl.style.fontWeight = '700';
+  winEl.style.marginBottom = '6px';
+  winEl.textContent = winnerText;
+  dr.appendChild(winEl);
+
+  const pTitle = document.createElement('div');
+  pTitle.style.fontWeight = '700';
+  pTitle.style.width = '100%';
+  pTitle.style.marginTop = '2px';
+  pTitle.textContent = 'Players';
+  dr.appendChild(pTitle);
+
+  const makeRow = (label, country, score, depth, alive) => {
     const row = document.createElement('div');
     row.style.display = 'flex';
     row.style.alignItems = 'center';
     row.style.gap = '6px';
     row.style.width = '100%';
     row.style.justifyContent = 'center';
-    if (idx === 0 && !singleCountry) row.style.fontWeight = '700';
-    const fi = flagImg(g.country);
+    const fi = flagImg(country);
     if (fi) row.appendChild(fi);
-    const code = document.createElement('span');
-    code.textContent = (g.country || '?');
-    row.appendChild(code);
+    const name = document.createElement('span');
+    name.textContent = label;
+    row.appendChild(name);
     const sc = document.createElement('span');
-    sc.textContent = (Number(g.total) || 0) + ' pts';
+    sc.textContent = (score || 0) + ' pts';
     row.appendChild(sc);
-    if (idx === 0 && countries.length > 1) {
-      // check tie
-      let tie = false;
-      if (countries.length > 1) {
-        const top = countries[0];
-        const second = countries[1];
-        if (top.total === second.total && top.bestDepth === second.bestDepth) tie = true;
-      }
-      if (!tie) {
-        const mark = document.createElement('span');
-        mark.innerHTML = ' ' + ui.icon('crown', 14);
-        row.appendChild(mark);
-      } else {
-        const mark = document.createElement('span');
-        mark.textContent = ' 1st';
-        mark.style.opacity = '0.7';
-        row.appendChild(mark);
-      }
+    const dep = document.createElement('span');
+    dep.textContent = (depth || 0) + 'm';
+    row.appendChild(dep);
+    if (alive === false) {
+      const mark = document.createElement('span');
+      mark.textContent = 'out of energy';
+      mark.style.opacity = '0.7';
+      row.appendChild(mark);
     }
+    return row;
+  };
+
+  const youRow = makeRow('You', S.country, selfScore, selfDepth, false);
+  youRow.style.fontWeight = '700';
+  dr.appendChild(youRow);
+
+  for (const m of remotes) {
+    const row = makeRow('Your friend', m.country, m.score, m.depth, m.alive);
     dr.appendChild(row);
-  });
-  // Player rows grouped under country
-  const pTitle = document.createElement('div');
-  pTitle.style.fontWeight = '700';
-  pTitle.style.width = '100%';
-  pTitle.style.marginTop = '6px';
-  pTitle.textContent = 'Players';
-  dr.appendChild(pTitle);
-  for (const g of countries) {
-    const sortedPlayers = g.players.slice().sort((a, b) => (b.score || 0) - (a.score || 0));
-    for (const m of sortedPlayers) {
-      const row = document.createElement('div');
-      row.style.display = 'flex';
-      row.style.alignItems = 'center';
-      row.style.gap = '6px';
-      row.style.width = '100%';
-      row.style.justifyContent = 'center';
-      if (m.pid === MP_PID) row.style.fontWeight = '700';
-      const fi = flagImg(m.country);
-      if (fi) row.appendChild(fi);
-      const code = document.createElement('span');
-      code.textContent = (m.country || '?');
-      row.appendChild(code);
-      const sc = document.createElement('span');
-      sc.textContent = (m.score || 0) + ' pts';
-      row.appendChild(sc);
-      const dep = document.createElement('span');
-      dep.textContent = (m.depth || 0) + 'm';
-      row.appendChild(dep);
-      if (m.alive === false) {
-        const mark = document.createElement('span');
-        mark.textContent = ' (out)';
-        mark.style.opacity = '0.7';
-        row.appendChild(mark);
-      }
-      dr.appendChild(row);
-    }
   }
-  // Final result if all out
-  const allOut = members.length > 0 && members.every((m) => m.alive === false);
-  if (allOut) {
-    const fr = document.createElement('div');
-    fr.style.width = '100%';
-    fr.style.marginTop = '8px';
-    fr.style.fontWeight = '700';
-    fr.style.textAlign = 'center';
-    if (singleCountry) {
-      const g = countries[0];
-      const fi = flagImg(g.country);
-      fr.textContent = '';
-      if (fi) fr.appendChild(fi);
-      const span = document.createElement('span');
-      span.textContent = ' Only ' + (g.country) + ' in this room';
-      fr.appendChild(span);
-    } else {
-      // determine winner/tie
-      let winner = null;
-      let tie = false;
-      if (countries.length > 1) {
-        const top = countries[0];
-        const second = countries[1];
-        if (top.total === second.total && top.bestDepth === second.bestDepth) tie = true;
-        else winner = top.country;
-      } else if (countries.length === 1) {
-        winner = countries[0].country;
-      }
-      if (tie) {
-        fr.textContent = 'Tie';
-      } else if (winner) {
-        const g = countries.find((x) => x.country === winner);
-        const fi = flagImg(winner);
-        if (fi) fr.appendChild(fi);
-        const span = document.createElement('span');
-        span.textContent = ' ' + winner + ' wins · ' + (g ? (Number(g.total) || 0) : 0) + ' pts';
-        fr.appendChild(span);
-        // update versus record once
-        if (!game._vsRecorded) {
-          game._vsRecorded = true;
-          if (!S.record) S.record = { bestScore: 0, bestDepth: 0, bestChain: 0, vsWins: 0, vsLosses: 0 };
-          if (winner === S.country) S.record.vsWins = (S.record.vsWins || 0) + 1;
-          else S.record.vsLosses = (S.record.vsLosses || 0) + 1;
-          persist();
-        }
-      }
-    }
-    dr.appendChild(fr);
+
+  // Update versus record once, comparing the two scores.
+  if (friend && !game._vsRecorded) {
+    game._vsRecorded = true;
+    if (!S.record) S.record = { bestScore: 0, bestDepth: 0, bestChain: 0, vsWins: 0, vsLosses: 0 };
+    if (selfScore > (friend.score || 0)) S.record.vsWins = (S.record.vsWins || 0) + 1;
+    else if ((friend.score || 0) > selfScore) S.record.vsLosses = (S.record.vsLosses || 0) + 1;
+    persist();
   }
 }
 
@@ -2211,6 +2149,8 @@ function renderDeadCard() {
   const triesEl = $('deadTries');
   if (triesEl) {
     if (game.tutorial) {
+      triesEl.textContent = '';
+    } else if (game.multiplayer) {
       triesEl.textContent = '';
     } else if (game.practice) {
       triesEl.textContent = i18n.t('dead.practice');
