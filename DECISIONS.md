@@ -510,3 +510,8 @@ the last-5-second fade, candle light, red danger marks, and the small remaining-
 - Gems now read by their solid faceted shape and colour, with a softer white edge and smaller highlight.
 - Reduced the chain-match pulse, highlight stroke and gem-chain flash so they stay subtle.
 - Colourblind shapes (star ruby, hexagon sapphire) and chain visuals remain unchanged.
+
+## Multiplayer result flow fix
+
+- onRunEnd now uses `game.roomId` when updating the server, so a dead player's alive=false reaches the room.
+- Sync polling uses `game.roomId` and triggers the result screen when all players are dead, even if the spectating flag was lost.

@@ -282,7 +282,7 @@ function homeFromPause() {
   // stop timers/warnings/sounds
   try { pauseGame(); } catch {}
   // close multiplayer room with leave message
-  try { if (mpRoomId) { try { net.mpUpdate({ roomId: mpRoomId, pid: MP_PID, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, chain: game.state.longest || 0, alive: false, row: game.state.row, col: game.state.col, items: JSON.stringify({ colors: S.colors }) }); } catch {} } } catch {}
+  try { if (mpRoomId) { try { net.mpUpdate({ roomId: (game && game.roomId) || mpRoomId, pid: MP_PID, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, chain: game.state.longest || 0, alive: false, row: game.state.row, col: game.state.col, items: JSON.stringify({ colors: S.colors }) }); } catch {} } } catch {}
   const po = $('pauseOverlay'); if (po) po.classList.remove('active');
   goHome();
 }
@@ -349,7 +349,7 @@ function startLoop() {
               if (snapBefore) { const snapAfter = boardSnapshot(); emitBoardDiff(snapBefore, snapAfter); }
               try { ui.setHud({ score: st.score, energy: st.energy, maxEnergy: CONFIG.energyMax, flag: S.country || '', rank: null, chainLen: st.chain.len, chainColor: st.chain.color, depth: st.depth * CONFIG.metersPerRow }); } catch {}
               if (game.multiplayer && mpRoomId) {
-                try { net.mpUpdate({ roomId: mpRoomId, pid: MP_PID, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, chain: game.state.chain.len, energy: game.state.energy, alive: !game.state.over, row: game.state.row, col: game.state.col, items: JSON.stringify({ bombs: game.state.bombs || 0, shield: game.state.shield || 0, doubler: game.state.doublerCharges || 0, colors: S.colors }) }).catch(() => {}); } catch {}
+                try { net.mpUpdate({ roomId: (game && game.roomId) || mpRoomId, pid: MP_PID, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, chain: game.state.chain.len, energy: game.state.energy, alive: !game.state.over, row: game.state.row, col: game.state.col, items: JSON.stringify({ bombs: game.state.bombs || 0, shield: game.state.shield || 0, doubler: game.state.doublerCharges || 0, colors: S.colors }) }).catch(() => {}); } catch {}
               }
             }
           }
@@ -931,7 +931,9 @@ function startMpPolling() {
   mpPollTimer = setInterval(async () => {
     if (!mpRoomId) return;
     try {
-      const data = await net.mpRoom(mpRoomId, MP_PID);
+      const rid = (game && game.roomId) || mpRoomId;
+      if (!rid) return;
+      const data = await net.mpRoom(rid, MP_PID);
       if (data && data.remoteLeft) {
         try { cancelMp(); } catch {}
         try { ui.toast(i18n.t('mp.otherLeft')); } catch {}
@@ -953,8 +955,9 @@ function startMpPolling() {
         if (mode === 'play') updateRoomStrip();
         if (mode === 'dead') renderRoomStandings();
         // both dead -> show result screen
-        if (game.spectating && game.remotePlayers.length && game.remotePlayers.every((rp) => !rp.alive)) {
+        if ((game.spectating || game.selfDead) && game.remotePlayers.length && game.remotePlayers.every((rp) => !rp.alive)) {
           game.spectating = false;
+          game.selfDead = false;
           mode = 'dead';
           const gl = $('goalLine'); if (gl) { gl.style.display = 'none'; }
           try { renderDeadCard(); } catch {}
@@ -1004,9 +1007,10 @@ function startMpPolling() {
 function startMpSync() {
   if (mpSyncTimer) clearInterval(mpSyncTimer);
   mpSyncTimer = setInterval(async () => {
-    if (!mpRoomId || !game || !game.multiplayer) return;
+    const rid = (game && game.roomId) || mpRoomId;
+    if (!rid || !game || !game.multiplayer) return;
     try {
-      const data = await net.mpRoom(mpRoomId, MP_PID);
+      const data = await net.mpRoom(rid, MP_PID);
       if (!data) return;
       if (data.remoteLeft) {
         try { cancelMp(); } catch {}
@@ -1024,8 +1028,9 @@ function startMpSync() {
         if (renderer) renderer.remotePlayers = game.remotePlayers;
         if (mode === 'play') updateRoomStrip();
         if (mode === 'dead') renderRoomStandings();
-        if (game.spectating && game.remotePlayers.length && game.remotePlayers.every((rp) => !rp.alive)) {
+        if ((game.spectating || game.selfDead) && game.remotePlayers.length && game.remotePlayers.every((rp) => !rp.alive)) {
           game.spectating = false;
+          game.selfDead = false;
           mode = 'dead';
           const gl = $('goalLine'); if (gl) { gl.style.display = 'none'; }
           try { renderDeadCard(); } catch {}
@@ -1643,7 +1648,7 @@ function applyMove(dir, auto = false) {
   // record move
   game.moves.push(dir);
   if (game.multiplayer && mpRoomId) {
-    net.mpUpdate({ roomId: mpRoomId, pid: MP_PID, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, chain: game.state.chain.len, energy: game.state.energy, alive: !game.state.over, row: game.state.row, col: game.state.col, ghost: !!(game.state.ghostUntil && game.state.ghostUntil > game.state.moves.length), items: JSON.stringify({ bombs: game.state.bombs || 0, shield: game.state.shield || 0, doubler: game.state.doublerCharges || 0, colors: S.colors }) }).catch(() => {});
+    net.mpUpdate({ roomId: (game && game.roomId) || mpRoomId, pid: MP_PID, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, chain: game.state.chain.len, energy: game.state.energy, alive: !game.state.over, row: game.state.row, col: game.state.col, ghost: !!(game.state.ghostUntil && game.state.ghostUntil > game.state.moves.length), items: JSON.stringify({ bombs: game.state.bombs || 0, shield: game.state.shield || 0, doubler: game.state.doublerCharges || 0, colors: S.colors }) }).catch(() => {});
     updateRoomStrip();
   }
   if (game.tutorial) {
@@ -1801,8 +1806,9 @@ function onRunEnd() {
     if (game.rockWarnings) game.rockWarnings = [];
     game.rockWarning = null;
   }
-  if (game && game.multiplayer && mpRoomId) {
-    net.mpUpdate({ roomId: mpRoomId, pid: MP_PID, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, chain: game.state.longest || 0, energy: game.state.energy, alive: false, row: game.state.row, col: game.state.col, items: JSON.stringify({ bombs: game.state.bombs || 0, shield: game.state.shield || 0, doubler: game.state.doublerCharges || 0, colors: S.colors }) }).catch(() => {});
+  const mpRid = (game && game.roomId) || mpRoomId;
+  if (game && game.multiplayer && mpRid) {
+    net.mpUpdate({ roomId: mpRid, pid: MP_PID, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, chain: game.state.longest || 0, energy: game.state.energy, alive: false, row: game.state.row, col: game.state.col, items: JSON.stringify({ bombs: game.state.bombs || 0, shield: game.state.shield || 0, doubler: game.state.doublerCharges || 0, colors: S.colors }) }).catch(() => {});
     // Spectate: do not end the screen; watch the other player.
     game.spectating = true;
     game.selfDead = true;
@@ -2800,7 +2806,7 @@ function openMinerPicker() {
     persist();
     if (renderer) renderer.minerColors = S.colors;
     if (game && game.multiplayer && mpRoomId) {
-      try { net.mpUpdate({ roomId: mpRoomId, pid: MP_PID, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, chain: game.state.chain.len, energy: game.state.energy, alive: !game.state.over, row: game.state.row, col: game.state.col, items: JSON.stringify({ bombs: game.state.bombs || 0, shield: game.state.shield || 0, doubler: game.state.doublerCharges || 0, colors: S.colors }) }).catch(() => {}); } catch {}
+      try { net.mpUpdate({ roomId: (game && game.roomId) || mpRoomId, pid: MP_PID, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, chain: game.state.chain.len, energy: game.state.energy, alive: !game.state.over, row: game.state.row, col: game.state.col, items: JSON.stringify({ bombs: game.state.bombs || 0, shield: game.state.shield || 0, doubler: game.state.doublerCharges || 0, colors: S.colors }) }).catch(() => {}); } catch {}
       try { boardsync.emit({ type: 'look', pid: MP_PID, colors: S.colors }); } catch {}
     }
     if (stageAnim) clearInterval(stageAnim);
