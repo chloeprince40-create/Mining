@@ -9,6 +9,7 @@ export const API = {
   mpJoin: '/api/mp/join',
   mpRoom: '/api/mp/room',
   mpUpdate: '/api/mp/update',
+  mpLeave: '/api/mp/leave',
   mpRanking: '/api/mp/ranking',
 };
 
@@ -115,6 +116,27 @@ export async function mpUpdate(payload) {
   if (!mpEnabled()) return { ok: false, offline: true, error: 'MP_DISABLED' };
   if (!relayEnabled()) return p2p.updateRoom(payload);
   return postJson(API.mpUpdate, payload);
+}
+
+export async function mpLeave(payload) {
+  if (!mpEnabled()) return { ok: false, offline: true, error: 'MP_DISABLED' };
+  if (!relayEnabled()) return { ok: true, offline: true };
+  try {
+    const res = await fetch(API.mpLeave, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(payload || {}),
+      keepalive: true,
+    });
+    let data = null;
+    try { data = await res.json(); } catch {}
+    if (!res.ok || !data || data.ok === false) {
+      return { ok: false, error: (data && data.error) || `HTTP_${res.status}` };
+    }
+    return data;
+  } catch (e) {
+    return { ok: false, error: (e && e.message) || 'NETWORK_ERROR' };
+  }
 }
 
 export async function mpRanking() {

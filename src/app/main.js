@@ -32,6 +32,7 @@ let mpSyncTimer = null;
 let mpPollTimer = null;
 let mpWaitingShown = false;
 let mpJoinCancelled = false;
+let mpJoinInFlight = false;
 let mode = 'home';
 let moveQueue = [];
 const _D = 'Now dig as deep as you can.';
@@ -914,7 +915,12 @@ function cancelMp() {
   }
   if (mpPollTimer) { clearInterval(mpPollTimer); mpPollTimer = null; }
   if (mpSyncTimer) { clearInterval(mpSyncTimer); mpSyncTimer = null; }
+  const leavingRoomId = mpRoomId;
+  const leavingRole = mpRole;
   try { boardsync.disconnect(); } catch {}
+  if (leavingRoomId) {
+    try { net.mpLeave({ roomId: leavingRoomId, pid: MP_PID, role: leavingRole }); } catch {}
+  }
   mpRoomId = null;
   mpRole = null;
   const mpStatusEl = $('mpStatus'); if (mpStatusEl) mpStatusEl.style.display = 'none';
@@ -959,6 +965,11 @@ function startMpPolling() {
       }
       if (!data || !data.room) return;
       const room = data.room;
+      if ((room.status === 'abandoned' || room.status === 'finished') && mpWaitingShown) {
+        try { cancelMp(); } catch {}
+        try { goHome(); } catch {}
+        return;
+      }
       const members = (data.members || []).map((m) => {
         let colors = m.colors || null;
         if (!colors && typeof m.items === 'string') { try { const it = JSON.parse(m.items); if (it && it.colors) colors = it.colors; } catch {} }
@@ -1119,6 +1130,9 @@ function startMpGame(seed, roomId) {
 }
 
 async function handleMultiplayer() {
+  if (mpJoinInFlight) return;
+  mpJoinInFlight = true;
+  try {
   mpJoinCancelled = false;
   if (!net.mpEnabled()) return;
   if (!S.tutorialDone) {
@@ -1175,9 +1189,15 @@ async function handleMultiplayer() {
     if (txt) txt.textContent = friendly;
     // keep waiting screen with Cancel; no auto solo start
   }
+  } finally {
+    mpJoinInFlight = false;
+  }
 }
 
 async function handleJoinWithCode(codeArg) {
+  if (mpJoinInFlight) return;
+  mpJoinInFlight = true;
+  try {
   mpJoinCancelled = false;
   if (!net.mpEnabled()) return;
   const code = String(codeArg || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
@@ -1187,6 +1207,7 @@ async function handleJoinWithCode(codeArg) {
     return;
   }
   ensureAudio();
+  let joined = false;
   const submitBtn = $('joinCodeSubmit');
   if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Joining...'; }
   showMpWaiting(true);
@@ -1214,6 +1235,7 @@ async function handleJoinWithCode(codeArg) {
     res = await withWatchdog();
     if (mpJoinCancelled) return;
     if (!res || !res.ok) throw new Error((res && res.error) || 'JOIN_FAILED');
+    joined = true;
     mpRoomId = res.roomId;
     mpRole = 'guest';
     const btn = $('joinCodeSubmit');
@@ -1227,12 +1249,14 @@ async function handleJoinWithCode(codeArg) {
     }
   } catch (e) {
     if (mpJoinCancelled) return;
+    if (joined || mpRoomId) return;
     cancelMp();
     const btn = $('joinCodeSubmit');
     if (btn) { btn.disabled = false; btn.textContent = 'Join'; }
     const msg = (e && e.message) || 'JOIN_FAILED';
     let friendly = i18n.t('mp.joinFailed');
     if (/NO_ANSWER|NO_ROOM/i.test(msg)) friendly = i18n.t('mp.codeNotFound');
+    else if (/ROOM_STARTED|ROOM_FULL|ROOM_CLOSED|ROOM_ABANDONED/i.test(msg)) friendly = 'This code is no longer waiting.';
     else if (/BAD_PID/i.test(msg)) friendly = 'Player id invalid.';
     else if (/BROKER_FAIL/i.test(msg)) friendly = 'Cannot connect right now. Try again later.';
     else if (/NO_CODE/i.test(msg)) friendly = 'Enter a code.';
@@ -1240,10 +1264,16 @@ async function handleJoinWithCode(codeArg) {
     showMpWaiting(true);
     const txt2 = $('mpWaitingText');
     if (txt2) txt2.textContent = friendly;
-    const tryBtn = $('mpTryAgainBtn');
+        const tryBtn = $('mpTryAgainBtn');
     if (tryBtn) tryBtn.style.display = '';
   }
+  } finally {
+    mpJoinInFlight = false;
+  }
 }
+
+
+
 
 function showZoneBanner(name) {
   ui.toast('New zone: ' + name);
@@ -3049,7 +3079,7 @@ function boot() {
     } catch {}
   };
   try { document.addEventListener('visibilitychange', handleVisibilityChange); } catch {}
-  try { window.addEventListener('pagehide', () => { try { p2p.sendBye(); } catch {}; pauseGame(); audio.suspendAudio(); }); } catch {}
+  try { window.addEventListener('pagehide', () => { try { p2p.sendBye(); } catch {}; try { if (mpRoomId) net.mpLeave({ roomId: mpRoomId, pid: MP_PID, role: mpRole }); } catch {}; pauseGame(); audio.suspendAudio(); }); } catch {}
   try {
     window.addEventListener('blur', () => {
       if (mode === 'play' && game && !(game.state && game.state.over)) {
