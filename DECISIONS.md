@@ -546,3 +546,10 @@ the last-5-second fade, candle light, red danger marks, and the small remaining-
 - Pressing "Play with others" on the RUN OVER screen now resets leftover multiplayer state first: old room id, role, remote players, spectating and dead flags are cleared and old timers are cancelled, so the old room can no longer drive a new round.
 - `handleMultiplayer` then creates a fresh room and always shows the waiting screen with a new code; it no longer jumps straight into a mine.
 - RUN OVER card in multiplayer: the "Practice run · no try used" line is hidden; the country block is removed; player rows are labelled "You" and "Your friend" with country flag, score and depth, and dead players are marked "out of energy"; a winner line ("You won" / "Your friend won" / "Nobody won") is shown above the scores.
+
+## Config fetch resilience (Worker relay)
+
+- `fetchConfig()` in `src/app/net.js` now retries up to three times with a short backoff before marking the backend unavailable, so a short Worker 5xx burst no longer disables multiplayer for the page's whole life.
+- The MQTT p2p path is now used only on the static GitHub Pages mirror (`location.hostname` ends with `github.io`); on Worker-served pages (including `workers.dev`) multiplayer stays disabled instead of falling back to the public broker.
+- `src/app/main.js` retries the config handshake once more after a few seconds, then refreshes Play with others visibility, so a later successful fetch re-enables multiplayer.
+- Added `test/net.test.js` covering a config fetch that fails once then succeeds and keeps the Worker relay enabled.
