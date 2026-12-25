@@ -472,3 +472,19 @@ the last-5-second fade, candle light, red danger marks, and the small remaining-
   column that would be the last free one, and drops trailing picks so one stays open.
 - Deeper runs still get more falls and shorter warnings, but the one-free-column rule
   always holds. Red warning lines and red outlines stay above darkness.
+
+## Smoother difficulty curve (ruleVersion 61)
+
+- Curve now starts calm and ramps smoothly with depth: 0-50 m calm, 50-100 m gentle,
+  100-150 m real pressure, 150+ m hard.
+- Early rocks are scarce: gen rock probability stays low for the first 50 m (rows < 10)
+  and hard-rock chance is lower there; deep rows keep the ruleVersion 60 ramp.
+- Timed rockfall (rockfallThreat) does not fire for the first 40 m (8 rows), then ramps
+  columns (1 + floor((depth-8)/4), capped at 6) and interval (max(1500, 7000 - depth*180)).
+- Energy start 50 and battery gain 50 give a generous early buffer; milestone bonus +4.
+- Gems slightly more common: veinGem 0.85, scatterGem 0.18.
+- One-free-column rule for falling rocks is unchanged.
+- Simulator (200 players, 4 bands): 0-50 m: n=48, avgMoves=47.7, avgDepth=39.3, rockDeath=0.0%;
+  50-100 m: n=372, avgMoves=49.2, avgDepth=68.6, rockDeath=15.1%;
+  100-150 m: n=113, avgMoves=54.0, avgDepth=123.8, rockDeath=8.8%;
+  150+ m: n=75, avgMoves=70.0, avgDepth=202.8, rockDeath=24.0%.

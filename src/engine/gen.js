@@ -109,10 +109,11 @@ function buildChunk(seed, k) {
         t = T.GEM0 + Math.floor(h01(seed, 'sc', row, col) * 2);
       }
       if (!isGem(t) && row > CONFIG.safeRows) {
-        const rockBase = CONFIG.rock.base + zone * 0.03 + (rockStorm ? 0.08 : 0);
+        const deepRockBase = CONFIG.rock.base + zone * 0.03 + (rockStorm ? 0.08 : 0);
+        const rockBase = row < 10 ? 0.08 : deepRockBase;
         const p = Math.min(CONFIG.rock.max, rockBase + CONFIG.rock.perRow * row);
         if (h01(seed, 'r', row, col) < p) {
-          const hardP = Math.min(0.95, 0.55 + zone * 0.12 + Math.min(0.2, row * 0.002));
+          const hardP = row < 10 ? Math.min(0.7, 0.35 + zone * 0.08) : Math.min(0.95, 0.55 + zone * 0.12 + Math.min(0.2, row * 0.002));
           t = (zone >= 1 && h01(seed, 'hr', row, col) < hardP) ? T.HARDROCK : T.ROCK;
         }
       }

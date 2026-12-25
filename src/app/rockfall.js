@@ -4,8 +4,10 @@ const COLS = () => (CONFIG && CONFIG.cols) ? CONFIG.cols : 7;
 
 export function rockfallThreat(depth) {
   const d = Math.max(0, Number(depth) || 0);
-  const count = Math.min(COLS() - 1, 1 + Math.floor(d / 3));
-  const interval = Math.max(1500, 7000 - d * 240);
+  // Gentle start: no timed falling rock until about 40 m (8 rows).
+  // Then ramp smoothly to the deep-run cap.
+  const count = d < 8 ? 0 : Math.min(COLS() - 1, 1 + Math.floor((d - 8) / 4));
+  const interval = Math.max(1500, 7000 - d * 180);
   return { count, interval };
 }
 

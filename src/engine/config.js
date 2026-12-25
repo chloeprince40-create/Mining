@@ -1,13 +1,13 @@
 export const CONFIG = {
-  ruleVersion: 60,
+  ruleVersion: 61,
   speedPickMoves: 32,
   ghostMoves: 12,
   cols: 7,
   startCol: 3,
   chunkRows: 16,
-  energyStart: 40,
+  energyStart: 50,
   energyMax: 100,
-  batteryGain: 40,
+  batteryGain: 50,
   // One simple economy: dirt, gems and batteries cost 1; each rock hit costs 2
   // (rocks take 2-4 hits depending on the rock); falling rock costs 5 and breaks the chain.
   cost: { empty: 1, dirt: 1, gem: 1, battery: 1, rock: 2, rockfall: 5, candle: 1 },
@@ -15,8 +15,8 @@ export const CONFIG = {
   veinsPerChunk: [3, 5],
   veinLen: [6, 14],
   veinWide: 0.3,
-  veinGem: 0.8,
-  scatterGem: 0.15,
+  veinGem: 0.85,
+  scatterGem: 0.18,
   rock: { base: 0.22, perRow: 0.007, max: 0.8 },
   rockfall: { startRow: 8, base: 0.08, perRow: 0.006, max: 0.5 },
   batteriesPerChunk: 1,
