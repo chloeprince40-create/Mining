@@ -2442,7 +2442,7 @@ async function loadCountry() {
   if (list) list.innerHTML = '';
   const date = todayUtc();
   const rankingTitleEl = $('rankingTitle');
-  if (rankingTitleEl) rankingTitleEl.textContent = i18n.t('home.ranking');
+  if (rankingTitleEl) rankingTitleEl.textContent = 'Ranking';
   const rankingDateEl = $('rankingDate');
   if (rankingDateEl) rankingDateEl.textContent = date;
   try {
