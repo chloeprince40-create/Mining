@@ -103,24 +103,34 @@ export class Renderer {
       if (x.roundRect) x.roundRect(x0, y0, w, h, r);
       else x.rect(x0, y0, w, h);
     };
-    // dirt: one calm, consistent tone with subtle texture and a clear border
+    // dirt: grain and pebble detail with a lit top and shaded base
     {
       const c = off(Math.round(T * this.dpr), Math.round(T * this.dpr));
       const x = c.getContext('2d'); x.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-      const dg = x.createLinearGradient(0, 0, T, T);
-      dg.addColorStop(0, '#5a4a3e');
+      const dg = x.createLinearGradient(0, 0, 0, T);
+      dg.addColorStop(0, '#6b5a4a');
+      dg.addColorStop(0.4, '#5a4a3e');
       dg.addColorStop(1, '#3a2e24');
       rr(x, 3, 1, 1, T - 2, T - 2);
       x.fillStyle = dg;
       x.fill();
-      // texture
-      for (let i = 0; i < 8; i++) {
+      // grain
+      for (let i = 0; i < 14; i++) {
         const px = (i * 13 + 3) % (T - 6) + 3;
         const py = (i * 17 + 5) % (T - 6) + 3;
-        x.fillStyle = i % 2 ? 'rgba(0,0,0,0.22)' : 'rgba(255,255,255,0.07)';
-        x.fillRect(px, py, 2, 2);
+        x.fillStyle = i % 2 ? 'rgba(0,0,0,0.28)' : 'rgba(255,255,255,0.08)';
+        x.fillRect(px, py, i % 3 === 0 ? 3 : 2, i % 3 === 0 ? 2 : 1);
       }
-      // clear tile border
+      // pebbles
+      x.fillStyle = 'rgba(0,0,0,0.35)';
+      x.beginPath(); x.arc(T*0.25, T*0.7, T*0.06, 0, Math.PI*2); x.fill();
+      x.fillStyle = 'rgba(255,255,255,0.12)';
+      x.beginPath(); x.arc(T*0.7, T*0.3, T*0.05, 0, Math.PI*2); x.fill();
+      // top light edge
+      x.strokeStyle = 'rgba(255,255,255,0.18)';
+      x.lineWidth = 1;
+      x.beginPath(); x.moveTo(2, 2); x.lineTo(T-2, 2); x.stroke();
+      // border
       rr(x, 3, 1, 1, T - 2, T - 2);
       x.strokeStyle = 'rgba(0,0,0,0.6)';
       x.lineWidth = 1.5;
@@ -159,39 +169,51 @@ export class Renderer {
       x.strokeRect(0.5, 0.5, T - 1, T - 1);
       this.sprites.empty = c;
     }
-    // rock: grey boulder with facets/cracks
+    // rock: chipped stone with light top edge, shaded base, cracks
     for (let v = 0; v < 2; v++) {
       const c = off(Math.round(T * this.dpr), Math.round(T * this.dpr));
       const x = c.getContext('2d'); x.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-      const g = x.createLinearGradient(0, 0, T, T);
-      g.addColorStop(0, v ? '#8a8680' : '#7a7670');
-      g.addColorStop(1, v ? '#4e4a46' : '#44403c');
+      const g = x.createLinearGradient(0, 0, 0, T);
+      g.addColorStop(0, v ? '#9a9690' : '#8a8680');
+      g.addColorStop(0.5, v ? '#6e6a66' : '#64605c');
+      g.addColorStop(1, v ? '#3e3a36' : '#34302c');
       rr(x, 4, 1, 1, T - 2, T - 2);
       x.fillStyle = g;
       x.fill();
+      // top light edge
+      x.strokeStyle = 'rgba(255,255,255,0.22)';
+      x.lineWidth = 1.5;
+      x.beginPath(); x.moveTo(3, 3); x.lineTo(T-3, 3); x.stroke();
+      // base shadow
+      x.fillStyle = 'rgba(0,0,0,0.35)';
+      x.fillRect(2, T-6, T-4, 4);
       rr(x, 4, 1, 1, T - 2, T - 2);
       x.strokeStyle = 'rgba(0,0,0,0.75)';
       x.lineWidth = 1.5;
       x.stroke();
-      x.strokeStyle = 'rgba(0,0,0,0.6)';
+      // cracks
+      x.strokeStyle = 'rgba(0,0,0,0.7)';
       x.lineWidth = 1;
       x.beginPath();
-      x.moveTo(T * 0.25, T * 0.15);
-      x.lineTo(T * 0.55, T * 0.5);
-      x.lineTo(T * 0.3, T * 0.85);
+      x.moveTo(T * 0.22, T * 0.12);
+      x.lineTo(T * 0.48, T * 0.48);
+      x.lineTo(T * 0.28, T * 0.82);
       x.stroke();
       x.beginPath();
-      x.moveTo(T * 0.6, T * 0.2);
-      x.lineTo(T * 0.8, T * 0.6);
+      x.moveTo(T * 0.62, T * 0.18);
+      x.lineTo(T * 0.78, T * 0.55);
       x.stroke();
       // facet highlight
-      x.fillStyle = 'rgba(255,255,255,0.12)';
+      x.fillStyle = 'rgba(255,255,255,0.14)';
       x.beginPath();
-      x.moveTo(T * 0.2, T * 0.2);
-      x.lineTo(T * 0.5, T * 0.15);
-      x.lineTo(T * 0.4, T * 0.45);
+      x.moveTo(T * 0.18, T * 0.18);
+      x.lineTo(T * 0.46, T * 0.14);
+      x.lineTo(T * 0.36, T * 0.42);
       x.closePath();
       x.fill();
+      // chips
+      x.fillStyle = 'rgba(0,0,0,0.25)';
+      x.beginPath(); x.arc(T*0.72, T*0.78, T*0.07, 0, Math.PI*2); x.fill();
       this.sprites['rock' + v] = c;
     }
     // hard rock: dark solid tile with a white cross
@@ -865,6 +887,44 @@ export class Renderer {
           drawY += (state.row - row) * T * 0.9 * ease;
         }
         if (sprite) ctx.drawImage(sprite, drawX, drawY, T, T);
+        // gem chain flash
+        const gemColorFlash = (tile === 5) ? 0 : (tile === 6) ? 1 : -1;
+        if ((tile === 5 || tile === 6) && chainColor >= 0 && gemColorFlash === chainColor && !(state.mined && state.mined.has(row*7+col))) {
+          const cx = drawX + T/2, cy = drawY + T/2;
+          const pulse = 0.5 + 0.5*Math.sin(now*0.012);
+          const gl = ctx.createRadialGradient(cx, cy, 2, cx, cy, T*0.5);
+          gl.addColorStop(0, 'rgba(255,255,255,' + (0.35*pulse) + ')');
+          gl.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.fillStyle = gl;
+          ctx.fillRect(drawX, drawY, T, T);
+        }
+        // item glow
+        const isItem = (tile === 4 || tile === 8 || tile === 9 || tile === 10 || tile === 11 || tile === 12 || tile === 13 || tile === 14 || tile === TILE.CANDLE);
+        if (isItem && !(state.mined && state.mined.has(row * 7 + col))) {
+          const cx = drawX + T/2, cy = drawY + T/2;
+          const gl = ctx.createRadialGradient(cx, cy, 2, cx, cy, T*0.55);
+          gl.addColorStop(0, 'rgba(255,230,150,0.35)');
+          gl.addColorStop(1, 'rgba(255,230,150,0)');
+          ctx.fillStyle = gl;
+          ctx.fillRect(drawX, drawY, T, T);
+        }
+        // depth darkening
+        const depthAlpha = Math.min(0.32, row * 0.004 + 0.02);
+        ctx.fillStyle = 'rgba(0,0,0,' + depthAlpha + ')';
+        ctx.fillRect(drawX, drawY, T, T);
+        // dim side walls on edge columns
+        if (col === 0 || col === 6) {
+          const wg = ctx.createLinearGradient(col === 0 ? drawX : drawX + T, 0, col === 0 ? drawX + T*0.6 : drawX + T*0.4, 0);
+          wg.addColorStop(0, 'rgba(0,0,0,0.45)');
+          wg.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = wg;
+          ctx.fillRect(drawX, drawY, T, T);
+        }
+        // top surface light on first two rows
+        if (row <= 1) {
+          ctx.fillStyle = 'rgba(255,244,190,0.08)';
+          ctx.fillRect(drawX, drawY, T, T * 0.35);
+        }
         // bevel/depth on tiles
         if (tile !== 0 && !(state.mined && state.mined.has(row * 7 + col))) {
           ctx.save();
