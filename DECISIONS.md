@@ -427,3 +427,9 @@ Known run (tutorial seed `vein1|tutorial|0`, moves down,down,down,right,down):
 - Remote changes apply with the same animation and sound as local ones.
 - A tile already mined cannot be mined again; rock hit counts stay shared.
 - Pairing codes, country flags, ranking, four languages, and one icon style remain unchanged.
+
+## Multiplayer look sync (ruleVersion 54)
+- Each player sends their saved look (hat, pickaxe, colours, glow, bandana) with mpJoin and mpUpdate, including customise changes during a match.
+- Relay members expose the look through the items payload; polling and boardsync look ops apply it to the remote player.
+- Self always draws from S.colors; remote always draws from the look they sent. Never swap.
+- When colours are close, the opponent keeps their chosen base look; only the contrast accent outline/ring changes.

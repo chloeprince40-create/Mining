@@ -1392,7 +1392,7 @@ export class Renderer {
         const accent = pickContrastAccent(this.minerColors, rp.colors);
         const cols = rp.colors || {};
         const close = colorDist((this.minerColors && this.minerColors.suit) || '#4a74b8', cols.suit || '#4a74b8') < 90;
-        const merged = { skin: cols.skin, suit: cols.suit, suitDark: cols.suitDark, helmet: close ? accent : cols.helmet, helmetDark: close ? accent : cols.helmetDark, lamp: close ? accent : cols.lamp, lampCore: cols.lampCore, hatStyle: cols.hatStyle, pickaxe: cols.pickaxe };
+        const merged = { skin: cols.skin, suit: cols.suit, suitDark: cols.suitDark, helmet: cols.helmet, helmetDark: cols.helmetDark, lamp: cols.lamp, lampCore: cols.lampCore, hatStyle: cols.hatStyle, pickaxe: cols.pickaxe };
         // fill defaults
         if (!merged.skin) merged.skin = '#f2d6b3';
         if (!merged.suit) merged.suit = '#4a74b8';

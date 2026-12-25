@@ -281,7 +281,7 @@ function homeFromPause() {
   // stop timers/warnings/sounds
   try { pauseGame(); } catch {}
   // close multiplayer room with leave message
-  try { if (mpRoomId) { try { net.mpUpdate({ roomId: mpRoomId, pid: MP_PID, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, chain: game.state.longest || 0, alive: false, row: game.state.row, col: game.state.col }); } catch {} } } catch {}
+  try { if (mpRoomId) { try { net.mpUpdate({ roomId: mpRoomId, pid: MP_PID, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, chain: game.state.longest || 0, alive: false, row: game.state.row, col: game.state.col, items: JSON.stringify({ colors: S.colors }) }); } catch {} } } catch {}
   const po = $('pauseOverlay'); if (po) po.classList.remove('active');
   goHome();
 }
@@ -931,7 +931,11 @@ function startMpPolling() {
       }
       if (!data || !data.room) return;
       const room = data.room;
-      const members = data.members || [];
+      const members = (data.members || []).map((m) => {
+        let colors = m.colors || null;
+        if (!colors && typeof m.items === 'string') { try { const it = JSON.parse(m.items); if (it && it.colors) colors = it.colors; } catch {} }
+        return { ...m, colors };
+      });
       // update remote players
       if (game && game.multiplayer) {
         game.remotePlayers = members.filter((m) => m.pid !== MP_PID);
@@ -995,7 +999,12 @@ function startMpSync() {
         return;
       }
       if (data.members) {
-        game.remotePlayers = (data.members || []).filter((m) => m.pid !== MP_PID);
+        const members = (data.members || []).map((m) => {
+          let colors = m.colors || null;
+          if (!colors && typeof m.items === 'string') { try { const it = JSON.parse(m.items); if (it && it.colors) colors = it.colors; } catch {} }
+          return { ...m, colors };
+        });
+        game.remotePlayers = members.filter((m) => m.pid !== MP_PID);
         if (renderer) renderer.remotePlayers = game.remotePlayers;
         if (mode === 'play') updateRoomStrip();
         if (mode === 'dead') renderRoomStandings();
@@ -1329,6 +1338,21 @@ function applyRemoteBoardOp(op) {
   if (!game || !game.state || !op) return;
   const st = game.state;
   const COLS = CONFIG.cols || 7;
+  if (op.type === 'look') {
+    if (game.remotePlayers) {
+      for (const rp of game.remotePlayers) {
+        if (!rp || (op.pid && rp.pid && rp.pid !== op.pid)) continue;
+        rp.colors = op.colors;
+      }
+    }
+    if (renderer && renderer.remotePlayers) {
+      for (const rp of renderer.remotePlayers) {
+        if (!rp || (op.pid && rp.pid && rp.pid !== op.pid)) continue;
+        rp.colors = op.colors;
+      }
+    }
+    return;
+  }
   if (op.type === 'mine') {
     const key = op.r * COLS + op.c;
     if (!st.mined) st.mined = new Set();
@@ -1585,7 +1609,7 @@ function applyMove(dir, auto = false) {
   // record move
   game.moves.push(dir);
   if (game.multiplayer && mpRoomId) {
-    net.mpUpdate({ roomId: mpRoomId, pid: MP_PID, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, chain: game.state.chain.len, energy: game.state.energy, alive: !game.state.over, row: game.state.row, col: game.state.col, ghost: !!(game.state.ghostUntil && game.state.ghostUntil > game.state.moves.length), items: JSON.stringify({ bombs: game.state.bombs || 0, shield: game.state.shield || 0, doubler: game.state.doublerCharges || 0 }) }).catch(() => {});
+    net.mpUpdate({ roomId: mpRoomId, pid: MP_PID, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, chain: game.state.chain.len, energy: game.state.energy, alive: !game.state.over, row: game.state.row, col: game.state.col, ghost: !!(game.state.ghostUntil && game.state.ghostUntil > game.state.moves.length), items: JSON.stringify({ bombs: game.state.bombs || 0, shield: game.state.shield || 0, doubler: game.state.doublerCharges || 0, colors: S.colors }) }).catch(() => {});
     updateRoomStrip();
   }
   if (game.tutorial) {
@@ -1761,7 +1785,7 @@ function onRunEnd() {
     game.rockWarning = null;
   }
   if (game && game.multiplayer && mpRoomId) {
-    net.mpUpdate({ roomId: mpRoomId, pid: MP_PID, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, chain: game.state.longest || 0, energy: game.state.energy, alive: false, row: game.state.row, col: game.state.col, items: JSON.stringify({ bombs: game.state.bombs || 0, shield: game.state.shield || 0, doubler: game.state.doublerCharges || 0 }) }).catch(() => {});
+    net.mpUpdate({ roomId: mpRoomId, pid: MP_PID, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, chain: game.state.longest || 0, energy: game.state.energy, alive: false, row: game.state.row, col: game.state.col, items: JSON.stringify({ bombs: game.state.bombs || 0, shield: game.state.shield || 0, doubler: game.state.doublerCharges || 0, colors: S.colors }) }).catch(() => {});
   }
   const tp = $('tutorialPrompt');
   if (tp) tp.style.display = 'none';
@@ -2736,6 +2760,10 @@ function openMinerPicker() {
     S.colors = draft;
     persist();
     if (renderer) renderer.minerColors = S.colors;
+    if (game && game.multiplayer && mpRoomId) {
+      try { net.mpUpdate({ roomId: mpRoomId, pid: MP_PID, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, chain: game.state.chain.len, energy: game.state.energy, alive: !game.state.over, row: game.state.row, col: game.state.col, items: JSON.stringify({ bombs: game.state.bombs || 0, shield: game.state.shield || 0, doubler: game.state.doublerCharges || 0, colors: S.colors }) }).catch(() => {}); } catch {}
+      try { boardsync.emit({ type: 'look', pid: MP_PID, colors: S.colors }); } catch {}
+    }
     if (stageAnim) clearInterval(stageAnim);
     overlay.style.display = 'none';
   }; }
