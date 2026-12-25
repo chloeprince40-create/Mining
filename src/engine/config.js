@@ -1,5 +1,5 @@
 export const CONFIG = {
-  ruleVersion: 43,
+  ruleVersion: 44,
   speedPickMoves: 32,
   ghostMoves: 12,
   cols: 7,
@@ -45,5 +45,5 @@ export const CONFIG = {
   darkSpreadM: 120,
   darkMinMs: 5000,
   darkMaxMs: 120000,
-  candleLightMs: 8000,
+  candleLightMs: 12000,
 };

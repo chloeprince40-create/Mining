@@ -381,3 +381,12 @@ Known run (tutorial seed `vein1|tutorial|0`, moves down,down,down,right,down):
 - Duration: random 5 s to 120 s per run, chosen with `h01(seed, 'darkdur')`.
 - Darkness overlay dims the mine; red-outlined falling rocks and red warning lines are redrawn above the overlay.
 - Light candle: rare item (about 0.6% of dirt tiles), grants 8 s of light around the miner.
+
+## Candle as magnet (ruleVersion 44)
+
+- `candleLightMs` raised from 8000 to 12000 ms. Picking up a candle while light is still active refreshes the timer and adds 2000 ms.
+- Lit candle now cuts a warm hole of at least 4 tiles (base 4.5 tiles) around the miner, with a flickering radius and a soft golden edge glow. Red danger marks and red rocks stay drawn above the darkness.
+- Candle proximity pull: any unmined candle within about 2 tiles (Chebyshev distance 2) of the miner is pulled toward her over ~360 ms and collected automatically, granting light without an energy cost. One candle at a time; the candle sprite shifts toward the miner during the pull.
+- Candle rarity unchanged (about 0.006 of dirt tiles) and candles remain in both normal play and dark mode.
+- No new text box or tutorial text; the pickup shows a small floating "+LIGHT" cue.
+- The magnet item itself is unchanged for gems.

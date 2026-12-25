@@ -352,6 +352,54 @@ function startLoop() {
     } catch (e) {
       noteRenderError(e);
     }
+    // Candle proximity pull: a candle within ~2 tiles is pulled to the miner and collected.
+    try {
+      if (mode === 'play' && game && game.state && !game.state.over && !(game && game.paused)) {
+        const st = game.state;
+        const now = performance.now();
+        const COLS = (CONFIG && CONFIG.cols) ? CONFIG.cols : 7;
+        if (!game.candlePull) {
+          let best = null, bestDist = 99;
+          for (let dr = -2; dr <= 2; dr++) {
+            for (let dc = -2; dc <= 2; dc++) {
+              if (dr === 0 && dc === 0) continue;
+              const rr = st.row + dr, cc = st.col + dc;
+              if (rr < 0 || cc < 0 || cc >= COLS) continue;
+              const key = rr * COLS + cc;
+              if (st.mined && st.mined.has(key)) continue;
+              let t2 = 0;
+              try { t2 = st.tileAt(st.seed, rr, cc); } catch { t2 = 0; }
+              if (t2 !== T.CANDLE) continue;
+              const d = Math.abs(dr) + Math.abs(dc);
+              if (d > 2) continue;
+              if (d < bestDist) { bestDist = d; best = { r: rr, c: cc }; }
+            }
+          }
+          if (best) game.candlePull = { r: best.r, c: best.c, start: now, duration: 360 };
+        } else {
+          const cp = game.candlePull;
+          const key = cp.r * COLS + cp.c;
+          if (st.mined && st.mined.has(key)) {
+            game.candlePull = null;
+          } else {
+            let stillCandle = false;
+            try { stillCandle = (st.tileAt(st.seed, cp.r, cp.c) === T.CANDLE); } catch { stillCandle = false; }
+            if (!stillCandle) { game.candlePull = null; }
+            else if (now - cp.start >= (cp.duration || 360)) {
+              if (!st.mined) st.mined = new Set();
+              st.mined.add(key);
+              const n = performance.now();
+              const base = darkmode.candleLightMs();
+              const extra = (game.lightUntil && n < game.lightUntil) ? 2000 : 0;
+              game.lightUntil = n + base + extra;
+              try { renderer.notifyFloat('+LIGHT', st.row, st.col, '#fff7c2', 900); } catch {}
+              try { audio.soundPickup(); } catch {}
+              game.candlePull = null;
+            }
+          }
+        }
+      }
+    } catch (e) { noteRenderError(e); }
     try {
       if (mode === 'play' && game && game.tutorial && game.tutorialStart && (performance.now() - game.tutorialStart) >= 6000 && !game.tutorialEnding) {
         game.tutorialEnding = true;
@@ -1321,7 +1369,7 @@ function applyMove(dir, auto = false) {
     if (e.type === 'ghost') { try { ui.toast(i18n.t('toast.ghost')); } catch {} ; try { audio.soundPickup(); } catch {} ; try { haptics.vibrate([12]); } catch {} ; vibes.push([12]); try { renderer.notifyFloat('GHOST', game.state.row, game.state.col, '#bfe7ff', 900); } catch {} ; firstTimeHint('ghost', 'hint.ghost', game.state.row, game.state.col); }
     if (e.type === 'bombClear') { try { ui.toast(i18n.t('toast.bombCleared', { n: e.count })); } catch {} ; try { renderer.notifyFloat('CLEARED ' + e.count, game.state.row, game.state.col, '#bfe7ff', 900); } catch {} }
     if (e.type === 'speedPick') { try { ui.toast(i18n.t('toast.speedPick')); } catch {} ; try { audio.soundPickup(); } catch {} ; vibes.push(haptics.itemPickupPattern(false)); try { renderer.notifyFloat('SPEED', game.state.row, game.state.col, '#bfe7ff', 900); } catch {} ; firstTimeHint('speedPick', 'hint.speedPick', game.state.row, game.state.col); }
-    if (e.type === 'candle') { try { game.lightUntil = performance.now() + darkmode.candleLightMs(); } catch {} ; try { renderer.notifyFloat('LIGHT', game.state.row, game.state.col, '#fff7c2', 900); } catch {} ; try { audio.soundPickup(); } catch {} ; }
+    if (e.type === 'candle') { try { const _now = performance.now(); const _base = darkmode.candleLightMs(); const _extra = (game.lightUntil && _now < game.lightUntil) ? 2000 : 0; game.lightUntil = _now + _base + _extra; } catch {} ; try { renderer.notifyFloat('+LIGHT', game.state.row, game.state.col, '#fff7c2', 900); } catch {} ; try { audio.soundPickup(); } catch {} ; }
     if (e.type === 'shield' || e.type === 'magnet' || e.type === 'doubler' || e.type === 'bomb' || e.type === 'speedPick') {
       if (!S.dailyGoal) S.dailyGoal = { items: 0, date: todayUtc() };
       if ((S.dailyGoal.items || 0) < 1) S.dailyGoal.items = (S.dailyGoal.items || 0) + 1;

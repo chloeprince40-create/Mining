@@ -849,6 +849,14 @@ export class Renderer {
           drawX += (state.col - col) * 3;
           drawY += (state.row - row) * 3;
         }
+        // candle proximity pull: shift the candle toward the miner while being pulled
+        if (tile === TILE.CANDLE && game && game.candlePull && game.candlePull.r === row && game.candlePull.c === col) {
+          const cp = game.candlePull;
+          const progress = Math.min(1, Math.max(0, (now - cp.start) / (cp.duration || 360)));
+          const ease = progress * progress;
+          drawX += (state.col - col) * T * 0.9 * ease;
+          drawY += (state.row - row) * T * 0.9 * ease;
+        }
         if (sprite) ctx.drawImage(sprite, drawX, drawY, T, T);
         // bevel/depth on tiles
         if (tile !== 0 && !(state.mined && state.mined.has(row * 7 + col))) {
@@ -1253,19 +1261,32 @@ export class Renderer {
         ctx.save();
         ctx.fillStyle = 'rgba(0,0,0,' + alpha.toFixed(3) + ')';
         ctx.fillRect(0, 0, W, H);
-        // candle light: cut a soft hole around the miner
+        // candle light: cut a large warm hole around the miner (>= 4 tiles), flicker
         if (game.lightUntil && now < game.lightUntil) {
           const pv = this.playerVisual || { row: 0, col: 3 };
           const cx = (pv.col != null ? pv.col : (game.state.col || 0)) * T + T / 2;
           const cy = (pv.row != null ? pv.row : (game.state.row || 0)) * T + T / 2 - camY;
-          const r = Math.max(T * 2.2, 90);
-          const grad = ctx.createRadialGradient(cx, cy, T * 0.4, cx, cy, r);
+          const flicker = 1 + 0.06 * Math.sin(now / 90) + 0.03 * Math.sin(now / 157);
+          const r = Math.max(T * 4.5, 180) * flicker;
+          const grad = ctx.createRadialGradient(cx, cy, T * 0.5, cx, cy, r);
           grad.addColorStop(0, 'rgba(0,0,0,1)');
+          grad.addColorStop(0.72, 'rgba(0,0,0,0.92)');
           grad.addColorStop(1, 'rgba(0,0,0,0)');
           ctx.globalCompositeOperation = 'destination-out';
           ctx.fillStyle = grad;
           ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
           ctx.globalCompositeOperation = 'source-over';
+          // soft golden edge glow
+          const gr = r * 1.06;
+          const edgeAlpha = 0.16 + 0.05 * Math.sin(now / 110);
+          const g2 = ctx.createRadialGradient(cx, cy, r * 0.88, cx, cy, gr);
+          g2.addColorStop(0, 'rgba(0,0,0,0)');
+          g2.addColorStop(1, 'rgba(255,200,110,' + edgeAlpha.toFixed(3) + ')');
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.fillStyle = g2;
+          ctx.fillRect(cx - gr, cy - gr, gr * 2, gr * 2);
+          ctx.restore();
         }
         ctx.restore();
       }
