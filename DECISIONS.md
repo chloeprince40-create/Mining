@@ -523,3 +523,12 @@ the last-5-second fade, candle light, red danger marks, and the small remaining-
 - Wrong join code: `handleJoinWithCode` fails fast on `NO_ROOM` and shows "Code not found" with a try-again button; cancel aborts an in-flight join via `mpJoinCancelled`.
 - Host timeout: `startMpPolling` times out after 60 seconds using `mpflow.hostWaitTimedOut()` when no second player joins.
 - Tests: added wrong-code and both-dead-result tests in `test/worker.test.js`, and a host-timeout test in `test/mpflow.test.js`.
+
+## Multiplayer room lifecycle fix
+
+- Host "Play with others" now always creates a fresh room; it never reuses another player's waiting room.
+- Waiting room members are dropped after about 25 seconds of inactivity; waiting rooms older than about 60 seconds are deleted and cannot be joined.
+- A waiting room is marked abandoned when its host leaves (cancel, back, page hide) via `/api/mp/leave`, so its code stops working.
+- Joining a room that is already playing returns `ROOM_STARTED` (409) for a player who is not already a member, instead of `NO_ROOM`; the client shows "This code is no longer waiting."
+- Join requests are guarded against duplicate sends, and a successful join is not overwritten by a later error.
+- Tests cover fresh host rooms, stale member drop, old-room rejection, playing-room errors, rejoin, and leave abandonment.

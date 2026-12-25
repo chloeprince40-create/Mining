@@ -289,3 +289,74 @@ test('multiplayer update records result when both players dead', async () => {
   assert.ok(us, 'US should have stats');
   assert.ok(us.score_sum > 0, 'score_sum should be >0');
 });
+test('host join always creates a fresh room', async () => {
+  const env = { DB: new FakeD1(), ENABLE_MP: '1' };
+  const a = await call(env, '/api/mp/join', { method: 'POST', body: { pid: PID_A, country: 'US' } });
+  const b = await call(env, '/api/mp/join', { method: 'POST', body: { pid: PID_B, country: 'US' } });
+  assert.equal(a.status, 200);
+  assert.equal(b.status, 200);
+  assert.notEqual(a.data.roomId, b.data.roomId);
+});
+
+test('stale waiting room member is dropped and code dies', async () => {
+  const env = { DB: new FakeD1(), ENABLE_MP: '1' };
+  const create = await call(env, '/api/mp/join', { method: 'POST', body: { pid: PID_A, country: 'US' } });
+  const roomId = create.data.roomId;
+  const code = create.data.code;
+  await env.DB.prepare('UPDATE mp_members SET last_seen = ? WHERE room_id = ? AND pid = ?').bind(Date.now() - 60000, roomId, PID_A).run();
+  const join = await call(env, '/api/mp/join', { method: 'POST', body: { pid: PID_B, code } });
+  assert.equal(join.status, 404);
+  assert.equal(join.data.error, 'NO_ROOM');
+  const room = env.DB.prepare('SELECT status FROM mp_rooms WHERE id = ?').bind(roomId).first();
+  assert.equal(room.status, 'abandoned');
+});
+
+test('waiting room older than 60 seconds is not joinable', async () => {
+  const env = { DB: new FakeD1(), ENABLE_MP: '1' };
+  const create = await call(env, '/api/mp/join', { method: 'POST', body: { pid: PID_A, country: 'US' } });
+  const roomId = create.data.roomId;
+  const code = create.data.code;
+  await env.DB.prepare('UPDATE mp_rooms SET created_at = ? WHERE id = ?').bind(Date.now() - 120000, roomId).run();
+  const join = await call(env, '/api/mp/join', { method: 'POST', body: { pid: PID_B, code } });
+  assert.equal(join.status, 404);
+  assert.equal(join.data.error, 'NO_ROOM');
+});
+
+test('joining a playing room as a new player returns ROOM_STARTED', async () => {
+  const env = { DB: new FakeD1(), ENABLE_MP: '1' };
+  const create = await call(env, '/api/mp/join', { method: 'POST', body: { pid: PID_A, country: 'US' } });
+  const roomId = create.data.roomId;
+  const code = create.data.code;
+  await env.DB.prepare('INSERT OR IGNORE INTO mp_members (room_id, pid, country, joined_at, last_seen) VALUES (?, ?, ?, ?, ?)').bind(roomId, PID_B, 'US', Date.now(), Date.now()).run();
+  await env.DB.prepare('UPDATE mp_members SET country = ?, last_seen = ? WHERE room_id = ? AND pid = ?').bind('US', Date.now(), roomId, PID_B).run();
+  await env.DB.prepare("UPDATE mp_rooms SET status = 'playing', player_count = 2, started_at = ? WHERE id = ?").bind(Date.now() - 10000, roomId).run();
+  const join = await call(env, '/api/mp/join', { method: 'POST', body: { pid: PID_C, code } });
+  assert.equal(join.status, 409);
+  assert.equal(join.data.error, 'ROOM_STARTED');
+});
+
+test('an existing member can rejoin a playing room', async () => {
+  const env = { DB: new FakeD1(), ENABLE_MP: '1' };
+  const create = await call(env, '/api/mp/join', { method: 'POST', body: { pid: PID_A, country: 'US' } });
+  const roomId = create.data.roomId;
+  const code = create.data.code;
+  await env.DB.prepare('INSERT OR IGNORE INTO mp_members (room_id, pid, country, joined_at, last_seen) VALUES (?, ?, ?, ?, ?)').bind(roomId, PID_B, 'US', Date.now(), Date.now()).run();
+  await env.DB.prepare('UPDATE mp_members SET country = ?, last_seen = ? WHERE room_id = ? AND pid = ?').bind('US', Date.now(), roomId, PID_B).run();
+  await env.DB.prepare("UPDATE mp_rooms SET status = 'playing', player_count = 2, started_at = ? WHERE id = ?").bind(Date.now() - 10000, roomId).run();
+  const join = await call(env, '/api/mp/join', { method: 'POST', body: { pid: PID_A, code } });
+  assert.equal(join.status, 200);
+  assert.equal(join.data.status, 'playing');
+});
+
+test('leave marks a waiting room abandoned', async () => {
+  const env = { DB: new FakeD1(), ENABLE_MP: '1' };
+  const create = await call(env, '/api/mp/join', { method: 'POST', body: { pid: PID_A, country: 'US' } });
+  const roomId = create.data.roomId;
+  const code = create.data.code;
+  const leave = await call(env, '/api/mp/leave', { method: 'POST', body: { roomId, pid: PID_A, role: 'host' } });
+  assert.equal(leave.status, 200);
+  assert.equal(leave.data.ok, true);
+  const join = await call(env, '/api/mp/join', { method: 'POST', body: { pid: PID_B, code } });
+  assert.equal(join.status, 404);
+  assert.equal(join.data.error, 'NO_ROOM');
+});
