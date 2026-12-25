@@ -515,36 +515,42 @@ export class Renderer {
       x.stroke();
     });
 
-    // falling rock: cracked boulder lodged in the roof, with dust and a shadow.
+    // falling sand: warm mound in the roof, with a stream of golden grains.
     const c = off(Math.round(T * this.dpr), Math.round(T * this.dpr));
     const x = c.getContext('2d'); x.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    // shadow on the tile below
-    x.fillStyle = 'rgba(0,0,0,0.35)';
+    const cx = T * 0.5;
+    const by = T * 0.04;
+    const mound = x.createLinearGradient(cx, by + T * 0.02, cx, by + T * 0.42);
+    mound.addColorStop(0, '#f7e7bc');
+    mound.addColorStop(0.4, '#e3c17a');
+    mound.addColorStop(1, '#8f6530');
+    x.fillStyle = mound;
     x.beginPath();
-    if (x.ellipse) x.ellipse(T/2, T*0.9, T*0.35, T*0.12, 0, 0, Math.PI*2);
-    else x.arc(T/2, T*0.9, T*0.2, 0, Math.PI*2);
+    if (x.ellipse) x.ellipse(cx, by + T * 0.22, T * 0.38, T * 0.22, 0, 0, Math.PI * 2);
+    else x.arc(cx, by + T * 0.22, T * 0.3, 0, Math.PI * 2);
     x.fill();
-    // boulder
-    const g = x.createRadialGradient(T*0.4, T*0.3, T*0.05, T*0.5, T*0.5, T*0.4);
-    g.addColorStop(0, '#8a8a8a');
-    g.addColorStop(1, '#3a3a3a');
-    x.fillStyle = g;
+    x.fillStyle = 'rgba(255,248,220,0.7)';
     x.beginPath();
-    x.arc(T*0.5, T*0.45, T*0.32, 0, Math.PI*2);
+    if (x.ellipse) x.ellipse(cx - T * 0.04, by + T * 0.14, T * 0.22, T * 0.08, -0.3, 0, Math.PI * 2);
+    else x.arc(cx, by + T * 0.14, T * 0.14, 0, Math.PI * 2);
     x.fill();
-    // cracks
-    x.strokeStyle = '#1a1a1a';
-    x.lineWidth = 1.5;
+    x.fillStyle = 'rgba(95,60,25,0.6)';
+    for (let i = 0; i < 10; i++) {
+      const gx = cx + (((i * 37) % 9) / 9 - 0.5) * T * 0.62;
+      const gy = by + (0.12 + ((i * 53) % 6) / 6 * 0.22) * T;
+      x.fillRect(gx, gy, Math.max(1, T * 0.025), Math.max(1, T * 0.025));
+    }
+    x.strokeStyle = 'rgba(90,55,20,0.9)';
+    x.lineWidth = Math.max(1, T * 0.02);
     x.beginPath();
-    x.moveTo(T*0.35, T*0.3); x.lineTo(T*0.55, T*0.6);
-    x.moveTo(T*0.5, T*0.25); x.lineTo(T*0.65, T*0.5);
+    if (x.ellipse) x.ellipse(cx, by + T * 0.22, T * 0.38, T * 0.22, 0, 0, Math.PI * 2);
+    else x.arc(cx, by + T * 0.22, T * 0.3, 0, Math.PI * 2);
     x.stroke();
-    // dust specks
-    x.fillStyle = 'rgba(200,200,200,0.5)';
-    for (let i=0;i<6;i++){
-      x.beginPath();
-      x.arc(T*(0.2+Math.random()*0.6), T*(0.7+Math.random()*0.2), 1.2, 0, Math.PI*2);
-      x.fill();
+    x.fillStyle = 'rgba(232,184,90,0.9)';
+    for (let i = 0; i < 6; i++) {
+      const gx = cx + (i % 3 - 1) * T * 0.06;
+      const gy = by + (0.40 + (i / 6) * 0.45) * T;
+      x.fillRect(gx, gy, Math.max(1, T * 0.03), Math.max(1, T * 0.03));
     }
     this.sprites['rockfall0'] = c;
 
@@ -921,41 +927,58 @@ export class Renderer {
           ctx.translate(0, dropY);
           const cx = x + T * 0.5 + tremble;
           const by = y;
-          // sand dune hanging from the roof (warm tan/gold, never grey)
-          const sandGrad = ctx.createLinearGradient(cx - T * 0.46, by, cx + T * 0.46, by + T * 0.42);
-          sandGrad.addColorStop(0, '#f2d6a0');
-          sandGrad.addColorStop(0.5, '#d9a86c');
-          sandGrad.addColorStop(1, '#a8763a');
-          ctx.fillStyle = sandGrad;
+          // round sand mound: warm yellow-tan dune, light on top, shaded base
+          const moundGrad = ctx.createLinearGradient(cx, by + T * 0.02, cx, by + T * 0.48);
+          moundGrad.addColorStop(0, '#f7e7bc');
+          moundGrad.addColorStop(0.35, '#e3c17a');
+          moundGrad.addColorStop(0.75, '#c99652');
+          moundGrad.addColorStop(1, '#8f6530');
+          ctx.fillStyle = moundGrad;
           ctx.beginPath();
-          ctx.moveTo(cx - T * 0.46, by + T * 0.06);
-          ctx.quadraticCurveTo(cx - T * 0.25, by - T * 0.02, cx, by + T * 0.02);
-          ctx.quadraticCurveTo(cx + T * 0.25, by - T * 0.02, cx + T * 0.46, by + T * 0.06);
-          ctx.quadraticCurveTo(cx + T * 0.40, by + T * 0.34, cx + T * 0.26, by + T * 0.40);
-          ctx.quadraticCurveTo(cx, by + T * 0.46, cx - T * 0.26, by + T * 0.40);
-          ctx.quadraticCurveTo(cx - T * 0.40, by + T * 0.34, cx - T * 0.46, by + T * 0.06);
-          ctx.closePath();
+          if (ctx.ellipse) ctx.ellipse(cx, by + T * 0.26, T * 0.42, T * 0.24, 0, 0, Math.PI * 2);
+          else ctx.arc(cx, by + T * 0.26, T * 0.34, 0, Math.PI * 2);
           ctx.fill();
-          // soft top crest
+          // light crest
+          ctx.fillStyle = 'rgba(255,248,220,0.75)';
+          ctx.beginPath();
+          if (ctx.ellipse) ctx.ellipse(cx - T * 0.04, by + T * 0.16, T * 0.26, T * 0.10, -0.3, 0, Math.PI * 2);
+          else ctx.arc(cx, by + T * 0.16, T * 0.16, 0, Math.PI * 2);
+          ctx.fill();
+          // shaded base
+          ctx.fillStyle = 'rgba(70,45,18,0.45)';
+          ctx.beginPath();
+          if (ctx.ellipse) ctx.ellipse(cx, by + T * 0.40, T * 0.34, T * 0.10, 0, 0, Math.PI * 2);
+          else ctx.arc(cx, by + T * 0.40, T * 0.2, 0, Math.PI * 2);
+          ctx.fill();
+          // grain speckles
+          ctx.fillStyle = 'rgba(95,60,25,0.65)';
+          for (let i = 0; i < 14; i++) {
+            const gx = cx + T * (((i * 37) % 9) / 9 - 0.5) * 0.72;
+            const gy = by + T * (0.12 + ((i * 53) % 7) / 7 * 0.28);
+            ctx.fillRect(gx, gy, Math.max(1, T * 0.025), Math.max(1, T * 0.025));
+          }
           ctx.fillStyle = 'rgba(255,240,200,0.55)';
+          for (let i = 0; i < 6; i++) {
+            const gx = cx + T * (((i * 29) % 7) / 7 - 0.5) * 0.5;
+            const gy = by + T * (0.10 + ((i * 41) % 5) / 5 * 0.18);
+            ctx.fillRect(gx, gy, Math.max(1, T * 0.02), Math.max(1, T * 0.02));
+          }
+          // outline (warm brown, not grey)
+          ctx.strokeStyle = 'rgba(90,55,20,0.95)';
+          ctx.lineWidth = Math.max(1, T * 0.02);
           ctx.beginPath();
-          ctx.moveTo(cx - T * 0.46, by + T * 0.06);
-          ctx.quadraticCurveTo(cx - T * 0.25, by - T * 0.02, cx, by + T * 0.02);
-          ctx.quadraticCurveTo(cx + T * 0.25, by - T * 0.02, cx + T * 0.46, by + T * 0.06);
-          ctx.quadraticCurveTo(cx + T * 0.25, by + T * 0.10, cx, by + T * 0.11);
-          ctx.quadraticCurveTo(cx - T * 0.25, by + T * 0.10, cx - T * 0.46, by + T * 0.06);
-          ctx.closePath();
-          ctx.fill();
-          // grain dots
-          ctx.fillStyle = 'rgba(120,80,40,0.55)';
+          if (ctx.ellipse) ctx.ellipse(cx, by + T * 0.26, T * 0.42, T * 0.24, 0, 0, Math.PI * 2);
+          else ctx.arc(cx, by + T * 0.26, T * 0.34, 0, Math.PI * 2);
+          ctx.stroke();
+          // steady stream of golden grains pouring from the underside
           for (let i = 0; i < 8; i++) {
-            const gx = cx + T * (((i % 4) / 3) - 0.5) * 0.7;
-            const gy = by + T * (0.13 + Math.floor(i / 4) * 0.14);
+            const phase = ((now / 320) + i * 0.13) % 1;
+            const gx = cx + Math.sin(i * 1.7 + now / 500) * T * 0.08;
+            const gy = by + T * (0.46 + phase * 0.46);
+            const alpha = 0.85 * (1 - phase * 0.35);
+            ctx.fillStyle = 'rgba(232,184,90,' + alpha.toFixed(3) + ')';
             ctx.fillRect(gx, gy, Math.max(1, T * 0.03), Math.max(1, T * 0.03));
           }
-          ctx.strokeStyle = 'rgba(90,60,30,0.9)';
-          ctx.lineWidth = Math.max(1, T * 0.02);
-          ctx.stroke();
           ctx.restore();
           // dust puff on landing
           if (puff >= 0.95) {

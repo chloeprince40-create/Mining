@@ -488,3 +488,11 @@ the last-5-second fade, candle light, red danger marks, and the small remaining-
   50-100 m: n=372, avgMoves=49.2, avgDepth=68.6, rockDeath=15.1%;
   100-150 m: n=113, avgMoves=54.0, avgDepth=123.8, rockDeath=8.8%;
   150+ m: n=75, avgMoves=70.0, avgDepth=202.8, rockDeath=24.0%.
+
+## Sand design (ruleVersion 62)
+
+- Overhead sand now reads as loose sand: warm yellow-tan round mound, lighter crest,
+  grain speckles, shaded base; never grey rock or boulder.
+- A steady stream of golden grains pours from its underside in normal and dark mode.
+- Red warning mark stays when it hangs above the miner; dust puff on landing.
+- Legend and How to play now show a matching sand icon with a one-line entry.
