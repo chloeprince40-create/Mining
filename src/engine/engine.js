@@ -222,7 +222,7 @@ function oneTile(state, dir, fast) {
   const prevMs = Math.floor(prevDepth / milestoneStep);
   const newMs = Math.floor(state.depth / milestoneStep);
   if (newMs > prevMs) {
-    const bonus = 25 * (newMs - prevMs);
+    const bonus = 60 * (newMs - prevMs);
     state.score += bonus;
     state.energy = Math.min(CONFIG.energyMax, state.energy + 4);
     events.push({ type: 'milestone', depth: state.depth, bonus });

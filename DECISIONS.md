@@ -402,3 +402,19 @@ Known run (tutorial seed `vein1|tutorial|0`, moves down,down,down,right,down):
 - `src/app/ui.js` `icon()` extended with bomb, shield, magnet, speed, ghost, crown, trophy, medal, pause and tick. Item status, bomb button, streak badge, ranking crown, customise pickaxe and copy/share toasts use these SVGs.
 - Pause button, home stat tiles, how-to-play lines, tutorial hand and home stat flag use inline SVGs in `public/index.html`. Tutorial hand is now an SVG in `#hand` instead of an emoji pseudo-element.
 - Sizes and touch targets unchanged.
+
+## Sim round 2 tuning (ruleVersion 47)
+
+- Lowered energyStart from 80 to 60 and raised batteryGain from 30 to 40 to shorten sessions and improve reward feel, based on simulated quit reasons ("too long for a session", "lost interest").
+
+## Sim round 3 tuning (ruleVersion 48)
+
+- Lowered energyStart from 60 to 50 and raised depth milestone bonus from 25 to 40 (plus +8 energy) to shorten sessions and improve reward feel.
+
+## Sim round 4 tuning (ruleVersion 49)
+
+- Lowered energyStart from 50 to 45 and raised depth milestone bonus from 40 to 50.
+
+## Sim round 5 tuning (ruleVersion 50)
+
+- Lowered energyStart from 45 to 40 and raised depth milestone bonus from 50 to 60.

@@ -57,7 +57,7 @@ test('worked example: straight-down gems build one chain and the run keeps going
     step(st, 2);
   }
   resolveCaveIn(st);
-  assert.equal(st.score, 229); // 179 gem points + 50 depth milestone bonus (50m,100m)
+  assert.equal(st.score, 299); // 179 gem points + 120 depth milestone bonus (50m,100m)
   assert.equal(st.longest, 12);
   assert.equal(st.depth, 20);
   assert.equal(st.over, false, 'no cave-in: only energy or being stuck ends a run');
@@ -80,7 +80,7 @@ test('worked example: two chains broken by rockfall', () => {
     step(st, 2);
   }
   resolveCaveIn(st);
-  assert.equal(st.score, 114); // 64 gem points + 50 depth milestone bonus (50m,100m)
+  assert.equal(st.score, 184); // 64 gem points + 120 depth milestone bonus (50m,100m)
   assert.equal(st.over, false);
   assert.equal(st.energy, CONFIG.energyStart - 20);
   assert.deepEqual(st.chains, [
