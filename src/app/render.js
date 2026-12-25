@@ -989,7 +989,7 @@ export class Renderer {
           ctx.restore();
         }
         // Rock damage cracks (2-4 hits total). More hits = more cracks/chips.
-        const isRock = tile === TILE.ROCK || tile === TILE.HARDROCK;
+        const isRock = (tile === TILE.ROCK || tile === TILE.HARDROCK) && !(state.mined && state.mined.has(row * 7 + col));
         const rh = (isRock && state.rockHits && state.rockHits.get(row * 7 + col)) || 0;
         if (isRock && rh > 0) {
           let hp = 3;
@@ -1051,7 +1051,7 @@ export class Renderer {
           marked = remaining >= 1 && remaining <= 2;
           aboutToFall = remaining === 1;
         }
-        if (marked && crack) {
+        if (marked && crack && !(state.mined && state.mined.has(row * 7 + col))) {
           const age = (state.moves ? state.moves.length : 0) - (crack.move || 0);
           const k = crack.k || 1;
           const ratio = Math.max(0, Math.min(1, age / k)); // grows as countdown runs

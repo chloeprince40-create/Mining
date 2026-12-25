@@ -113,6 +113,9 @@ function settleOverheadRockfall(state, events, row, col) {
     events.push({ type: 'rockfall' });
   }
   state.settledRocks.add(key);
+  // A falling boulder replaces whatever was in that cell: drop stale hit/crack state.
+  if (state.rockHits) state.rockHits.delete(key);
+  if (Array.isArray(state.cracks)) state.cracks = state.cracks.filter((c) => (c.row * CONFIG.cols + c.col) !== key);
   events.push({ type: 'rockFall', fromRow: row - 1, toRow: row, col });
 }
 
@@ -167,6 +170,7 @@ function oneTile(state, dir, fast) {
       return events;
     }
     state.rockHits.delete(key);
+    if (Array.isArray(state.cracks)) state.cracks = state.cracks.filter((c) => (c.row * CONFIG.cols + c.col) !== key);
     tile = T.EMPTY;
   }
   // v22: geode treasure — instant bonus
@@ -295,7 +299,13 @@ export function useBomb(state) {
     return events;
   }
   state.bombs--;
-  for (const key of rocks) state.mined.add(key);
+  for (const key of rocks) {
+    state.mined.add(key);
+    // Clear any partial-hit/crack state so nothing stale remains on the now-empty tile.
+    if (state.rockHits) state.rockHits.delete(key);
+    if (Array.isArray(state.cracks)) state.cracks = state.cracks.filter((c) => (c.row * CONFIG.cols + c.col) !== key);
+    if (state.settledRocks) state.settledRocks.delete(key);
+  }
   events.push({ type: 'bombUse', count: rocks.length });
   events.push({ type: 'bombClear', count: rocks.length });
   return events;
