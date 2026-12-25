@@ -242,10 +242,10 @@ async function handleScore(request, env) {
   const pullList = Array.isArray(pulls) ? pulls : [];
   if (pullList.length > 500) return err('BAD_PULLS', 400);
 
-  // Version handshake: an old cached client must not silently lose its run.
-  if (ruleVersion !== undefined && Number(ruleVersion) !== CONFIG.ruleVersion) {
-    return err('UPDATE_REQUIRED', 409, { ruleVersion: CONFIG.ruleVersion });
-  }
+  // Version handshake: accept runs from any client version. The server replays
+  // the moves with the current engine, so a stale cached client can still
+  // submit instead of losing its run.
+  // (ruleVersion is ignored; salt + replay validation remain authoritative.)
 
   // date window: today or yesterday, >= launchDate
   const t = todayUtc();
@@ -416,7 +416,7 @@ async function handleDaily(request, env) {
       shrunk: (s.sum + CONFIG.shrinkK * globalMean) / (s.n + CONFIG.shrinkK),
     }))
     .filter((s) => s.n >= 1)
-    .sort((a, b) => b.shrunk - a.shrunk);
+    .sort((a, b) => (b.avg - a.avg) || (b.n - a.n) || String(a.c).localeCompare(String(b.c)));
 
   const data = {
     ok: true,

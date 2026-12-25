@@ -2441,6 +2441,10 @@ async function loadCountry() {
   const list = $('countryList');
   if (list) list.innerHTML = '';
   const date = todayUtc();
+  const rankingTitleEl = $('rankingTitle');
+  if (rankingTitleEl) rankingTitleEl.textContent = i18n.t('home.ranking');
+  const rankingDateEl = $('rankingDate');
+  if (rankingDateEl) rankingDateEl.textContent = date;
   try {
     const data = await net.fetchDaily(date);
     if (!data) {
@@ -2449,38 +2453,14 @@ async function loadCountry() {
     }
     const hasData = (data.countries && data.countries.length > 0) || (data.global && data.global.n > 0);
     if (!hasData) {
-      // calm empty state: icon + number
       if (list) {
         const row = document.createElement('div');
         row.className = 'countryRow';
-        const flag = document.createElement('span');
-        flag.innerHTML = ui.icon('globe', 16);
-        const avg = document.createElement('span');
-        avg.textContent = '0';
-        const n = countEl(0);
-        row.appendChild(flag);
-        row.appendChild(avg);
-        row.appendChild(n);
+        row.style.justifyContent = 'center';
+        row.textContent = 'No one has played today yet.';
         list.appendChild(row);
       }
       return;
-    }
-    // global average row
-    if (list && data.global) {
-      const row = document.createElement('div');
-      row.className = 'countryRow';
-      const flag = document.createElement('span');
-      flag.innerHTML = ui.icon('globe', 16);
-      const name = document.createElement('span');
-      name.textContent = 'ALL';
-      const avg = document.createElement('span');
-      avg.textContent = Math.round(data.global.avg || 0);
-      const n = countEl(data.global.n || 0);
-      row.appendChild(flag);
-      row.appendChild(name);
-      row.appendChild(avg);
-      row.appendChild(n);
-      list.appendChild(row);
     }
     const countries = (data.countries || []).slice(0, 10);
     for (const c of countries) {
@@ -2492,11 +2472,21 @@ async function loadCountry() {
       name.textContent = c.c;
       row.appendChild(name);
       const avg = document.createElement('span');
-      avg.textContent = Math.round(c.shrunk || c.avg || 0);
+      avg.textContent = Math.round(c.avg || 0);
       const n = countEl(c.n);
       row.appendChild(avg);
       row.appendChild(n);
       if (list) list.appendChild(row);
+      if (S.country && c.c === S.country) {
+        const bestToday = (S.days[date] && S.days[date].best) || 0;
+        const note = document.createElement('div');
+        note.style.fontSize = '12px';
+        note.style.color = 'var(--muted)';
+        note.style.textAlign = 'center';
+        note.style.width = '100%';
+        note.textContent = 'Your best today: ' + bestToday;
+        if (list) list.appendChild(note);
+      }
     }
     // pin own if not in list
     if (S.country && !countries.find((c) => c.c === S.country)) {
@@ -2510,11 +2500,19 @@ async function loadCountry() {
         name.textContent = own.c;
         row.appendChild(name);
         const avg = document.createElement('span');
-        avg.textContent = Math.round(own.shrunk || own.avg || 0);
+        avg.textContent = Math.round(own.avg || 0);
         const n = countEl(own.n);
         row.appendChild(avg);
         row.appendChild(n);
         if (list) list.appendChild(row);
+        const bestToday = (S.days[date] && S.days[date].best) || 0;
+        const note = document.createElement('div');
+        note.style.fontSize = '12px';
+        note.style.color = 'var(--muted)';
+        note.style.textAlign = 'center';
+        note.style.width = '100%';
+        note.textContent = 'Your best today: ' + bestToday;
+        if (list) list.appendChild(note);
       } else if (S.country) {
         // show own country even before any submission
         const row = document.createElement('div');
@@ -2530,6 +2528,14 @@ async function loadCountry() {
         row.appendChild(avg);
         row.appendChild(n);
         if (list) list.appendChild(row);
+        const bestToday = (S.days[date] && S.days[date].best) || 0;
+        const note = document.createElement('div');
+        note.style.fontSize = '12px';
+        note.style.color = 'var(--muted)';
+        note.style.textAlign = 'center';
+        note.style.width = '100%';
+        note.textContent = 'Your best today: ' + bestToday;
+        if (list) list.appendChild(note);
       }
     }
     // Best countries (rooms) - only when live multiplayer is enabled

@@ -149,14 +149,13 @@ test('max attempts enforced', async () => {
   assert.equal(over.data.error, 'NO_ATTEMPTS');
 });
 
-test('version and salt mismatch return a refreshable 409 instead of silently dropping the run', async () => {
+test('stale client version is accepted and salt mismatch still returns a refreshable 409', async () => {
   const env = makeEnv();
   const date = todayUtc();
   const moves = encodeMoves([0, 0]);
   const oldVer = await call(env, '/api/score', { method: 'POST', body: { date, pid: PID_A, moves, ruleVersion: CONFIG.ruleVersion - 1 } });
-  assert.equal(oldVer.status, 409);
-  assert.equal(oldVer.data.error, 'UPDATE_REQUIRED');
-  assert.equal(oldVer.data.ruleVersion, CONFIG.ruleVersion);
+  assert.equal(oldVer.status, 200);
+  assert.equal(oldVer.data.ok, true);
 
   const badSalt = await call(env, '/api/score', { method: 'POST', body: { date, pid: PID_A, moves, salt: 99, ruleVersion: CONFIG.ruleVersion } });
   assert.equal(badSalt.status, 409);

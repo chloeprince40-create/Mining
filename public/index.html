@@ -385,7 +385,11 @@ html,body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-sy
     <div class="row" style="width:100%;max-width:400px;justify-content:flex-start">
       <button id="countryBack" class="btn" style="min-width:40px;padding:6px 10px"></button>
     </div>
+    <h2 id="rankingTitle" style="margin:6px 0 2px;font-size:22px">Ranking</h2>
+    <div id="rankingDate" style="font-size:13px;color:var(--muted)"></div>
+    <div id="rankingReset" style="font-size:13px;color:var(--muted);margin-bottom:8px;text-align:center;max-width:360px">The mine and this board reset at 00:00 UTC (01:00 in Italy).</div>
     <div id="countryList" style="display:flex;flex-direction:column;gap:8px;width:100%;align-items:center;flex:1;justify-content:center"></div>
+    <div id="rankingExplain" style="font-size:12px;color:var(--muted);margin-top:8px;text-align:center;max-width:360px">Average score per player today. "Wins" come from two-player games.</div>
     <div id="roomCountryBox" style="width:100%;max-width:400px;margin-top:8px;display:none">
       <div style="font-weight:700;margin-bottom:2px;text-align:center" data-i18n="country.bestRooms">Best countries (rooms)</div>
       <div style="font-size:13px;color:var(--muted);margin-bottom:6px;text-align:center" data-i18n="country.winsNote">Wins = multiplayer games won today</div>
