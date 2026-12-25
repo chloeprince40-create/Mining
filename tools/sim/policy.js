@@ -41,6 +41,7 @@ export function playRun(profile, seed, runIndex) {
   let lastDepth = 0;
   let stuck = 0;
   let itemsUsed = 0;
+  let rockDeath = false;
   let darkNextDepthM = darkmode.darkTriggerDepth(seed);
   let darkUntilMove = -1;
   let darkCount = 0;
@@ -81,6 +82,7 @@ export function playRun(profile, seed, runIndex) {
     candidates.sort((a, b) => b.s - a.s);
     const dir = candidates[0].d;
     const ev = step(state, dir);
+    if (!rockDeath && (ev.some(e => e.type === 'rockfall') || ev.some(e => e.type === 'rockHit')) && state.over) rockDeath = true;
     const moved = ev.some(e => e.type === 'move');
     moves += moved ? 1 : 0;
     if (moved) {
@@ -103,6 +105,7 @@ export function playRun(profile, seed, runIndex) {
     quitEarly: !state.over && moves < 300,
     bestChain: state.longest,
     darkCount,
+    rockDeath,
   };
 }
 

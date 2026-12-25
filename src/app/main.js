@@ -1683,8 +1683,8 @@ function applyMove(dir, auto = false) {
 
 function rockfallThreat(depth) {
   const d = Math.max(0, Number(depth) || 0);
-  const count = Math.min(4, 1 + Math.floor(d / 6));
-  const interval = Math.max(3200, 9000 - d * 260);
+  const count = Math.min(7, 1 + Math.floor(d / 3));
+  const interval = Math.max(1500, 7000 - d * 240);
   return { count, interval };
 }
 
@@ -1711,7 +1711,7 @@ function scheduleRockfall(delay) {
     const threat = rockfallThreat(game.state.depth);
     const cols = pickRockfallCols(game.state, threat.count);
     const now0 = Date.now();
-    game.rockWarnings = cols.map((c) => ({ col: c, until: now0 + 1200 }));
+    game.rockWarnings = cols.map((c) => ({ col: c, until: now0 + 900 }));
     try { haptic(haptics.rockfallWarningPattern()); } catch {}
     // visible rock fall for each warned column: rows are world rows, so use the
     // camera offset, otherwise the fall is drawn above the screen deep down.
@@ -1720,7 +1720,7 @@ function scheduleRockfall(delay) {
     const fromRow = Math.floor(camRow) - 2;
     const toRow = Math.ceil((renderer.cssH || 400) / T) + fromRow + 3;
     for (const c of cols) {
-      try { renderer.notifyRockFall(fromRow, toRow, c, 1200); } catch {}
+      try { renderer.notifyRockFall(fromRow, toRow, c, 900); } catch {}
     }
     try { audio.soundRockfall(); } catch {}
     const t2 = setTimeout(() => {
@@ -1779,7 +1779,7 @@ function scheduleRockfall(delay) {
       }
       const nextThreat = rockfallThreat(game.state.depth);
       scheduleRockfall(nextThreat.interval);
-    }, 1200);
+    }, 900);
     if (!game._rockTimers) game._rockTimers = [];
     game._rockTimers.push(t2);
   }, delay || 9000);

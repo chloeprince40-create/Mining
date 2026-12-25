@@ -26,6 +26,7 @@ const DATES = ['2026-12-25','2026-12-26','2026-12-27','2026-12-28'];
 export function runRound(round) {
   const players = loadOrBuildCohort(round);
   const results = [];
+  const bands = {'0-50':{n:0,moves:0,rock:0},'50-150':{n:0,moves:0,rock:0},'150+':{n:0,moves:0,rock:0}};
   for (const p of players) {
     let gone = false;
     let prevResult = null;
@@ -41,6 +42,12 @@ export function runRound(round) {
         continue;
       }
       const res = playerDay(p, DATES[d]);
+      for (const run of (res.runs || [])) {
+        const b = run.depth < 50 ? '0-50' : (run.depth < 150 ? '50-150' : '150+');
+        bands[b].n++;
+        bands[b].moves += (run.moves || 0);
+        if (run.rockDeath) bands[b].rock++;
+      }
       const returnedNext = (d < 3) ? willReturn(p, d, res, prevResult) : false;
       res.returnedNext = returnedNext;
       days.push({
@@ -87,6 +94,11 @@ export function runRound(round) {
   }
   console.log('Blackouts: short runs (<20 moves) avg=' + (shortN? (shortDark/shortN).toFixed(2):'n/a') + ' (n=' + shortN + ')');
   console.log('Blackouts: long runs (>=60 moves) avg=' + (longN? (longDark/longN).toFixed(2):'n/a') + ' (n=' + longN + ')');
+  console.log('Depth bands (per run):');
+  for (const b of ['0-50','50-150','150+']) {
+    const x = bands[b];
+    console.log('  ' + b + 'm: n=' + x.n + ' avgMoves=' + (x.n? (x.moves/x.n).toFixed(1):'n/a') + ' rockDeath=' + (x.n? (100*x.rock/x.n).toFixed(1)+'%':'n/a'));
+  }
   const out = { round, players: total, returnRates, dayPlayed, grouped, results };
   const outPath = path.join(__dirname, `results_round${round}.json`);
   fs.writeFileSync(outPath, JSON.stringify(out, null, 2));

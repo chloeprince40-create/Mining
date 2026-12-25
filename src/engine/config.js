@@ -1,5 +1,5 @@
 export const CONFIG = {
-  ruleVersion: 57,
+  ruleVersion: 58,
   speedPickMoves: 32,
   ghostMoves: 12,
   cols: 7,
@@ -17,8 +17,8 @@ export const CONFIG = {
   veinWide: 0.3,
   veinGem: 0.8,
   scatterGem: 0.15,
-  rock: { base: 0.12, perRow: 0.002, max: 0.25 },
-  rockfall: { startRow: 8, base: 0.02, perRow: 0.001, max: 0.08 },
+  rock: { base: 0.22, perRow: 0.007, max: 0.8 },
+  rockfall: { startRow: 8, base: 0.08, perRow: 0.006, max: 0.5 },
   batteriesPerChunk: 1,
   safeRows: 3,
   metersPerRow: 5,

@@ -449,3 +449,9 @@ get several. The roll uses the run seed, depth, and move count, so the same run 
 identically and multiplayer stays consistent. Blackouts never stack: a new one starts only
 after the current one has fully ended. Each blackout stays between 4 and 45 seconds with
 the last-5-second fade, candle light, red danger marks, and the small remaining-time bar.
+
+## Pass: deeper difficulty and falling rocks (ruleVersion 58)
+- Removed the depth/zone caps that kept rocks and overhead sand scarce deep down: rock and rockfall chances now rise with row and zone, with higher maxima; hard-rock chance rises with depth.
+- Timed rockfall spawns more columns, more often, with a shorter warning delay; rocks and sand fall at every depth.
+- Red warning lines and red rock outlines remain drawn above darkness; shields still absorb a falling rock.
+- Simulator: deep runs (150m+) now end by rock 38.5% of the time (n=161) vs 15.3% for 50-150m (n=845) and 0% for 0-50m (n=68); average run length 67.2 moves deep.

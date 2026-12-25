@@ -112,7 +112,8 @@ function buildChunk(seed, k) {
         const rockBase = CONFIG.rock.base + zone * 0.03 + (rockStorm ? 0.08 : 0);
         const p = Math.min(CONFIG.rock.max, rockBase + CONFIG.rock.perRow * row);
         if (h01(seed, 'r', row, col) < p) {
-          t = (zone >= 1 && h01(seed, 'hr', row, col) < 0.35) ? T.HARDROCK : T.ROCK;
+          const hardP = Math.min(0.95, 0.55 + zone * 0.12 + Math.min(0.2, row * 0.002));
+          t = (zone >= 1 && h01(seed, 'hr', row, col) < hardP) ? T.HARDROCK : T.ROCK;
         }
       }
       // v22: geode treasure — rare bonus, chance grows with depth beyond row 20
