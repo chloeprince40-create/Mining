@@ -2479,13 +2479,15 @@ async function loadCountry() {
       if (list) list.appendChild(row);
       if (S.country && c.c === S.country) {
         const bestToday = (S.days[date] && S.days[date].best) || 0;
-        const note = document.createElement('div');
-        note.style.fontSize = '12px';
-        note.style.color = 'var(--muted)';
-        note.style.textAlign = 'center';
-        note.style.width = '100%';
-        note.textContent = 'Your best today: ' + bestToday;
-        if (list) list.appendChild(note);
+        if (bestToday > 0) {
+          const note = document.createElement('div');
+          note.style.fontSize = '12px';
+          note.style.color = 'var(--muted)';
+          note.style.textAlign = 'center';
+          note.style.width = '100%';
+          note.textContent = 'Your best today: ' + bestToday;
+          if (list) list.appendChild(note);
+        }
       }
     }
     // pin own if not in list
@@ -2506,13 +2508,15 @@ async function loadCountry() {
         row.appendChild(n);
         if (list) list.appendChild(row);
         const bestToday = (S.days[date] && S.days[date].best) || 0;
-        const note = document.createElement('div');
-        note.style.fontSize = '12px';
-        note.style.color = 'var(--muted)';
-        note.style.textAlign = 'center';
-        note.style.width = '100%';
-        note.textContent = 'Your best today: ' + bestToday;
-        if (list) list.appendChild(note);
+        if (bestToday > 0) {
+          const note = document.createElement('div');
+          note.style.fontSize = '12px';
+          note.style.color = 'var(--muted)';
+          note.style.textAlign = 'center';
+          note.style.width = '100%';
+          note.textContent = 'Your best today: ' + bestToday;
+          if (list) list.appendChild(note);
+        }
       } else if (S.country) {
         // show own country even before any submission
         const row = document.createElement('div');
@@ -2528,50 +2532,6 @@ async function loadCountry() {
         row.appendChild(avg);
         row.appendChild(n);
         if (list) list.appendChild(row);
-        const bestToday = (S.days[date] && S.days[date].best) || 0;
-        const note = document.createElement('div');
-        note.style.fontSize = '12px';
-        note.style.color = 'var(--muted)';
-        note.style.textAlign = 'center';
-        note.style.width = '100%';
-        note.textContent = 'Your best today: ' + bestToday;
-        if (list) list.appendChild(note);
-      }
-    }
-    // Best countries (rooms) - only when live multiplayer is enabled
-    const rList = $('roomCountryList');
-    if (rList) {
-      rList.innerHTML = '';
-      if (!net.mpEnabled()) {
-        // rooms disabled: keep the section hidden (see setupMpVisibility)
-      } else try {
-        const rData = await net.mpRanking();
-        const rc = (rData && rData.countries) || [];
-        if (rc.length === 0) {
-          const row = document.createElement('div');
-          row.className = 'countryRow';
-          row.textContent = 'No rooms yet';
-          rList.appendChild(row);
-        } else {
-          for (const c of rc.slice(0, 10)) {
-            const row = document.createElement('div');
-            row.className = 'countryRow' + (c.c === S.country ? ' me' : '');
-            const fi = flagImg(c.c);
-            if (fi) row.appendChild(fi);
-            const name = document.createElement('span');
-            name.textContent = c.c;
-            row.appendChild(name);
-            const sc = document.createElement('span');
-            sc.textContent = (c.sum || 0) + ' pts';
-            row.appendChild(sc);
-            const w = document.createElement('span');
-            w.textContent = (c.wins || 0) + ' ' + i18n.t('country.gameWins');
-            row.appendChild(w);
-            rList.appendChild(row);
-          }
-        }
-      } catch {
-        // ignore
       }
     }
   } catch {
