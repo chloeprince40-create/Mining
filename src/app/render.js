@@ -1996,25 +1996,6 @@ export class Renderer {
     ctx.strokeStyle = '#666'; ctx.lineWidth = 1; ctx.stroke();
     ctx.restore();
     ctx.restore();
-    // opponent marker ring + arrow
-    if (opts && opts.isOpponent) {
-      ctx.save();
-      if (_op !== 1) ctx.globalAlpha = _op;
-      ctx.strokeStyle = (opts.ringColor || '#00ffff');
-      ctx.lineWidth = Math.max(2, T * 0.05);
-      ctx.beginPath();
-      ctx.arc(px, bodyY, m * 1.05, 0, Math.PI * 2);
-      ctx.stroke();
-      // arrow above
-      ctx.fillStyle = (opts.ringColor || '#00ffff');
-      ctx.beginPath();
-      ctx.moveTo(px, bodyY - m * 1.35);
-      ctx.lineTo(px - m * 0.25, bodyY - m * 1.05);
-      ctx.lineTo(px + m * 0.25, bodyY - m * 1.05);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-    }
     ctx.restore();
 
   }

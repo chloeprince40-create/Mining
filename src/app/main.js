@@ -952,6 +952,13 @@ function startMpPolling() {
         if (renderer) renderer.remotePlayers = game.remotePlayers;
         if (mode === 'play') updateRoomStrip();
         if (mode === 'dead') renderRoomStandings();
+        // both dead -> show result screen
+        if (game.spectating && game.remotePlayers.length && game.remotePlayers.every((rp) => !rp.alive)) {
+          game.spectating = false;
+          mode = 'dead';
+          const gl = $('goalLine'); if (gl) { gl.style.display = 'none'; }
+          try { renderDeadCard(); } catch {}
+        }
       }
       // handle waiting fallback
       if (room.status === 'waiting' && mpWaitingShown) {
@@ -1017,6 +1024,12 @@ function startMpSync() {
         if (renderer) renderer.remotePlayers = game.remotePlayers;
         if (mode === 'play') updateRoomStrip();
         if (mode === 'dead') renderRoomStandings();
+        if (game.spectating && game.remotePlayers.length && game.remotePlayers.every((rp) => !rp.alive)) {
+          game.spectating = false;
+          mode = 'dead';
+          const gl = $('goalLine'); if (gl) { gl.style.display = 'none'; }
+          try { renderDeadCard(); } catch {}
+        }
       }
     } catch (e) {}
   }, 500);
@@ -1426,6 +1439,7 @@ boardsync.onOp((op) => { try { applyRemoteBoardOp(op); } catch {} });
 
 function applyMove(dir, auto = false) {
   if (!game || mode !== 'play') return;
+  if (game.spectating) return;
   // hide first-run scoring hint on first move
   const sh0 = $('scoreHint');
   if (sh0 && sh0.style.display === 'flex') {
@@ -1789,6 +1803,13 @@ function onRunEnd() {
   }
   if (game && game.multiplayer && mpRoomId) {
     net.mpUpdate({ roomId: mpRoomId, pid: MP_PID, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, chain: game.state.longest || 0, energy: game.state.energy, alive: false, row: game.state.row, col: game.state.col, items: JSON.stringify({ bombs: game.state.bombs || 0, shield: game.state.shield || 0, doubler: game.state.doublerCharges || 0, colors: S.colors }) }).catch(() => {});
+    // Spectate: do not end the screen; watch the other player.
+    game.spectating = true;
+    game.selfDead = true;
+    const gl = $('goalLine');
+    if (gl) { gl.style.display = ''; gl.textContent = 'Waiting for the other player...'; }
+    analytics.track('run_end', { mode: 'mp_spectate', score: Number(game.state.score) || 0, depth: (Number(game.state.depth) || 0) * CONFIG.metersPerRow, moves: Array.isArray(game.moves) ? game.moves.length : 0 });
+    return;
   }
   const tp = $('tutorialPrompt');
   if (tp) tp.style.display = 'none';
@@ -1949,39 +1970,10 @@ function updateRoomStrip() {
   if (!game || !game.multiplayer) { el.style.display = 'none'; el.innerHTML = ''; return; }
   el.style.display = 'flex';
   el.innerHTML = '';
-  const selfEntry = { pid: MP_PID, country: S.country, score: game.state.score, alive: !game.state.over };
+  const selfEntry = { pid: MP_PID, country: S.country, score: game.state.score, alive: !game.state.over, colors: S.colors };
   const list = [selfEntry].concat(game.remotePlayers || []);
-  // group by country
-  const byCountry = new Map();
-  for (const m of list) {
-    const c = m.country || '?';
-    if (!byCountry.has(c)) byCountry.set(c, { country: c, total: 0, players: [] });
-    const g = byCountry.get(c);
-    g.total += (m.score || 0);
-    g.players.push(m);
-  }
-  const countries = [...byCountry.values()].sort((a, b) => b.total - a.total);
-  // country chips first
-  for (const g of countries) {
-    const chip = document.createElement('span');
-    chip.className = 'roomChip' + (g.country === S.country ? ' me' : '');
-    if (g.country === S.country) chip.style.outline = '2px solid var(--gold)';
-    const fi = flagImg(g.country);
-    if (fi) { fi.width = 12; fi.height = 8; chip.appendChild(fi); }
-    const t = document.createElement('span');
-    t.textContent = String(Number(g.total) || 0);
-    t.style.fontWeight = '700';
-    chip.appendChild(t);
-    el.appendChild(chip);
-  }
-  // divider
-  const div = document.createElement('span');
-  div.textContent = '|';
-  div.style.opacity = '0.5';
-  div.style.padding = '0 2px';
-  el.appendChild(div);
-  // player chips (small)
-  for (const m of list) {
+  // exactly two scores, one per player
+  for (const m of list.slice(0, 2)) {
     const chip = document.createElement('span');
     chip.className = 'roomChip';
     chip.style.fontSize = '10px';
@@ -2233,7 +2225,7 @@ function renderDeadCard() {
     const date = game.date;
     const day = date ? S.days[date] : null;
     const used = day ? day.attempts.length : 0;
-    againBtn.style.display = (game.practice || used < CONFIG.maxAttempts) ? '' : 'none';
+    againBtn.style.display = (game.multiplayer ? 'none' : ((game.practice || used < CONFIG.maxAttempts) ? '' : 'none'));
   }
   const shareBtn = $('shareBtn');
   if (shareBtn) shareBtn.style.display = game.practice ? 'none' : '';

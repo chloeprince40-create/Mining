@@ -496,3 +496,10 @@ the last-5-second fade, candle light, red danger marks, and the small remaining-
 - A steady stream of golden grains pours from its underside in normal and dark mode.
 - Red warning mark stays when it hangs above the miner; dust puff on landing.
 - Legend and How to play now show a matching sand icon with a one-line entry.
+
+## Multiplayer fixes (ruleVersion 64)
+
+- Removed the contrast ring drawn around the opponent miner. Miners stay distinguishable by their own colours and the opponent flag badge.
+- A player who dies first stays on the shared board in spectate mode, with a "Waiting for the other player..." line, until the other player dies.
+- When both players are dead, the dead screen shows "Play with others" (starts a new multiplayer room) and "Home"; the solo retry button is hidden in multiplayer.
+- The multiplayer score strip now shows exactly two scores, one per player, with flag and colour dot. Country totals and the divider were removed.
