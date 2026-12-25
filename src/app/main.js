@@ -2454,6 +2454,33 @@ async function loadCountry() {
       }
       return;
     }
+    const mpData = await net.mpRanking().catch(() => null);
+    const winsByCountry = {};
+    if (mpData && Array.isArray(mpData.countries)) {
+      for (const c of mpData.countries) winsByCountry[c.c] = c.wins || 0;
+    }
+    const header = document.createElement('div');
+    header.className = 'countryRow rankingHeader';
+    const hFlag = document.createElement('span');
+    hFlag.style.width = '24px';
+    header.appendChild(hFlag);
+    const hCountry = document.createElement('span');
+    hCountry.className = 'countryName';
+    hCountry.textContent = 'Country';
+    header.appendChild(hCountry);
+    const hAvg = document.createElement('span');
+    hAvg.className = 'countryAvg';
+    hAvg.textContent = 'Avg score';
+    header.appendChild(hAvg);
+    const hPlayers = document.createElement('span');
+    hPlayers.className = 'countryPlayers';
+    hPlayers.textContent = 'Players';
+    header.appendChild(hPlayers);
+    const hWins = document.createElement('span');
+    hWins.className = 'countryWins';
+    hWins.textContent = 'Wins';
+    header.appendChild(hWins);
+    if (list) list.appendChild(header);
     const countries = (data.countries || []).slice(0, 10);
     for (const c of countries) {
       const row = document.createElement('div');
@@ -2461,13 +2488,20 @@ async function loadCountry() {
       const fi = flagImg(c.c);
       if (fi) row.appendChild(fi);
       const name = document.createElement('span');
+      name.className = 'countryName';
       name.textContent = c.c;
       row.appendChild(name);
       const avg = document.createElement('span');
+      avg.className = 'countryAvg';
       avg.textContent = Math.round(c.avg || 0);
       const n = countEl(c.n);
+      n.className = 'countryPlayers';
       row.appendChild(avg);
       row.appendChild(n);
+      const wins = document.createElement('span');
+      wins.className = 'countryWins';
+      wins.textContent = String(winsByCountry[c.c] || 0);
+      row.appendChild(wins);
       if (list) list.appendChild(row);
       if (S.country && c.c === S.country) {
         const bestToday = (S.days[date] && S.days[date].best) || 0;
@@ -2491,13 +2525,20 @@ async function loadCountry() {
         const fi = flagImg(own.c);
         if (fi) row.appendChild(fi);
         const name = document.createElement('span');
+        name.className = 'countryName';
         name.textContent = own.c;
         row.appendChild(name);
         const avg = document.createElement('span');
+        avg.className = 'countryAvg';
         avg.textContent = Math.round(own.avg || 0);
         const n = countEl(own.n);
+        n.className = 'countryPlayers';
         row.appendChild(avg);
         row.appendChild(n);
+        const wins = document.createElement('span');
+        wins.className = 'countryWins';
+        wins.textContent = String(winsByCountry[own.c] || 0);
+        row.appendChild(wins);
         if (list) list.appendChild(row);
         const bestToday = (S.days[date] && S.days[date].best) || 0;
         if (bestToday > 0) {
@@ -2516,13 +2557,20 @@ async function loadCountry() {
         const fi = flagImg(S.country);
         if (fi) row.appendChild(fi);
         const name = document.createElement('span');
+        name.className = 'countryName';
         name.textContent = S.country;
         row.appendChild(name);
         const avg = document.createElement('span');
+        avg.className = 'countryAvg';
         avg.textContent = '0';
         const n = countEl(0);
+        n.className = 'countryPlayers';
         row.appendChild(avg);
         row.appendChild(n);
+        const wins = document.createElement('span');
+        wins.className = 'countryWins';
+        wins.textContent = '0';
+        row.appendChild(wins);
         if (list) list.appendChild(row);
       }
     }
