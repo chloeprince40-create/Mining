@@ -65,3 +65,5 @@ self.addEventListener('fetch', (e) => {
     }),
   );
 });
+
+/* v60 */

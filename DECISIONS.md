@@ -463,3 +463,12 @@ the last-5-second fade, candle light, red danger marks, and the small remaining-
 - Only gems of the current chain colour are pulled, unchanged.
 - The same `magnetPull` engine rule and `magnetPulls` replay list are used, so scores still verify and the daily ranking stays fair.
 - Multiplayer shows pulls on both screens via the existing board diff (`mine` ops) plus score sync.
+
+## One free column for falling rocks (ruleVersion 60)
+
+- Timed rockfall and hanging sand can never occupy all 7 columns; at least one column
+  stays clear so there is always a way out.
+- `rockfallThreat` caps the fall count at 6 columns; `pickRockfallCols` skips any
+  column that would be the last free one, and drops trailing picks so one stays open.
+- Deeper runs still get more falls and shorter warnings, but the one-free-column rule
+  always holds. Red warning lines and red outlines stay above darkness.

@@ -9,6 +9,7 @@ import * as p2p from './p2p.js';
 import * as boardsync from './boardsync.js';
 import * as mpflow from './mpflow.js';
 import * as darkmode from './darkmode.js';
+import { rockfallThreat, pickRockfallCols } from './rockfall.js';
 import * as share from './share.js';
 import * as audio from './audio.js';
 import * as haptics from './haptics.js';
@@ -438,6 +439,8 @@ function startLoop() {
 }
 
 export { startLoop };
+export { rockfallThreat, pickRockfallCols } from './rockfall.js';
+if (typeof globalThis !== 'undefined') { globalThis.rockfallThreat = rockfallThreat; globalThis.pickRockfallCols = pickRockfallCols; }
 export function __setRenderer(r) { renderer = r; }
 export function __setGame(g) { game = g; }
 export function __setMode(m) { mode = m; }
@@ -1686,35 +1689,18 @@ function applyMove(dir, auto = false) {
   }
 }
 
-function rockfallThreat(depth) {
-  const d = Math.max(0, Number(depth) || 0);
-  const count = Math.min(7, 1 + Math.floor(d / 3));
-  const interval = Math.max(1500, 7000 - d * 240);
-  return { count, interval };
-}
-
-function pickRockfallCols(state, count) {
-  const cols = [];
-  const center = Math.max(0, Math.min(CONFIG.cols - 1, Number(state.col) || 0));
-  const offsets = [0, 2, -2, 3, -3, 1, -1];
-  for (let i = 0; i < offsets.length && cols.length < count; i++) {
-    let c = center + offsets[i];
-    if (c < 0) c = 0;
-    if (c >= CONFIG.cols) c = CONFIG.cols - 1;
-    if (cols.indexOf(c) === -1) cols.push(c);
-  }
-  for (let c = 0; c < CONFIG.cols && cols.length < count; c++) {
-    if (cols.indexOf(c) === -1) cols.push(c);
-  }
-  return cols;
-}
-
 function scheduleRockfall(delay) {
   if (!game || game.state.over) return;
   const t = setTimeout(() => {
     if (!game || game.state.over) return;
     const threat = rockfallThreat(game.state.depth);
-    const cols = pickRockfallCols(game.state, threat.count);
+    const occupied = (game.rockWarnings || []).map((w) => w.col);
+    const cols = pickRockfallCols(game.state, threat.count, occupied);
+    if (!cols || cols.length === 0) {
+      const nextThreat = rockfallThreat(game.state.depth);
+      scheduleRockfall(nextThreat.interval);
+      return;
+    }
     const now0 = Date.now();
     game.rockWarnings = cols.map((c) => ({ col: c, until: now0 + 900 }));
     try { haptic(haptics.rockfallWarningPattern()); } catch {}
