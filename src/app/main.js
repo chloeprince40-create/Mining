@@ -817,6 +817,7 @@ function startRun(practice) {
   latestSummary = null;
   if (game) {
     game.darkTriggerDepth = darkmode.darkTriggerDepth(game.state.seed);
+    game.darkNextDepthM = game.darkTriggerDepth;
     game.darkDurationMs = darkmode.darkDurationMs(game.state.seed);
     game.darkTriggered = false;
     game.darkUntil = 0;
@@ -1029,6 +1030,7 @@ function startMpGame(seed, roomId) {
     roomId,
     remotePlayers: [],
     darkTriggerDepth: darkmode.darkTriggerDepth(seed),
+    darkNextDepthM: darkmode.darkTriggerDepth(seed),
     darkDurationMs: darkmode.darkDurationMs(seed),
     darkTriggered: false,
     darkUntil: 0,
@@ -1329,7 +1331,7 @@ function emitBoardDiff(before, after) {
       boardsync.emit({ type: 'rockFall', fromRow: row, toRow: row + 1, col });
     }
   }
-  if (!before.darkTriggered && after.darkTriggered) boardsync.emit({ type: 'darkStart', duration: Math.max(0, (after.darkUntil || 0) - performance.now()) });
+  if (!before.darkUntil && after.darkUntil) boardsync.emit({ type: 'darkStart', duration: Math.max(0, (after.darkUntil || 0) - performance.now()) });
   if (before.darkUntil && !after.darkUntil) boardsync.emit({ type: 'darkEnd' });
   if (after.lightUntil > before.lightUntil) boardsync.emit({ type: 'light', duration: Math.max(0, (after.lightUntil || 0) - performance.now()) });
 }
@@ -1594,12 +1596,22 @@ function applyMove(dir, auto = false) {
     itemStatus.textContent = bits.join(' · ');
   }
   updateBombButton();
-  // Dark mode trigger: when miner reaches the run's random deep-enough depth.
+  // Dark mode: repeated blackouts. Host triggers in multiplayer; guests receive them.
   try {
-    if (game && !game.darkTriggered && (game.state.depth * CONFIG.metersPerRow) >= (game.darkTriggerDepth || 0)) {
-      game.darkTriggered = true;
-      game.darkUntil = performance.now() + (game.darkDurationMs || darkmode.darkDurationMs(game.state.seed));
-      try { renderer.notifyShake(); } catch {}
+    if (game && !(game.multiplayer && mpRole !== 'host')) {
+      const depthM = game.state.depth * CONFIG.metersPerRow;
+      const now = performance.now();
+      // End a finished blackout before considering a new one (no stacking).
+      if (game.darkUntil && now >= game.darkUntil) {
+        game.darkUntil = 0;
+        const next = darkmode.rollNextDark(game.state.seed, depthM, game.moves.length);
+        game.darkNextDepthM = (next == null) ? Infinity : next;
+      }
+      if (!game.darkUntil && depthM >= (game.darkNextDepthM == null ? (game.darkTriggerDepth || 0) : game.darkNextDepthM)) {
+        const dur = darkmode.darkDurationMs(game.state.seed, depthM, game.moves.length);
+        game.darkUntil = now + dur;
+        try { renderer.notifyShake(); } catch {}
+      }
     }
   } catch {}
   if (boardBefore) {
@@ -2379,6 +2391,7 @@ function startTutorial(practice) {
     tutorialStep: 0,
     tutorialTimer: 0,
     darkTriggerDepth: darkmode.darkTriggerDepth(seed),
+    darkNextDepthM: darkmode.darkTriggerDepth(seed),
     darkDurationMs: darkmode.darkDurationMs(seed),
     darkTriggered: false,
     darkUntil: 0,
@@ -2852,6 +2865,7 @@ function resumeSavedRun() {
       started: true,
       attemptConsumed: false,
       darkTriggerDepth: darkmode.darkTriggerDepth(seed),
+      darkNextDepthM: darkmode.darkTriggerDepth(seed),
       darkDurationMs: darkmode.darkDurationMs(seed),
       darkTriggered: false,
       darkUntil: 0,
@@ -2872,9 +2886,8 @@ function resumeSavedRun() {
       game.magnetPulls = pulls;
     } catch {}
     game.attemptConsumed = game.moves.length > 0;
-    if (!game.state.over && !game.darkTriggered && (game.state.depth * CONFIG.metersPerRow) >= (game.darkTriggerDepth || 0)) {
-      game.darkTriggered = true;
-      game.darkUntil = performance.now() + (game.darkDurationMs || darkmode.darkDurationMs(game.state.seed));
+    if (!game.state.over && !(game.darkUntil > 0) && (game.state.depth * CONFIG.metersPerRow) >= (game.darkNextDepthM == null ? (game.darkTriggerDepth || 0) : game.darkNextDepthM)) {
+      game.darkUntil = performance.now() + darkmode.darkDurationMs(game.state.seed, game.state.depth * CONFIG.metersPerRow, game.moves.length);
     }
     mode = 'play';
     ui.showScreen('play');

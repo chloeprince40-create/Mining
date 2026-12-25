@@ -439,3 +439,13 @@ Known run (tutorial seed `vein1|tutorial|0`, moves down,down,down,right,down):
 - Falling grains trickle under it while it hangs; a tan dust puff appears on landing.
 - The red warning mark and landing cell outline remain; grey rock and dark hard rock stay distinct.
 - Drawing uses plain canvas paths and rects only, no images or filters.
+
+## Repeated blackouts (ruleVersion 57)
+
+Blackouts are no longer one per run. After a blackout ends, a seeded roll decides whether
+another one happens later. The roll chance and the wait in meters both rise with depth and
+with how long the run has lasted, so short runs get at most one blackout and long deep runs
+get several. The roll uses the run seed, depth, and move count, so the same run replays
+identically and multiplayer stays consistent. Blackouts never stack: a new one starts only
+after the current one has fully ended. Each blackout stays between 4 and 45 seconds with
+the last-5-second fade, candle light, red danger marks, and the small remaining-time bar.

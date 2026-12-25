@@ -52,6 +52,7 @@ export function runRound(round) {
         bestScore: res.bestScore,
         totalMoves: res.totalMoves,
         totalItems: res.totalItems,
+        totalDark: res.totalDark,
         quitReason: res.quitReason,
         returnedNext,
       });
@@ -75,6 +76,17 @@ export function runRound(round) {
   }
   const grouped = Object.entries(reasons).sort((a,b) => b[1]-a[1]);
 
+  // blackout counts by run length
+  let shortDark = 0, shortN = 0, longDark = 0, longN = 0;
+  for (const r of results) for (const d of r.days) {
+    if (!d.played) continue;
+    const td = d.totalDark || 0;
+    const tm = d.totalMoves || 0;
+    if (tm < 20) { shortDark += td; shortN++; }
+    else if (tm >= 60) { longDark += td; longN++; }
+  }
+  console.log('Blackouts: short runs (<20 moves) avg=' + (shortN? (shortDark/shortN).toFixed(2):'n/a') + ' (n=' + shortN + ')');
+  console.log('Blackouts: long runs (>=60 moves) avg=' + (longN? (longDark/longN).toFixed(2):'n/a') + ' (n=' + longN + ')');
   const out = { round, players: total, returnRates, dayPlayed, grouped, results };
   const outPath = path.join(__dirname, `results_round${round}.json`);
   fs.writeFileSync(outPath, JSON.stringify(out, null, 2));

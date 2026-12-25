@@ -1,5 +1,6 @@
 import { createState, step, hasLegalMove, useBomb } from '../../src/engine/engine.js';
 import { dailyMap } from '../../src/engine/daily.js';
+import * as darkmode from '../../src/app/darkmode.js';
 import crypto from 'node:crypto';
 
 function h01(s) {
@@ -40,6 +41,9 @@ export function playRun(profile, seed, runIndex) {
   let lastDepth = 0;
   let stuck = 0;
   let itemsUsed = 0;
+  let darkNextDepthM = darkmode.darkTriggerDepth(seed);
+  let darkUntilMove = -1;
+  let darkCount = 0;
   const startEnergy = state.energy;
   while (!state.over && moves < 300) {
     if (!hasLegalMove(state)) break;
@@ -51,6 +55,17 @@ export function playRun(profile, seed, runIndex) {
     if (state.bombs > 0 && h01(profile.id + '|' + seed + '|bomb|' + moves) < (skill >= 3 ? 0.6 : 0.25)) {
       const ev = useBomb(state);
       if (ev.some(e => e.type === 'bombUse')) itemsUsed++;
+    }
+    const depthM = state.depth * 5;
+    if (darkUntilMove >= 0 && moves >= darkUntilMove) {
+      darkUntilMove = -1;
+      const next = darkmode.rollNextDark(seed, depthM, moves);
+      darkNextDepthM = (next == null) ? Infinity : next;
+    }
+    if (darkUntilMove < 0 && depthM >= darkNextDepthM) {
+      const dur = darkmode.darkDurationMs(seed, depthM, moves);
+      darkCount += 1;
+      darkUntilMove = moves + Math.max(1, Math.ceil(dur / 1000));
     }
     // choose direction
     let candidates = [0, 1, 2].map(d => ({ d, s: targetScore(state, d) }));
@@ -87,6 +102,7 @@ export function playRun(profile, seed, runIndex) {
     over: state.over,
     quitEarly: !state.over && moves < 300,
     bestChain: state.longest,
+    darkCount,
   };
 }
 
@@ -97,7 +113,7 @@ export function playerDay(profile, date) {
   const maxRuns = profile.patience === 'low' ? Math.max(1, habitRuns - 1) : habitRuns;
   const runs = [];
   let quitReason = null;
-  let bestDepth = 0, bestScore = 0, totalMoves = 0, totalItems = 0;
+  let bestDepth = 0, bestScore = 0, totalMoves = 0, totalItems = 0, totalDark = 0;
   for (let r = 0; r < maxRuns; r++) {
     const run = playRun(profile, seed, r);
     runs.push(run);
@@ -105,6 +121,7 @@ export function playerDay(profile, date) {
     bestScore = Math.max(bestScore, run.score);
     totalMoves += run.moves;
     totalItems += run.itemsUsed;
+    totalDark += (run.darkCount || 0);
     if (run.quitEarly) {
       quitReason = assignQuitReason(profile, run, bestDepth, bestScore, totalMoves);
       break;
@@ -125,7 +142,7 @@ export function playerDay(profile, date) {
       quitReason = assignQuitReason(profile, runs[runs.length-1], bestDepth, bestScore, totalMoves);
     }
   }
-  return { seed, runs, bestDepth, bestScore, totalMoves, totalItems, quitReason, maxRuns };
+  return { seed, runs, bestDepth, bestScore, totalMoves, totalItems, totalDark, quitReason, maxRuns };
 }
 
 function assignQuitReason(profile, run, bestDepth, bestScore, totalMoves) {
