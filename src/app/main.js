@@ -308,44 +308,49 @@ function startLoop() {
     } catch (e) {
       noteRenderError(e);
     }
-    // Time-based magnet pulls: one chain-colour gem at a time while active.
+    // Magnet pulls: while active, pull every chain-colour gem in the 8 cells
+    // around the miner at once (and again whenever new ones come into range).
     try {
       if (mode === 'play' && game && game.state && !game.state.over && !(game && game.paused) && game.magnetUntil) {
         const now = performance.now();
         if (now < game.magnetUntil) {
-          if (!game.nextMagnetPullAt || now >= game.nextMagnetPullAt) {
-            const st = game.state;
-            if ((st.chain && st.chain.color) >= 0) {
-              let best = null, bestDist = 99;
-              for (let dr = -1; dr <= 1; dr++) {
-                for (let dc = -1; dc <= 1; dc++) {
-                  if (dr === 0 && dc === 0) continue;
-                  const rr = st.row + dr, cc = st.col + dc;
-                  if (rr < 0 || cc < 0 || cc >= (CONFIG.cols || 7)) continue;
-                  const key = rr * (CONFIG.cols || 7) + cc;
-                  if (st.mined && st.mined.has(key)) continue;
-                  const t2 = st.tileAt(st.seed, rr, cc);
-                  if (t2 !== (T.GEM0 + st.chain.color)) continue;
-                  const d = Math.abs(dr) + Math.abs(dc);
-                  if (d < bestDist) { bestDist = d; best = { r: rr, c: cc }; }
-                }
+          const st = game.state;
+          if ((st.chain && st.chain.color) >= 0) {
+            const targets = [];
+            for (let dr = -1; dr <= 1; dr++) {
+              for (let dc = -1; dc <= 1; dc++) {
+                if (dr === 0 && dc === 0) continue;
+                const rr = st.row + dr, cc = st.col + dc;
+                if (rr < 0 || cc < 0 || cc >= (CONFIG.cols || 7)) continue;
+                const key = rr * (CONFIG.cols || 7) + cc;
+                if (st.mined && st.mined.has(key)) continue;
+                const t2 = st.tileAt(st.seed, rr, cc);
+                if (t2 !== (T.GEM0 + st.chain.color)) continue;
+                targets.push({ r: rr, c: cc, d: Math.abs(dr) + Math.abs(dc) });
               }
-              if (best) {
-                const snapBefore = (game && game.multiplayer) ? boardSnapshot() : null;
-                const evs = magnetPull(st, best.r, best.c);
-                if (!game.magnetPulls) game.magnetPulls = [];
-                game.magnetPulls.push({ i: (game.moves || []).length, r: best.r, c: best.c });
+            }
+            if (targets.length > 0) {
+              targets.sort((a, b) => a.d - b.d || a.r - b.r || a.c - b.c);
+              const snapBefore = (game && game.multiplayer) ? boardSnapshot() : null;
+              if (!game.magnetPulls) game.magnetPulls = [];
+              for (const tg of targets) {
+                const evs = magnetPull(st, tg.r, tg.c);
+                game.magnetPulls.push({ i: (game.moves || []).length, r: tg.r, c: tg.c });
                 for (const e of evs) {
                   if (e.type === 'magnetPull') {
                     try { renderer.notifyScorePop(e.pts, e.row, e.col); } catch {}
                     try { renderer.notifyGem(e.row, e.col, st.chain.color, st.chain.len); } catch {}
+                    try { audio.soundGem(st.chain.color, st.chain.len); } catch {}
+                    try { haptics.magnetTickPattern(); } catch {}
                   }
                 }
-                if (snapBefore) { const snapAfter = boardSnapshot(); emitBoardDiff(snapBefore, snapAfter); }
-                try { ui.setHud({ score: st.score, energy: st.energy, maxEnergy: CONFIG.energyMax, flag: S.country || '', rank: null, chainLen: st.chain.len, chainColor: st.chain.color, depth: st.depth * CONFIG.metersPerRow }); } catch {}
+              }
+              if (snapBefore) { const snapAfter = boardSnapshot(); emitBoardDiff(snapBefore, snapAfter); }
+              try { ui.setHud({ score: st.score, energy: st.energy, maxEnergy: CONFIG.energyMax, flag: S.country || '', rank: null, chainLen: st.chain.len, chainColor: st.chain.color, depth: st.depth * CONFIG.metersPerRow }); } catch {}
+              if (game.multiplayer && mpRoomId) {
+                try { net.mpUpdate({ roomId: mpRoomId, pid: MP_PID, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, chain: game.state.chain.len, energy: game.state.energy, alive: !game.state.over, row: game.state.row, col: game.state.col, items: JSON.stringify({ bombs: game.state.bombs || 0, shield: game.state.shield || 0, doubler: game.state.doublerCharges || 0, colors: S.colors }) }).catch(() => {}); } catch {}
               }
             }
-            game.nextMagnetPullAt = now + 450;
           }
         } else {
           game.magnetUntil = 0;

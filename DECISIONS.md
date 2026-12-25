@@ -455,3 +455,11 @@ the last-5-second fade, candle light, red danger marks, and the small remaining-
 - Timed rockfall spawns more columns, more often, with a shorter warning delay; rocks and sand fall at every depth.
 - Red warning lines and red rock outlines remain drawn above darkness; shields still absorb a falling rock.
 - Simulator: deep runs (150m+) now end by rock 38.5% of the time (n=161) vs 15.3% for 50-150m (n=845) and 0% for 0-50m (n=68); average run length 67.2 moves deep.
+
+## Magnet pulls all adjacent chain gems (ruleVersion 59)
+
+- Magnet now pulls every chain-colour gem in the 8 cells around the miner at once, each with its own pull animation, score pop and sound, instead of one gem every 450 ms.
+- While the magnet stays active (about 8 s), any matching gem that comes into the 8 cells as the miner moves is pulled right away.
+- Only gems of the current chain colour are pulled, unchanged.
+- The same `magnetPull` engine rule and `magnetPulls` replay list are used, so scores still verify and the daily ranking stays fair.
+- Multiplayer shows pulls on both screens via the existing board diff (`mine` ops) plus score sync.
