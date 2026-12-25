@@ -590,6 +590,22 @@ export class Renderer {
 
   notifyMove(fromRow, fromCol, toRow, toCol) {
     this.playerAnim = { start: performance.now() };
+    // dust puff behind the miner
+    if (!this.reduced && this.particles.length < this.maxParticles) {
+      const T = this.T;
+      const cx = fromCol * T + T/2;
+      const cy = fromRow * T + T*0.8;
+      for (let i = 0; i < 6 && this.particles.length < this.maxParticles; i++) {
+        this.particles.push({
+          x: cx, y: cy,
+          vx: (Math.random()-0.5)*60,
+          vy: -20 - Math.random()*40,
+          life: 0.35,
+          t: performance.now(),
+          color: 'rgba(180,150,110,0.8)',
+        });
+      }
+    }
     if (this.reduced) {
       this.playerVisual.row = toRow;
       this.playerVisual.col = toCol;
@@ -902,8 +918,9 @@ export class Renderer {
         const isItem = (tile === 4 || tile === 8 || tile === 9 || tile === 10 || tile === 11 || tile === 12 || tile === 13 || tile === 14 || tile === TILE.CANDLE);
         if (isItem && !(state.mined && state.mined.has(row * 7 + col))) {
           const cx = drawX + T/2, cy = drawY + T/2;
+          const flicker = tile === TILE.CANDLE ? (0.25 + 0.15*Math.abs(Math.sin(now*0.07))) : 0.35;
           const gl = ctx.createRadialGradient(cx, cy, 2, cx, cy, T*0.55);
-          gl.addColorStop(0, 'rgba(255,230,150,0.35)');
+          gl.addColorStop(0, 'rgba(255,230,150,' + flicker + ')');
           gl.addColorStop(1, 'rgba(255,230,150,0)');
           ctx.fillStyle = gl;
           ctx.fillRect(drawX, drawY, T, T);
@@ -1480,6 +1497,14 @@ export class Renderer {
     // self miner
     this.drawMiner(this.playerVisual.row, this.playerVisual.col, this.minerColors, now, { isOpponent: false, opacity: 1, digging: this.playerAnim && (now - this.playerAnim.start < ( (this.game && this.game.state && this.game.state.fastUntil !== undefined && this.game.state.fastUntil > this.game.state.moves.length) ? 45 : 140)), speedActive: !!(this.game && this.game.state && this.game.state.fastUntil !== undefined && this.game.state.fastUntil > this.game.state.moves.length) });
     // low-energy pulse indicator handled by DOM; nothing here.
+    // soft blackout vignette at screen edges
+    {
+      const vg = ctx.createRadialGradient(this.cssW/2, this.cssH/2, this.cssH*0.35, this.cssW/2, this.cssH/2, this.cssH*0.75);
+      vg.addColorStop(0, 'rgba(0,0,0,0)');
+      vg.addColorStop(1, 'rgba(0,0,0,0.35)');
+      ctx.fillStyle = vg;
+      ctx.fillRect(0, 0, this.cssW, this.cssH);
+    }
 
     // Compact surface edge: dark rock ceiling with wooden mine entrance beam + lamp.
     // Scrolls away as the miner digs down.
