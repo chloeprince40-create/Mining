@@ -1259,23 +1259,27 @@ export class Renderer {
       if (remaining < 5000) alpha = 0.82 * (remaining / 5000);
       if (alpha > 0) {
         ctx.save();
-        ctx.fillStyle = 'rgba(0,0,0,' + alpha.toFixed(3) + ')';
-        ctx.fillRect(0, 0, W, H);
-        // candle light: cut a large warm hole around the miner (>= 4 tiles), flicker
+        // candle light: when lit, draw darkness as a radial gradient that is
+        // transparent at the miner (so the board shows) and dark at the radius.
         if (game.lightUntil && now < game.lightUntil) {
           const pv = this.playerVisual || { row: 0, col: 3 };
           const cx = (pv.col != null ? pv.col : (game.state.col || 0)) * T + T / 2;
           const cy = (pv.row != null ? pv.row : (game.state.row || 0)) * T + T / 2 - camY;
           const flicker = 1 + 0.06 * Math.sin(now / 90) + 0.03 * Math.sin(now / 157);
           const r = Math.max(T * 4.5, 180) * flicker;
-          const grad = ctx.createRadialGradient(cx, cy, T * 0.5, cx, cy, r);
-          grad.addColorStop(0, 'rgba(0,0,0,1)');
-          grad.addColorStop(0.72, 'rgba(0,0,0,0.92)');
-          grad.addColorStop(1, 'rgba(0,0,0,0)');
-          ctx.globalCompositeOperation = 'destination-out';
+          const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+          grad.addColorStop(0, 'rgba(0,0,0,0)');
+          grad.addColorStop(0.55, 'rgba(0,0,0,0)');
+          grad.addColorStop(0.82, 'rgba(0,0,0,' + (alpha * 0.35).toFixed(3) + ')');
+          grad.addColorStop(1, 'rgba(0,0,0,' + alpha.toFixed(3) + ')');
           ctx.fillStyle = grad;
-          ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
-          ctx.globalCompositeOperation = 'source-over';
+          ctx.fillRect(0, 0, W, H);
+          // warm tint over the lit area
+          const warm = ctx.createRadialGradient(cx, cy, 0, cx, cy, r * 0.9);
+          warm.addColorStop(0, 'rgba(255,200,110,0.14)');
+          warm.addColorStop(1, 'rgba(255,200,110,0)');
+          ctx.fillStyle = warm;
+          ctx.fillRect(0, 0, W, H);
           // soft golden edge glow
           const gr = r * 1.06;
           const edgeAlpha = 0.16 + 0.05 * Math.sin(now / 110);
@@ -1287,6 +1291,9 @@ export class Renderer {
           ctx.fillStyle = g2;
           ctx.fillRect(cx - gr, cy - gr, gr * 2, gr * 2);
           ctx.restore();
+        } else {
+          ctx.fillStyle = 'rgba(0,0,0,' + alpha.toFixed(3) + ')';
+          ctx.fillRect(0, 0, W, H);
         }
         ctx.restore();
       }
