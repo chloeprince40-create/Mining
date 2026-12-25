@@ -1,3 +1,4 @@
+// build f9de02376e
 import { CONFIG } from './engine/config.js';
 import { dailySalt, dailySeed } from './engine/daily.js';
 import { simulate } from './engine/engine.js';
