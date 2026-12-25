@@ -1257,7 +1257,7 @@ function updateBombButton() {
   const btn = $('bombBtn');
   if (!btn || !game || !game.state) { if (btn) btn.style.display = 'none'; return; }
   const n = game.state.bombs || 0;
-  if (n > 0) { btn.style.display = ''; btn.innerHTML = ui.icon('bomb', 18) + (n > 1 ? n : ''); }
+  if (n > 0) { btn.style.display = ''; btn.innerHTML = ui.icon('bomb', 18) + ' ' + n; }
   else btn.style.display = 'none';
 }
 
