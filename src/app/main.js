@@ -27,6 +27,7 @@ const MP_PID = store.newPid(); // { state, practice, date, salt, moves, prevTunn
 let latestSummary = null; // last verified score summary for the current run
 let updateReloading = false;
 let mpRoomId = null;
+let mpGeneration = 0;
 let mpRole = null;
 let mpSyncTimer = null;
 let mpPollTimer = null;
@@ -923,6 +924,7 @@ function cancelMp() {
   }
   mpRoomId = null;
   mpRole = null;
+  mpGeneration++;
   const mpStatusEl = $('mpStatus'); if (mpStatusEl) mpStatusEl.style.display = 'none';
   showMpWaiting(false);
   const submitBtn = $('joinCodeSubmit');
@@ -949,14 +951,16 @@ function finishMpGame() {
   try { renderDeadCard(); } catch {}
 }
 
-function startMpPolling() {
+function startMpPolling(gen = mpGeneration) {
   if (mpPollTimer) clearInterval(mpPollTimer);
   mpPollTimer = setInterval(async () => {
+    if (gen !== mpGeneration) { clearInterval(mpPollTimer); mpPollTimer = null; return; }
     if (!mpRoomId) return;
     try {
       const rid = (game && game.roomId) || mpRoomId;
       if (!rid) return;
       const data = await net.mpRoom(rid, MP_PID);
+      if (gen !== mpGeneration) return;
       if (data && data.remoteLeft) {
         try { cancelMp(); } catch {}
         try { ui.toast(i18n.t('mp.otherLeft')); } catch {}
@@ -1018,10 +1022,12 @@ function startMpPolling() {
           const guestJoined = net.relayEnabled() ? hasRemote : p2p.hasGuestJoined();
           const canStart = mpflow.canStartGame({ role, roomStatus: room.status, hasRemote, guestJoined, msUntilStart: ms });
           if (ms <= 0 && canStart) {
+            if (gen !== mpGeneration) return;
+            if (!mpRoomId) return;
             showMpWaiting(false);
             if (mpPollTimer) { clearInterval(mpPollTimer); mpPollTimer = null; }
             try { startMpGame(room.seed, mpRoomId); } catch (e) {}
-            startMpSync();
+            startMpSync(gen);
           } else {
           }
           if (role === 'host' && ms <= 0 && !guestJoined && Date.now() - room.startedAt > mpflow.HOST_ACK_TIMEOUT_MS) {
@@ -1035,9 +1041,10 @@ function startMpPolling() {
   }, 2000);
 }
 
-function startMpSync() {
+function startMpSync(gen = mpGeneration) {
   if (mpSyncTimer) clearInterval(mpSyncTimer);
   mpSyncTimer = setInterval(async () => {
+    if (gen !== mpGeneration) { clearInterval(mpSyncTimer); mpSyncTimer = null; return; }
     const rid = (game && game.roomId) || mpRoomId;
     if (!rid || !game || !game.multiplayer) return;
     try {
@@ -1126,7 +1133,7 @@ function startMpGame(seed, roomId) {
   scheduleRockfall(9000);
   try { updateItemStatus(); } catch {}
   // keep polling for remote updates
-  startMpPolling();
+  startMpPolling(mpGeneration);
 }
 
 async function handleMultiplayer() {
@@ -1142,10 +1149,15 @@ async function handleMultiplayer() {
     try { game.spectating = false; } catch {}
     try { game.selfDead = false; } catch {}
     try { game.mpDead = false; } catch {}
+    try { game.over = true; } catch {}
     game = null;
     if (renderer) { try { renderer.remotePlayers = []; } catch {} }
   }
+  // Clear any stale room id even when no game object is present.
+  mpRoomId = null;
+  mpRole = null;
   mpJoinCancelled = false;
+  const gen = ++mpGeneration;
   if (!net.mpEnabled()) return;
   if (!S.tutorialDone) {
     startTutorial();
@@ -1159,6 +1171,7 @@ async function handleMultiplayer() {
   if (cntEl) cntEl.textContent = '';
   try {
     const res = await net.mpJoin({ pid: MP_PID, country: S.country, colors: S.colors });
+    if (gen !== mpGeneration) return;
     if (!res || !res.ok) { cancelMp(); goHome(); return; }
     mpRoomId = res.roomId;
     mpRole = 'host';
@@ -1192,7 +1205,7 @@ async function handleMultiplayer() {
         txt.appendChild(copyBtn);
       }
     }
-    startMpPolling();
+    startMpPolling(gen);
   } catch (e) {
     if (mpRoomId) return;
     const msg = (e && e.message) || '';
