@@ -1,6 +1,6 @@
 // Service worker template. scripts/build.mjs replaces the cache name and precache list below.
-const CACHE = "vein-v2-6cb3e1d8";
-const PRECACHE = ["/","/index.html","/app.b4314257e7.js","/manifest.webmanifest","/icons/icon-192.png","/icons/icon-512.png","/privacy.html","/how-to-play.html"];
+const CACHE = "vein-v2-49ebdd1c";
+const PRECACHE = ["/","/index.html","/app.c6b2b86f21.js","/manifest.webmanifest","/icons/icon-192.png","/icons/icon-512.png","/privacy.html","/how-to-play.html"];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(
@@ -35,8 +35,8 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  // Network-first for page loads so a new deploy is picked up on the next refresh.
-  if (req.mode === 'navigate') {
+  // Network-first for the app bundle and page loads so a new deploy is picked up on the next refresh.
+  if (url.pathname === '/app.js' || req.mode === 'navigate') {
     e.respondWith(
       fetch(req)
         .then((res) => {
@@ -65,3 +65,5 @@ self.addEventListener('fetch', (e) => {
     }),
   );
 });
+
+/* v60 */
