@@ -1253,7 +1253,7 @@ export class Renderer {
     // Darkness overlay (dark mode). Red danger marks are drawn after this so they stay visible.
     if (game && game.darkUntil && now < game.darkUntil) {
       const remaining = game.darkUntil - now;
-      const dur = game.darkDurationMs || (CONFIG.darkMaxMs || 120000);
+      const dur = game.darkDurationMs || (CONFIG.darkMaxMs || 45000);
       // lift slightly as it ends: fade in last 5 seconds
       let alpha = 0.82;
       if (remaining < 5000) alpha = 0.82 * (remaining / 5000);

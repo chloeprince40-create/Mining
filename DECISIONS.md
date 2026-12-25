@@ -390,3 +390,8 @@ Known run (tutorial seed `vein1|tutorial|0`, moves down,down,down,right,down):
 - Candle rarity unchanged (about 0.006 of dirt tiles) and candles remain in both normal play and dark mode.
 - No new text box or tutorial text; the pickup shows a small floating "+LIGHT" cue.
 - The magnet item itself is unchanged for gems.
+
+## Shorter blackouts (ruleVersion 45)
+
+- Blackout (dark mode) duration shortened from 5-120 s to 4-45 s per run, chosen with `h01(seed, 'darkdur')`. Trigger depth, candle light and everything else unchanged.
+- The overlay still fades in the last 5 seconds before the blackout ends.

@@ -8,12 +8,12 @@ test('dark trigger depth is deep enough and within spread', () => {
   assert.ok(d <= 180, 'spread up to 180m');
 });
 
-test('dark duration ranges from 5s to 2min', () => {
+test('dark duration ranges from 4s to 45s', () => {
   // sample multiple seeds
   for (let i = 0; i < 20; i++) {
     const ms = darkmode.darkDurationMs('vein1|test|' + i);
-    assert.ok(ms >= 5000, 'min 5s');
-    assert.ok(ms <= 120000, 'max 2min');
+    assert.ok(ms >= 4000, 'min 4s');
+    assert.ok(ms <= 45000, 'max 45s');
   }
 });
 

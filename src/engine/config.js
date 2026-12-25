@@ -1,5 +1,5 @@
 export const CONFIG = {
-  ruleVersion: 44,
+  ruleVersion: 45,
   speedPickMoves: 32,
   ghostMoves: 12,
   cols: 7,
@@ -43,7 +43,7 @@ export const CONFIG = {
   // dark mode trigger thresholds
   darkFirstDepthM: 60,
   darkSpreadM: 120,
-  darkMinMs: 5000,
-  darkMaxMs: 120000,
+  darkMinMs: 4000,
+  darkMaxMs: 45000,
   candleLightMs: 12000,
 };
