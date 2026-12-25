@@ -1919,13 +1919,20 @@ export class Renderer {
     ctx.fillStyle = skin;
     ctx.beginPath(); ctx.arc(0, -m*0.44, m*0.42, 0, Math.PI*2); ctx.fill();
     ctx.strokeStyle = 'rgba(20,12,8,0.92)'; ctx.lineWidth = Math.max(1.5, T * 0.04); ctx.stroke();
-    // eyes
-    ctx.fillStyle = '#1a120e';
-    ctx.beginPath(); ctx.arc(-m*0.15, -m*0.48, m*0.075, 0, Math.PI*2); ctx.fill();
-    ctx.beginPath(); ctx.arc(m*0.15, -m*0.48, m*0.075, 0, Math.PI*2); ctx.fill();
-    ctx.fillStyle = '#fff';
-    ctx.beginPath(); ctx.arc(-m*0.12, -m*0.51, m*0.025, 0, Math.PI*2); ctx.fill();
-    ctx.beginPath(); ctx.arc(m*0.18, -m*0.51, m*0.025, 0, Math.PI*2); ctx.fill();
+    // eyes (idle blink)
+    const blink = (now % 4200) < 160;
+    if (blink) {
+      ctx.strokeStyle = '#1a120e'; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-m*0.22, -m*0.48); ctx.lineTo(-m*0.08, -m*0.48); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(m*0.08, -m*0.48); ctx.lineTo(m*0.22, -m*0.48); ctx.stroke();
+    } else {
+      ctx.fillStyle = '#1a120e';
+      ctx.beginPath(); ctx.arc(-m*0.15, -m*0.48, m*0.075, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(m*0.15, -m*0.48, m*0.075, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.arc(-m*0.12, -m*0.51, m*0.025, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(m*0.18, -m*0.51, m*0.025, 0, Math.PI*2); ctx.fill();
+    }
     // smile
     ctx.strokeStyle = '#5a2e1a'; ctx.lineWidth = 1.4; ctx.lineCap='round';
     ctx.beginPath(); ctx.arc(0, -m*0.36, m*0.16, 0.15*Math.PI, 0.85*Math.PI); ctx.stroke();
@@ -2014,6 +2021,21 @@ export class Renderer {
     ctx.shadowBlur = 0;
     ctx.fillStyle = lampCore; ctx.beginPath(); ctx.arc(0, -m*0.9, m*0.08, 0, Math.PI*2); ctx.fill();
     ctx.strokeStyle = helmetDark; ctx.lineWidth = 1; ctx.stroke();
+    // helmet lamp beam (dark mode)
+    ctx.save();
+    ctx.globalAlpha = 0.16;
+    const beam = ctx.createLinearGradient(0, -m*0.9, 0, m*1.9);
+    beam.addColorStop(0, 'rgba(255,244,190,0.7)');
+    beam.addColorStop(1, 'rgba(255,244,190,0)');
+    ctx.fillStyle = beam;
+    ctx.beginPath();
+    ctx.moveTo(-m*0.12, -m*0.9);
+    ctx.lineTo(m*0.12, -m*0.9);
+    ctx.lineTo(m*0.9, m*1.9);
+    ctx.lineTo(-m*0.9, m*1.9);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
     // pickaxe - kept fully inside the miner's tile, behind the body when needed
     const pickAngle = digging ? -0.7 + digT * 1.2 : -0.3;
     ctx.save();
