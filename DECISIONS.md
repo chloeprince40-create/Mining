@@ -553,3 +553,9 @@ the last-5-second fade, candle light, red danger marks, and the small remaining-
 - The MQTT p2p path is now used only on the static GitHub Pages mirror (`location.hostname` ends with `github.io`); on Worker-served pages (including `workers.dev`) multiplayer stays disabled instead of falling back to the public broker.
 - `src/app/main.js` retries the config handshake once more after a few seconds, then refreshes Play with others visibility, so a later successful fetch re-enables multiplayer.
 - Added `test/net.test.js` covering a config fetch that fails once then succeeds and keeps the Worker relay enabled.
+
+## Play with others from RUN OVER
+
+- Added a polling-generation guard (`mpGeneration`) so stale callbacks from a finished round cannot start a new game or hide the waiting overlay after "Play with others" is tapped.
+- `cancelMp()` now increments the generation; `handleMultiplayer()` resets `game`, `mpRoomId`, `mpRole`, dead/spectating flags, and increments the generation before creating the new room, then stores the new room id in `game` via `startMpGame`.
+- Stale in-flight `mpRoom` responses are ignored, and the waiting overlay stays active until the new room is actually playing with a remote player.
