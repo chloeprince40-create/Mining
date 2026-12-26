@@ -594,3 +594,9 @@ the last-5-second fade, candle light, red danger marks, and the small remaining-
 - Added a polling-generation guard (`mpGeneration`) so stale callbacks from a finished round cannot start a new game or hide the waiting overlay after "Play with others" is tapped.
 - `cancelMp()` now increments the generation; `handleMultiplayer()` resets `game`, `mpRoomId`, `mpRole`, dead/spectating flags, and increments the generation before creating the new room, then stores the new room id in `game` via `startMpGame`.
 - Stale in-flight `mpRoom` responses are ignored, and the waiting overlay stays active until the new room is actually playing with a remote player.
+
+## Phase group 1: graphics and animation
+
+- No gameplay, scoring, generation or storage rule changed.
+- Reduced motion uses prefers-reduced-motion. No new setting added.
+- Biomes change only visuals: overlays, backdrop layers and ambient light.
