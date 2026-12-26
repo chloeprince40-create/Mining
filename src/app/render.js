@@ -58,6 +58,10 @@ export class Renderer {
     this.particles = [];
     this.maxParticles = 40;
     this.rockDrops = [];
+    this.hitFlash = null;
+    this.blasts = [];
+    this.milestoneFlash = 0;
+    this.milestoneFlashStart = 0;
     this.shieldPop = null;
     this.dust = null;
     this.sprites = {};
@@ -624,14 +628,15 @@ export class Renderer {
   notifyGem(row, col, color, chainLen) {
     const T = this.T;
     this.gems.push({ row, col, color, chainLen, start: performance.now() });
-    // particle
+    // 3 to 5 rising sparkles in the gem's colour
     if (!this.reduced && this.particles.length < this.maxParticles) {
-      for (let i = 0; i < Math.min(8, 12 - this.particles.length) && this.particles.length < this.maxParticles; i++) {
+      const n = 3 + Math.floor(Math.random() * 3);
+      for (let i = 0; i < n && this.particles.length < this.maxParticles; i++) {
         this.particles.push({
-          x: col * T + T / 2,
-          y: row * T + T / 2,
-          vx: (Math.random() - 0.5) * 80,
-          vy: (Math.random() - 0.5) * 80 - 40,
+          x: col * T + T * (0.35 + Math.random() * 0.3),
+          y: row * T + T * (0.45 + Math.random() * 0.25),
+          vx: (Math.random() - 0.5) * 28,
+          vy: -32 - Math.random() * 44,
           life: 0.4,
           t: performance.now(),
           color: ['#E4572E', '#2E86DE', '#F5C518', '#2ECC71'][color],
@@ -653,10 +658,13 @@ export class Renderer {
 
   notifyBlast(row, col) {
     try {
+      if (this.reduced) return;
+      const now = performance.now();
+      this.blasts.push({ row, col, start: now });
       const T = this.T;
       const cx = col * T + T / 2;
       const cy = row * T + T / 2;
-      for (let i = 0; i < 18 && this.particles.length < this.maxParticles; i++) {
+      for (let i = 0; i < 12 && this.particles.length < this.maxParticles; i++) {
         const a = Math.random() * Math.PI * 2;
         const sp = 60 + Math.random() * 120;
         this.particles.push({
@@ -664,12 +672,71 @@ export class Renderer {
           y: cy,
           vx: Math.cos(a) * sp,
           vy: Math.sin(a) * sp - 30,
-          life: 0.5,
-          t: performance.now(),
+          life: 0.4,
+          t: now,
           color: ['#ff8a3a', '#ffcf6a', '#fff', '#ff6b5b'][i % 4],
         });
       }
     } catch {}
+  }
+
+  spawnDust(row, col, color, count) {
+    if (this.reduced) return;
+    const now = performance.now();
+    const T = this.T;
+    const cx = col * T + T / 2;
+    const cy = row * T + T * 0.72;
+    const n = count || 5;
+    for (let i = 0; i < n && this.particles.length < this.maxParticles; i++) {
+      this.particles.push({
+        x: cx + (Math.random() - 0.5) * T * 0.4,
+        y: cy + (Math.random() - 0.5) * T * 0.2,
+        vx: (Math.random() - 0.5) * 36,
+        vy: -12 - Math.random() * 26,
+        life: 0.32,
+        t: now,
+        color: color || 'rgba(190,165,130,0.85)',
+      });
+    }
+  }
+
+  notifyHit(row, col, isBreak) {
+    if (this.reduced) return;
+    const now = performance.now();
+    this.hitFlash = { row, col, start: now };
+    const T = this.T;
+    const cx = col * T + T / 2;
+    const cy = row * T + T / 2;
+    const n = 4 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < n && this.particles.length < this.maxParticles; i++) {
+      const a = -Math.PI * 0.5 + (Math.random() - 0.5) * Math.PI * 1.3;
+      const sp = 42 + Math.random() * 52;
+      this.particles.push({
+        x: cx, y: cy,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp - 18,
+        life: 0.26,
+        t: now,
+        color: isBreak ? ['#9a9690', '#6e6a66', '#c9c4bc'][i % 3] : ['#8a8680', '#6e6a66'][i % 2],
+      });
+    }
+    if (isBreak) this.spawnDust(row, col, 'rgba(190,185,175,0.85)', 5);
+  }
+
+  notifyLand(row, col) {
+    if (this.reduced) return;
+    this.spawnDust(row, col, 'rgba(200,175,140,0.85)', 5);
+    const st = this.game && this.game.state;
+    if (st && Math.abs(st.row - row) + Math.abs(st.col - col) <= 2) {
+      this.shake = Math.max(this.shake, 3);
+      this.shakeT = performance.now();
+    }
+  }
+
+  notifyMilestone() {
+    if (this.reduced) return;
+    this.milestoneFlash = 1;
+    this.milestoneFlashStart = performance.now();
   }
 
   notifyScorePop(pts, row, col) {
@@ -685,8 +752,14 @@ export class Renderer {
   }
 
   notifyRockDrop(row, col) {
-    try { this.shake = Math.max(this.shake, 4); this.shakeT = performance.now(); } catch {}
+    if (this.reduced) return;
     try { this.rockDrops = this.rockDrops || []; this.rockDrops.push({ row, col, start: performance.now() }); } catch {}
+    this.spawnDust(row, col, 'rgba(205,180,140,0.9)', 6);
+    const st = this.game && this.game.state;
+    if (st && Math.abs(st.row - row) + Math.abs(st.col - col) <= 2) {
+      this.shake = Math.max(this.shake, 4);
+      this.shakeT = performance.now();
+    }
   }
 
   notifyRockFall(fromRow, toRow, col, durOverride) {
@@ -747,7 +820,7 @@ export class Renderer {
       }
       const k = 1 - Math.exp(-dt * 12);
       if (!this.camInitialized) {
-        this.camY = target;
+        this.camY = target - 18;
         this.camInitialized = true;
       } else {
         this.camY += (this.camTarget - this.camY) * k;
@@ -1314,6 +1387,55 @@ export class Renderer {
     }
 
 
+    // struck tile flash (about 80 ms)
+    if (this.hitFlash) {
+      const el = now - this.hitFlash.start;
+      if (el >= 80) {
+        this.hitFlash = null;
+      } else {
+        const a = 0.5 * (1 - el / 80);
+        ctx.fillStyle = 'rgba(255,245,210,' + a.toFixed(3) + ')';
+        ctx.fillRect(this.hitFlash.col * T, this.hitFlash.row * T - camY, T, T);
+      }
+    }
+
+    // bomb blast rings (about 350 ms)
+    for (let i = this.blasts.length - 1; i >= 0; i--) {
+      const b = this.blasts[i];
+      const el = now - b.start;
+      if (el >= 350) { this.blasts.splice(i, 1); continue; }
+      const p = el / 350;
+      const cx = b.col * T + T / 2;
+      const cy = b.row * T + T / 2 - camY;
+      const rad = T * (0.3 + 1.5 * p);
+      ctx.globalAlpha = 1 - p;
+      ctx.strokeStyle = '#ffd27a';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = '#fff6d8';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(cx, cy, Math.max(1, rad * 0.72), 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    // gold milestone border flash
+    if (this.milestoneFlash > 0) {
+      const el = now - this.milestoneFlashStart;
+      const dur = 280;
+      if (el >= dur) {
+        this.milestoneFlash = 0;
+      } else {
+        const a = 1 - el / dur;
+        ctx.strokeStyle = 'rgba(245,197,24,' + (0.85 * a).toFixed(3) + ')';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(2, 2, W - 4, H - 4);
+      }
+    }
+
     // gem fly animations
     for (let i = this.gems.length - 1; i >= 0; i--) {
       const g = this.gems[i];
@@ -1683,6 +1805,10 @@ export class Renderer {
       }
       const p = Math.min(1, Math.max(0, el / dur));
       const landed = p >= 1;
+      if (landed && !rf.landed) {
+        rf.landed = true;
+        this.notifyLand(rf.toRow, rf.col);
+      }
       // ease-in: slow start, faster at the end
       const e = p * p;
       const fromY = rf.fromRow < 0 ? -T : (rf.fromRow * T + T / 2 - camY);
