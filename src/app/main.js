@@ -1777,6 +1777,7 @@ function applyMove(dir, auto = false) {
       // Show damage feedback at the rock tile (in front of miner)
       let rr = game.state.row, cc = game.state.col;
       if (dir === 0) cc--; else if (dir === 1) cc++; else rr++;
+      try { renderer.notifyHit(rr, cc, e.hits >= (e.hp || 1)); } catch {}
       try { renderer.notifyFloat('-2\u26a1', rr, cc, '#ffcf6a', 700); } catch {}
       if (e.hp) try { renderer.notifyFloat(e.hits + '/' + e.hp, rr, cc, '#ffffff', 700); } catch {}
     }
@@ -1789,6 +1790,7 @@ function applyMove(dir, auto = false) {
     if (e.type === 'battery') { try { audio.soundBattery(); } catch {} ; firstTimeHint('battery', 'hint.battery', game.state.row, game.state.col); }
     if (e.type === 'milestone') {
       try { audio.soundGem(0, 5); } catch {}
+      try { renderer.notifyMilestone(); } catch {}
       try { ui.toast((e.depth * CONFIG.metersPerRow) + 'm! +' + e.bonus); } catch {}
       vibes.push(haptics.chainPattern());
     }
@@ -2969,7 +2971,7 @@ function openMinerPicker() {
   if (stage) stage.appendChild(scvs);
   const sr = new Renderer(scvs);
   sr.resize = function() {};
-  sr.T = 80; sr.cssW = 280; sr.cssH = 180; sr.camY = 0;
+  sr.T = 105; sr.cssW = 280; sr.cssH = 180; sr.camY = 0;
   sr.dpr = 1;
   scvs.width = 280; scvs.height = 180;
   scvs.style.width = '100%'; scvs.style.height = '180px';
@@ -2983,7 +2985,7 @@ function openMinerPicker() {
     ctx.fillStyle = '#1a120e'; ctx.fillRect(0,0,280,180);
     ctx.fillStyle = g; ctx.fillRect(0,0,280,180);
     sr.minerColors = draft;
-    sr.drawMiner(1.08, 1.5, draft, performance.now(), { isOpponent:false, opacity:1, digging:false, speedActive:false });
+    sr.drawMiner(0.6, 1.45, draft, performance.now(), { isOpponent:false, opacity:1, digging:false, speedActive:false });
   }
   refreshStage();
   stageAnim = setInterval(refreshStage, 60);
