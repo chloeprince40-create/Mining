@@ -617,6 +617,8 @@ async function handleMpJoin(request, env) {
     return err('BAD_JSON', 400);
   }
   const { pid, country: clientCountry, code: joinCode } = body || {};
+  const clientColors = body && body.colors && typeof body.colors === 'object' ? body.colors : null;
+  const clientItems = clientColors ? JSON.stringify({ colors: clientColors }) : null;
   if (typeof pid !== 'string' || !LOOSE_PID_RE.test(pid)) return err('BAD_PID', 400);
   const countryClean = countryFromRequest(request) || cleanClientCountry(clientCountry);
 
@@ -647,6 +649,7 @@ async function handleMpJoin(request, env) {
       if (!member) return err('ROOM_STARTED', 409);
       roomId = room.id;
       await db.prepare('UPDATE mp_members SET country = ?, last_seen = ? WHERE room_id = ? AND pid = ?').bind(countryClean, now, roomId, pid).run();
+      if (clientItems) await db.prepare('UPDATE mp_members SET items = ? WHERE room_id = ? AND pid = ?').bind(clientItems, roomId, pid).run();
       await pruneMembers(db, roomId, now);
     } else if (room.status === 'waiting') {
       if (now - room.created_at > MP_WAITING_ROOM_MAX_AGE_MS) {
@@ -665,6 +668,8 @@ async function handleMpJoin(request, env) {
       roomId = fresh.id;
       await db.prepare('INSERT OR IGNORE INTO mp_members (room_id, pid, country, joined_at, last_seen) VALUES (?, ?, ?, ?, ?)').bind(roomId, pid, countryClean, now, now).run();
       await db.prepare('UPDATE mp_members SET country = ?, last_seen = ? WHERE room_id = ? AND pid = ?').bind(countryClean, now, roomId, pid).run();
+      if (clientItems) await db.prepare('UPDATE mp_members SET items = ? WHERE room_id = ? AND pid = ?').bind(clientItems, roomId, pid).run();
+      if (clientItems) await db.prepare('UPDATE mp_members SET items = ? WHERE room_id = ? AND pid = ?').bind(clientItems, roomId, pid).run();
       await pruneMembers(db, roomId, now);
       await maybeStartRoom(db, roomId, now);
     } else {
@@ -679,6 +684,7 @@ async function handleMpJoin(request, env) {
     const code = [...crypto.getRandomValues(new Uint8Array(4))].map((b) => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[b % 24]).join('');
     await db.prepare("INSERT INTO mp_rooms (id, seed, code, status, created_at, player_count) VALUES (?, ?, ?, 'waiting', ?, 1)").bind(roomId, seed, code, now).run();
     await db.prepare('INSERT INTO mp_members (room_id, pid, country, joined_at, last_seen) VALUES (?, ?, ?, ?, ?)').bind(roomId, pid, countryClean, now, now).run();
+    if (clientItems) await db.prepare('UPDATE mp_members SET items = ? WHERE room_id = ? AND pid = ?').bind(clientItems, roomId, pid).run();
   }
   let r = null;
   try {

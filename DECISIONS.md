@@ -547,6 +547,13 @@ the last-5-second fade, candle light, red danger marks, and the small remaining-
 - `handleMultiplayer` then creates a fresh room and always shows the waiting screen with a new code; it no longer jumps straight into a mine.
 - RUN OVER card in multiplayer: the "Practice run · no try used" line is hidden; the country block is removed; player rows are labelled "You" and "Your friend" with country flag, score and depth, and dead players are marked "out of energy"; a winner line ("You won" / "Your friend won" / "Nobody won") is shown above the scores.
 
+## Phase 4: bug fixes (ruleVersion 71)
+
+- Fixed tier unlock indexing: first tier now awards, unlocks skin, bestTier becomes 1.
+- Result card now shows tier reached this run, not best-ever.
+- Worker stores joiner colors in items on join.
+- Extracted tier award into src/engine/tiers.js with tests.
+
 ## Phase 3: verification pass (ruleVersion 70)
 
 - Added store migration tests (corrupt JSON, old profile, half-written values, in-progress run).

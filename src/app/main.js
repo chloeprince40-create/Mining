@@ -1,4 +1,5 @@
 import { CONFIG } from '../engine/config.js';
+import { awardTiers } from '../engine/tiers.js';
 import { dailySalt, dailySeed, dailyTwist } from '../engine/daily.js';
 import { createState, step, simulate, encodeMoves, decodeMoves, hasLegalMove, closeChain, magnetPull, useBomb } from '../engine/engine.js';
 import { getTile, T, kindOf } from '../engine/gen.js';
@@ -846,7 +847,7 @@ function startRun(practice) {
       tutorial: false,
       started: false,
       attemptConsumed: false,
-      maxTierThisRun: (S.bestTier || 0),
+      maxTierThisRun: -1,
     };
     S.run = { date, salt, practice: false, moves: '', seed };
     persist();
@@ -865,7 +866,7 @@ function startRun(practice) {
       tutorial: false,
       started: false,
       attemptConsumed: false,
-      maxTierThisRun: (S.bestTier || 0),
+      maxTierThisRun: -1,
     };
     S.run = { date: 'practice', salt: 0, practice: true, moves: '', seed };
     persist();
@@ -1134,7 +1135,7 @@ function startMpGame(seed, roomId) {
     multiplayer: true,
     roomId,
     remotePlayers: [],
-    maxTierThisRun: (S.bestTier || 0),
+    maxTierThisRun: -1,
     darkTriggerDepth: darkmode.darkTriggerDepth(seed),
     darkNextDepthM: darkmode.darkTriggerDepth(seed),
     darkDurationMs: darkmode.darkDurationMs(seed),
@@ -1739,25 +1740,16 @@ function applyMove(dir, auto = false) {
   // Tier check: reaching a new depth tier is a win moment.
   try {
     if (game && game.state && !game.state.over) {
-      const meters = (game.state.depth || 0) * CONFIG.metersPerRow;
-      const tiers = CONFIG.tiers || [];
-      for (let i = 0; i < tiers.length; i++) {
-        if (meters >= tiers[i].m && i > (game.maxTierThisRun || 0)) {
-          game.maxTierThisRun = i;
-          try { ui.toast('Tier reached: ' + tiers[i].name + ' (' + tiers[i].m + 'm)'); } catch {}
-          try { audio.soundGem(0, 5); } catch {}
-          try { renderer.notifyFloat('TIER ' + (i + 1), game.state.row, game.state.col, '#ffde5c', 1200); } catch {}
-          if (!(S.unlocks || []).includes(tiers[i].skin)) {
-            if (!S.unlocks) S.unlocks = [];
-            S.unlocks.push(tiers[i].skin);
-          }
-          S.bestTier = Math.max(S.bestTier || 0, i);
-          if (!S.record) S.record = { bestScore: 0, bestDepth: 0, bestChain: 0, vsWins: 0, vsLosses: 0, bestTier: 0 };
-          S.record.bestTier = Math.max(S.record.bestTier || 0, i);
-          persist();
-          break;
-        }
+      const before = game.maxTierThisRun;
+      const awarded = awardTiers(game, S, CONFIG);
+      for (const i of awarded) {
+        const tiers = CONFIG.tiers || [];
+        try { ui.toast('Tier reached: ' + tiers[i].name + ' (' + tiers[i].m + 'm)'); } catch {}
+        try { audio.soundGem(0, 5); } catch {}
+        try { renderer.notifyFloat('TIER ' + (i + 1), game.state.row, game.state.col, '#ffde5c', 1200); } catch {}
       }
+      if (awarded.length) persist();
+      void before;
     }
   } catch {}
   if (boardBefore) {
@@ -2233,7 +2225,7 @@ function renderDeadCard() {
   if (dep) dep.textContent = i18n.t('dead.depth', { depth: game.state.depth * CONFIG.metersPerRow });
   const tierEl = $('deadTier');
   if (tierEl) {
-    const ti = (game && Number.isFinite(game.maxTierThisRun)) ? game.maxTierThisRun : (S.bestTier || 0);
+    const ti = (game && Number.isFinite(game.maxTierThisRun)) ? game.maxTierThisRun : ((S.bestTier || 0) - 1);
     const tiers = CONFIG.tiers || [];
     const name = (ti >= 0 && tiers[ti]) ? tiers[ti].name : '';
     tierEl.textContent = name ? ('Tier: ' + name) : '';
@@ -2241,7 +2233,7 @@ function renderDeadCard() {
   }
   const beatEl = $('deadBeat');
   if (beatEl) {
-    const ti = (game && Number.isFinite(game.maxTierThisRun)) ? game.maxTierThisRun : (S.bestTier || 0);
+    const ti = (game && Number.isFinite(game.maxTierThisRun)) ? game.maxTierThisRun : ((S.bestTier || 0) - 1);
     const tiers = CONFIG.tiers || [];
     const next = tiers[ti + 1];
     beatEl.textContent = next ? ('Beat it: reach ' + next.m + 'm') : 'You reached the bottom. Beat your score.';
@@ -2461,7 +2453,7 @@ function startTutorial(practice) {
     attemptConsumed: false,
     tutorialStep: 0,
     tutorialTimer: 0,
-    maxTierThisRun: (S.bestTier || 0),
+    maxTierThisRun: -1,
     darkTriggerDepth: darkmode.darkTriggerDepth(seed),
     darkNextDepthM: darkmode.darkTriggerDepth(seed),
     darkDurationMs: darkmode.darkDurationMs(seed),
@@ -2968,7 +2960,7 @@ function handleSaveCard() {
   if (!game) return;
   const score = game.state.score || 0;
   const depth = (game.state.depth || 0) * CONFIG.metersPerRow;
-  const ti = (game && Number.isFinite(game.maxTierThisRun)) ? game.maxTierThisRun : (S.bestTier || 0);
+  const ti = (game && Number.isFinite(game.maxTierThisRun)) ? game.maxTierThisRun : ((S.bestTier || 0) - 1);
   const tiers = CONFIG.tiers || [];
   const tierName = (ti >= 0 && tiers[ti]) ? tiers[ti].name : 'None';
   const next = tiers[ti + 1];
@@ -3093,7 +3085,7 @@ function resumeSavedRun() {
       tutorial: false,
       started: true,
       attemptConsumed: false,
-      maxTierThisRun: (S.bestTier || 0),
+      maxTierThisRun: -1,
       darkTriggerDepth: darkmode.darkTriggerDepth(seed),
       darkNextDepthM: darkmode.darkTriggerDepth(seed),
       darkDurationMs: darkmode.darkDurationMs(seed),
