@@ -2453,8 +2453,12 @@ function renderDeadCard() {
   }
   const shareBtn = $('shareBtn');
   if (shareBtn) shareBtn.style.display = game.practice ? 'none' : '';
+  const cardBtn = $('cardBtn');
+  if (cardBtn) cardBtn.style.display = game.chase ? 'none' : '';
+  const countriesBtn = $('countriesBtn');
+  if (countriesBtn) countriesBtn.style.display = game.chase ? 'none' : '';
   const mpAgain = $('mpAgainBtn');
-  if (mpAgain && game.multiplayer) mpAgain.style.display = '';
+  if (mpAgain) mpAgain.style.display = (game.chase || !game.multiplayer) ? 'none' : '';
 }
 
 function updateStreak(date) {
