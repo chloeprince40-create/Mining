@@ -1009,6 +1009,11 @@ function startChaseRun() {
   game.lavaNextAt = performance.now() + grace + interval;
 }
 
+function makeRunId() {
+  try { if (globalThis.crypto && crypto.randomUUID) return crypto.randomUUID(); } catch {}
+  return 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+}
+
 function consumeAttemptIfNeeded() {
   if (game.practice || game.tutorial) return;
   if (game.attemptConsumed) return;
@@ -1018,7 +1023,7 @@ function consumeAttemptIfNeeded() {
   const day = S.days[date];
   if (!day) return;
   if (day.attempts.length >= CONFIG.maxAttempts) return;
-  day.attempts.push({ moves: encodeMoves(game.moves), score: game.state.score, depth: game.state.depth, longest: game.state.longest });
+  day.attempts.push({ runId: makeRunId(), moves: encodeMoves(game.moves), score: game.state.score, depth: game.state.depth, longest: game.state.longest });
   day.best = Math.max(day.best || 0, game.state.score);
   persist();
   ui.setAttemptDots(day.attempts.length);
@@ -2612,11 +2617,13 @@ async function submitBestIfNeeded() {
   const day = S.days[date];
   if (!day || day.attempts.length === 0) return;
   const last = day.attempts[day.attempts.length - 1];
+  if (!last.runId) { last.runId = makeRunId(); persist(); }
   const payload = {
     date,
     pid: S.pid,
     salt: day.salt,
     country: S.country,
+    runId: last.runId,
     moves: last.moves,
     pulls: (game && Array.isArray(game.magnetPulls)) ? game.magnetPulls : [],
     ruleVersion: CONFIG.ruleVersion,
