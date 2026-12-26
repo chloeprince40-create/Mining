@@ -314,29 +314,76 @@ button{font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-
 #home .homeFooter{margin-top:0}
 @media (max-height:700px){#home{gap:4px}}
 </style>
+<style id="phase3Hud">
+.hud{position:fixed !important;bottom:calc(env(safe-area-inset-bottom,0px) + 8px) !important;left:50% !important;transform:translateX(-50%) !important;width:min(480px,calc(100% - 16px)) !important;padding:8px 10px !important;z-index:8 !important;display:block !important;background:rgba(18,12,9,.92) !important;border:1px solid #5a4533 !important;border-radius:16px !important;backdrop-filter:blur(8px);box-shadow:var(--shadow)}
+.hud .hudRow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;width:100%}
+.hud .left{order:1;flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:6px;pointer-events:auto}
+.hud .midCol{order:2;flex:0 0 auto;display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.hud .mid{font-size:28px !important;font-weight:800 !important;line-height:1;text-align:right;margin:0 !important}
+.hud .right{order:3;flex:0 0 100%;display:flex;align-items:center;justify-content:center;gap:8px;padding-top:5px;border-top:1px solid rgba(90,69,51,.55);pointer-events:auto;min-width:0}
+.energyGroup{display:flex;align-items:center;gap:6px;min-width:0}
+.energyIcon{display:inline-flex;align-items:center;color:var(--gold2);flex-shrink:0}
+.energyWrap{position:relative;width:132px;height:16px;background:#241810;border-radius:999px;overflow:hidden;border:1px solid #6a5645;box-shadow:inset 0 2px 4px rgba(0,0,0,.55)}
+.energyBar{height:100%;background:linear-gradient(90deg,#2ECC71 0%,#b7d84a 45%,#F5C518 70%,#E4572E 100%);width:0%;transition:width .12s linear;box-shadow:0 0 8px rgba(245,197,24,.35)}
+.energyBar.low{animation:pulse 0.6s ease-in-out infinite}
+.energyVal{position:absolute;inset:0;display:flex;align-items:center;justify-content:flex-end;padding-right:6px;font-size:11px;font-weight:800;color:#fff;text-shadow:0 1px 2px #000;font-variant-numeric:tabular-nums;pointer-events:none}
+.energyVal .energyNum{font-size:11px;font-weight:800;min-width:0}
+.chainMeter{display:none;align-items:center;gap:4px;padding:1px 5px;border-radius:999px;background:rgba(0,0,0,.35);border:1px solid rgba(90,69,51,.7);font-size:11px;font-weight:800;line-height:1.1}
+.chainSwatch{width:10px;height:10px;border-radius:50%;background:#E4572E;box-shadow:0 0 4px rgba(255,255,255,.25)}
+.chainLen{color:var(--text)}
+.chainMult{color:var(--gold2)}
+.depthGroup{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:44px}
+#depthNum{font-size:14px;color:var(--muted);font-weight:800;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.depthBar{width:44px;height:4px;border-radius:999px;background:#2d1f16;border:1px solid #5a4533;overflow:hidden}
+.depthBarFill{height:100%;width:0%;background:linear-gradient(90deg,#7a6a55,#f5c518);border-radius:999px}
+#flag{display:inline-flex;align-items:center}
+#flag img{width:20px;height:14px;border-radius:2px;vertical-align:middle}
+#rank{font-size:12px;font-weight:800;color:var(--gold2)}
+#itemStatus{font-size:11px;font-weight:800;color:#9ad6ff;white-space:nowrap}
+.hud .right .btn{min-width:44px !important;min-height:44px !important;width:44px;height:44px;padding:0 !important;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;border-radius:12px}
+.hud .right #bombBtn{min-width:44px !important;min-height:44px !important;width:44px;height:44px}
+#goalLine{position:fixed !important;top:calc(env(safe-area-inset-top,0px) + 8px) !important;left:50% !important;transform:translateX(-50%) !important;z-index:9 !important;display:none;align-items:center;gap:8px;max-width:min(360px,calc(100% - 24px));padding:4px 10px;border-radius:999px;background:rgba(20,14,10,.86);border:1px solid rgba(245,197,24,.25);font-size:11px;font-weight:700;color:#f5c518;pointer-events:none;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,.35)}
+#goalText{overflow:hidden;text-overflow:ellipsis;max-width:220px}
+.goalBar{width:64px;height:5px;border-radius:999px;background:#2d1f16;border:1px solid #5a4533;overflow:hidden;flex-shrink:0}
+.goalFill{height:100%;width:0%;background:linear-gradient(90deg,#f5c518,#ffe88a);border-radius:999px}
+@media (max-width:380px){.energyWrap{width:104px}.hud .right{gap:6px}.hud .mid{font-size:26px !important}}
+</style>
 </head>
 <body>
 <div id="app">
   <canvas id="canvas"></canvas>
   <div class="hud">
-    <div class="left">
-      <span style="display:inline-flex;align-items:center" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z"/></svg></span>
-      <span id="energyNum" class="energyNum">0</span>
-      <div class="energyWrap"><div id="energyBar" class="energyBar"></div></div>
-    </div>
-    <div class="mid" id="score">0</div>
-    <div class="right">
-      <span id="depthNum" style="font-size:16px;color:var(--muted);font-weight:800;margin-right:4px"></span>
-      <span id="flag"></span>
-      <span id="rank"></span>
-      <span id="itemStatus" style="font-size:14px;font-weight:800;color:#9ad6ff;margin-right:4px"></span>
-      <button id="pauseBtn" class="btn" style="min-width:42px;padding:8px 10px;font-size:16px"></button>
-      <button id="soundBtn" class="btn" style="min-width:42px;padding:8px 10px;font-size:16px"></button>
-      <button id="vibeBtn" class="btn" style="min-width:42px;padding:8px 10px;font-size:16px" data-i18n-aria="vibe.toggle"></button>
-      <button id="bombBtn" class="btn" style="display:none;min-width:48px;min-height:48px;padding:8px 10px;font-size:18px"></button>
+    <div class="hudRow">
+      <div class="left">
+        <div class="energyGroup">
+          <span class="energyIcon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z"/></svg></span>
+          <div class="energyWrap"><div id="energyBar" class="energyBar"></div><span id="energyVal" class="energyVal"><span id="energyNum" class="energyNum">0</span></span></div>
+        </div>
+      </div>
+      <div class="midCol">
+        <div class="mid" id="score">0</div>
+        <div id="chainMeter" class="chainMeter" style="display:none">
+          <span id="chainSwatch" class="chainSwatch"></span>
+          <span id="chainLen" class="chainLen">x0</span>
+          <span id="chainMult" class="chainMult">x1</span>
+        </div>
+      </div>
+      <div class="right">
+        <div class="depthGroup">
+          <span id="depthNum"></span>
+          <div class="depthBar"><div id="depthBarFill" class="depthBarFill"></div></div>
+        </div>
+        <span id="flag"></span>
+        <span id="rank"></span>
+        <span id="itemStatus"></span>
+        <button id="pauseBtn" class="btn" aria-label="Pause"></button>
+        <button id="soundBtn" class="btn" aria-label="Sound"></button>
+        <button id="vibeBtn" class="btn" data-i18n-aria="vibe.toggle"></button>
+        <button id="bombBtn" class="btn" style="display:none"></button>
+      </div>
     </div>
   </div>
-  <div id="goalLine" style="position:fixed;top:52px;left:50%;transform:translateX(-50%);z-index:5;font-size:12px;font-weight:700;color:#f5c518;pointer-events:none;text-shadow:0 1px 2px #000;display:none"></div>
+  <div id="goalLine"><span id="goalText"></span><div class="goalBar"><div id="goalFill" class="goalFill"></div></div></div>
   <div id="beatTarget" style="position:fixed;top:68px;left:50%;transform:translateX(-50%);z-index:5;font-size:12px;font-weight:700;color:#bfe7ff;pointer-events:none;text-shadow:0 1px 2px #000;display:none"></div>
   <div id="roomStrip"></div>
   <button id="tutorialSkip" class="btn" data-i18n="home.skip" style="position:fixed;top:10px;right:12px;z-index:7;display:none;font-size:16px;padding:8px 12px">Skip</button>
