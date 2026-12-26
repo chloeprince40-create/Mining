@@ -2144,7 +2144,7 @@ export class Renderer {
     ctx.rotate(pickAngle);
     ctx.strokeStyle = '#7a5630'; ctx.lineWidth = 3; ctx.lineCap='round';
     ctx.beginPath(); ctx.moveTo(0, m*0.12); ctx.lineTo(m*0.04, -m*0.5); ctx.stroke();
-    const pickHeadColor = pickaxe === 'gold' ? '#ffd700' : pickaxe === 'crystal' ? '#bfe7ff' : pickaxe === 'copper' ? '#d4845a' : pickaxe === 'emerald' ? '#5fd38d' : '#d8d8d8';
+    const pickHeadColor = pickaxe === 'gold' ? '#ffd700' : pickaxe === 'crystal' ? '#bfe7ff' : pickaxe === 'copper' ? '#d4845a' : pickaxe === 'emerald' ? '#5fd38d' : pickaxe === 'neon' ? '#39ff14' : pickaxe === 'void' ? '#9b59b6' : pickaxe === 'sunset' ? '#ff8c00' : '#d8d8d8';
     const pStyle = (colors && colors.pickaxeStyle) ? colors.pickaxeStyle : 'classic';
     ctx.fillStyle = pickHeadColor;
     ctx.beginPath();

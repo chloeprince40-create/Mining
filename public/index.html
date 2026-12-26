@@ -291,6 +291,8 @@ button{font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-
       <button id="bombBtn" class="btn" style="display:none;min-width:48px;min-height:48px;padding:8px 10px;font-size:18px"></button>
     </div>
   </div>
+  <div id="goalLine" style="position:fixed;top:52px;left:50%;transform:translateX(-50%);z-index:5;font-size:12px;font-weight:700;color:#f5c518;pointer-events:none;text-shadow:0 1px 2px #000;display:none"></div>
+  <div id="beatTarget" style="position:fixed;top:68px;left:50%;transform:translateX(-50%);z-index:5;font-size:12px;font-weight:700;color:#bfe7ff;pointer-events:none;text-shadow:0 1px 2px #000;display:none"></div>
   <div id="roomStrip"></div>
   <button id="tutorialSkip" class="btn" data-i18n="home.skip" style="position:fixed;top:10px;right:12px;z-index:7;display:none;font-size:16px;padding:8px 12px">Skip</button>
 
@@ -327,6 +329,7 @@ button{font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-
     <div class="homeMid">
       <button id="playBtn" class="btn btnBig btnPrimary"></button>
       <button id="chaseBtn" class="btn btnBig" style="background:linear-gradient(180deg,#ff8a7a,#ff6b5b);color:#1a0a06;border-color:#ff9a8a">Chase (lava)</button>
+      <div id="homeOre" style="font-size:14px;color:var(--gold2);font-weight:700;margin-top:6px">Ore: 0</div>
       <div class="homeTriesBlock">
         <div id="attempts" class="triesIcons"></div>
         <div class="triesCountWrap">
@@ -419,6 +422,7 @@ button{font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-
       <div id="deadDepth"></div>
       <div id="deadTier" style="font-size:16px;color:var(--gold2);font-weight:700"></div>
       <div id="deadBeat" style="font-size:14px;color:var(--muted);font-weight:700"></div>
+      <div id="deadBeatTarget" style="font-size:14px;color:#bfe7ff;font-weight:700"></div>
       <div style="display:flex;gap:14px;justify-content:center;flex-wrap:wrap">
         <div id="deadLongest" style="font-size:16px;font-weight:700"></div>
         <div id="deadBreakdown" style="font-size:16px;color:var(--muted);font-weight:700"></div>
@@ -428,6 +432,7 @@ button{font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-
       <div id="deadTries"></div>
       <div class="row" style="margin-top:8px">
         <button id="shareBtn" class="btn btnPrimary"></button>
+        <button id="beatRunBtn" class="btn">Beat my run</button>
         <button id="cardBtn" class="btn">Save card</button>
         <button id="againBtn" class="btn"></button>
         <button id="countriesBtn" class="btn"></button>
@@ -461,6 +466,7 @@ button{font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-
 <div id="minerPickerOverlay" style="display:none;position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.72);padding:0;overflow-x:hidden;overflow-y:auto;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)">
   <div class="card" style="width:100%;max-width:100%;margin:0 auto;background:#1a1410;color:#f5e6c8;padding:16px 16px 100px;border-radius:0 0 16px 16px;min-height:100vh;box-shadow:0 0 40px rgba(0,0,0,.6);overflow-x:hidden;box-sizing:border-box">
     <div class="title" id="minerPickerTitle" style="color:#f5c518;font-size:20px;font-weight:700;text-align:center;margin-bottom:12px">Miner</div>
+    <div id="minerOre" style="text-align:center;font-size:14px;color:#f5c518;font-weight:700;margin-bottom:12px">Ore: 0</div>
     <div id="minerStage" style="position:relative;height:140px;min-height:140px;flex:0 0 auto;margin:0 auto 12px;max-width:240px;background:radial-gradient(120% 80% at 50% 30%,#3a2e24 0%,#1a120e 70%);border:1px solid #5a4a3e;border-radius:12px;overflow:hidden"></div>
     <div id="minerSwatches" style="padding-bottom:160px"></div>
     <div style="position:fixed;left:0;right:0;bottom:0;padding:12px 16px;background:linear-gradient(0deg,#1a1410 70%,transparent);display:flex;gap:10px;justify-content:center;z-index:61;box-sizing:border-box">

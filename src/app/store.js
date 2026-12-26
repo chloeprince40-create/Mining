@@ -40,6 +40,7 @@ function defaults() {
     eventBestWeek: null,
     eventBestDepth: 0,
     colors: { skin: '#f2d6b3', suit: '#4a74b8', suitDark: '#24457a', helmet: '#ffe06a', helmetDark: '#e0a800', lamp: '#fff9d6', lampCore: '#ffde5c', hatStyle: 'hardhat', pickaxe: 'iron' },
+    ore: 0,
   };
 }
 
@@ -53,6 +54,7 @@ function sanitize(raw) {
   out.mute = !!raw.mute;
   out.vibe = raw.vibe === undefined ? true : !!raw.vibe;
   out.tutorialDone = !!raw.tutorialDone;
+  out.ore = Number.isFinite(raw.ore) ? Math.max(0, Math.floor(raw.ore)) : 0;
   if (raw.streak && typeof raw.streak === 'object') {
     out.streak = {
       last: typeof raw.streak.last === 'string' ? raw.streak.last : null,
@@ -89,6 +91,7 @@ function sanitize(raw) {
       moves: raw.run.moves,
       seed: typeof raw.run.seed === 'string' ? raw.run.seed : '',
       magnetPulls: Array.isArray(raw.run.magnetPulls) ? raw.run.magnetPulls : [],
+      beatTarget: Number.isFinite(raw.run.beatTarget) ? raw.run.beatTarget : null,
     };
   }
   if (Array.isArray(raw.pending)) {
@@ -135,7 +138,7 @@ function sanitize(raw) {
       lamp: hex(c.lamp, out.colors.lamp),
       lampCore: hex(c.lampCore, out.colors.lampCore),
       hatStyle: ['hardhat','beanie','cap','bandana'].includes(c.hatStyle) ? c.hatStyle : out.colors.hatStyle,
-      pickaxe: ['iron','gold','crystal'].includes(c.pickaxe) ? c.pickaxe : out.colors.pickaxe,
+      pickaxe: ['iron','gold','crystal','copper','emerald','neon','void','sunset'].includes(c.pickaxe) ? c.pickaxe : out.colors.pickaxe,
     };
   }
   return out;

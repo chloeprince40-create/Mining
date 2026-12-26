@@ -74,7 +74,7 @@ export function createState(seedStr, tileAt = getTile) {
 export function closeChain(state, events) {
   if (state.chain.len > 0) {
     state.chains.push({ color: state.chain.color, len: state.chain.len });
-    events.push({ type: 'chainBreak', len: state.chain.len, value: state.chain.value || 0 });
+    events.push({ type: 'chainBreak', color: state.chain.color, len: state.chain.len, value: state.chain.value || 0 });
   }
   state.chain.color = -1;
   state.chain.len = 0;

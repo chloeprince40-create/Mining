@@ -13,6 +13,8 @@ import * as darkmode from './darkmode.js';
 import { rockfallThreat, pickRockfallCols } from './rockfall.js';
 import { lavaStartRow, lavaIntervalMs, pushLavaBack, freezeUntil, isFrozen, lavaReached, lavaStepDown } from './lava.js';
 import * as share from './share.js';
+import * as goals from './goals.js';
+import * as beatrun from './beatrun.js';
 import * as audio from './audio.js';
 import * as haptics from './haptics.js';
 import * as ui from './ui.js';
@@ -732,6 +734,8 @@ function refreshHome() {
   if (depthEl) depthEl.textContent = String(rec.bestDepth || 0) + 'm';
   const chainEl = $('homeStatChain');
   if (chainEl) chainEl.textContent = 'x' + String(rec.bestChain || 0);
+  const oreEl = $('homeOre');
+  if (oreEl) oreEl.textContent = 'Ore: ' + String(S.ore || 0);
   const streakBadge = $('homeStatStreak');
   if (streakBadge) streakBadge.innerHTML = (S.streak && S.streak.n > 0) ? (ui.icon('streak', 14) + ' ' + S.streak.n) : '';
   const triesCount = $('triesCount');
@@ -876,8 +880,19 @@ function startRun(practice) {
       started: false,
       attemptConsumed: false,
       maxTierThisRun: -1,
+      goal: null,
+      beatTarget: null,
+      beatRun: false,
     };
-    S.run = { date, salt, practice: false, moves: '', seed };
+    const isBeat = !!(S.beatTarget && S.beatTarget.date === date);
+    if (isBeat) {
+      game.practice = true;
+      game.beatRun = true;
+      game.beatTarget = S.beatTarget.score;
+      S.run.beatTarget = S.beatTarget.score;
+    }
+    game.goal = goals.pickGoal(seed);
+    S.run = { date, salt, practice: game.practice, moves: '', seed, beatTarget: game.beatTarget };
     persist();
   } else {
     // practice: random seed
@@ -895,8 +910,11 @@ function startRun(practice) {
       started: false,
       attemptConsumed: false,
       maxTierThisRun: -1,
+      goal: null,
+      beatTarget: null,
+      beatRun: false,
     };
-    S.run = { date: 'practice', salt: 0, practice: true, moves: '', seed };
+    S.run = { date: 'practice', salt: 0, practice: true, moves: '', seed, beatTarget: null };
     persist();
   }
   latestSummary = null;
@@ -916,7 +934,11 @@ function startRun(practice) {
   const chainEl2 = document.querySelector('.chainBarWrap');
   if (chainEl2) chainEl2.style.display = '';
   const gl = $('goalLine');
-  if (gl) { gl.style.display = ''; gl.textContent = i18n.t('goal'); }
+  if (gl) {
+    if (game && game.goal) { gl.style.display = ''; gl.textContent = goals.goalLabel(game.goal); }
+    else { gl.style.display = 'none'; gl.textContent = ''; }
+  }
+  try { updateBeatTarget(); } catch {}
   const lrb0 = $('legendRunBtn');
   if (lrb0) lrb0.style.display = 'none';
   if (!S.dailyGoal || S.dailyGoal.date !== todayUtc()) S.dailyGoal = { items: 0, date: todayUtc() };
@@ -960,6 +982,7 @@ function startChaseRun() {
   if (!game) return;
   game.chase = true;
   game.practice = true;
+  game.goal = goals.pickGoal(game.state.seed);
   // Miner starts on row 4; lava wall on row 0.
   game.state.row = 4;
   game.state.depth = 4;
@@ -1204,7 +1227,11 @@ function startMpGame(seed, roomId) {
   const chainEl2 = document.querySelector('.chainBarWrap');
   if (chainEl2) chainEl2.style.display = '';
   const gl = $('goalLine');
-  if (gl) { gl.style.display = ''; gl.textContent = i18n.t('goal'); }
+  if (gl) {
+    if (game && game.goal) { gl.style.display = ''; gl.textContent = goals.goalLabel(game.goal); }
+    else { gl.style.display = 'none'; gl.textContent = ''; }
+  }
+  try { updateBeatTarget(); } catch {}
   const lrb0 = $('legendRunBtn');
   if (lrb0) lrb0.style.display = 'none';
   renderer.setGame(game);
@@ -1459,6 +1486,7 @@ function useBombNow() {
     boardsync.emit({ type: 'bomb', r: game.state.row, c: game.state.col });
   }
   updateItemStatus();
+  try { updateBeatTarget(); } catch {}
   updateBombButton();
 }
 
@@ -1591,6 +1619,18 @@ function applyRemoteBoardOp(op) {
 }
 
 boardsync.onOp((op) => { try { applyRemoteBoardOp(op); } catch {} });
+
+function updateBeatTarget() {
+  const el = $('beatTarget');
+  if (!el) return;
+  if (game && game.beatTarget != null) {
+    el.style.display = '';
+    el.textContent = 'Target: ' + game.beatTarget;
+  } else {
+    el.style.display = 'none';
+    el.textContent = '';
+  }
+}
 
 function applyMove(dir, auto = false) {
   if (!game || mode !== 'play') return;
@@ -1757,6 +1797,19 @@ function applyMove(dir, auto = false) {
   }
   const ghostAfterMove = !!(game.state.ghostUntil && game.state.ghostUntil > game.state.moves.length);
   if (ghostBeforeMove && !ghostAfterMove) { try { haptics.vibrate([12]); } catch {} }
+  // run goal progress
+  if (game.goal) {
+    const done = goals.updateGoalProgress(game.goal, game, ev);
+    if (done && !game.goal.awarded) {
+      game.goal.awarded = true;
+      S.ore = (S.ore || 0) + (game.goal.ore || goals.GOAL_REWARD);
+      persist();
+      try { ui.toast('Goal complete! +' + (game.goal.ore || goals.GOAL_REWARD) + ' ore'); } catch {}
+      try { renderer.notifyFloat('+' + (game.goal.ore || goals.GOAL_REWARD) + ' ore', game.state.row, game.state.col, '#f5c518', 1200); } catch {}
+    }
+    const glg = $('goalLine');
+    if (glg) glg.textContent = goals.goalLabel(game.goal);
+  }
   // update hud
   ui.setHud({
     score: game.state.score,
@@ -1785,6 +1838,7 @@ function applyMove(dir, auto = false) {
     if (game && game.state && game.state.ghostUntil && game.state.ghostUntil > game.state.moves.length) bits.push('Ghost ' + Math.ceil((game.state.ghostUntil - game.state.moves.length) / 2));
     itemStatus.textContent = bits.join(' · ');
   }
+  try { updateBeatTarget(); } catch {}
   updateBombButton();
   // Dark mode: repeated blackouts. Host triggers in multiplayer; guests receive them.
   try {
@@ -2011,6 +2065,15 @@ function scheduleLava(delay) {
 
 function onRunEnd() {
   try { haptic(haptics.runEndPattern()); } catch {}
+  if (game && game.goal && !game.goal.awarded) {
+    const done = goals.updateGoalProgress(game.goal, game, []);
+    if (done) {
+      game.goal.awarded = true;
+      S.ore = (S.ore || 0) + (game.goal.ore || goals.GOAL_REWARD);
+      persist();
+      try { ui.toast('Goal complete! +' + (game.goal.ore || goals.GOAL_REWARD) + ' ore'); } catch {}
+    }
+  }
   if (renderer) renderer.rockFalls = [];
   if (game && game._rockTimers) {
     game._rockTimers.forEach((t) => clearTimeout(t));
@@ -2088,7 +2151,7 @@ function onRunEnd() {
   }
   // update player record
   if (!S.record) S.record = { bestScore: 0, bestDepth: 0, bestChain: 0, vsWins: 0, vsLosses: 0 };
-  if (!game.chase) {
+  if (!game.chase && !game.beatRun) {
     S.record.bestScore = Math.max(S.record.bestScore || 0, game.state.score || 0);
     S.record.bestDepth = Math.max(S.record.bestDepth || 0, (game.state.depth || 0) * CONFIG.metersPerRow);
     S.record.bestChain = Math.max(S.record.bestChain || 0, game.state.longest || 0);
@@ -2100,6 +2163,10 @@ function onRunEnd() {
     S.chaseRecord.bestScore = Math.max(prevBest, game.state.score || 0);
     S.chaseRecord.bestDepth = Math.max(S.chaseRecord.bestDepth || 0, (game.state.depth || 0) * CONFIG.metersPerRow);
     S.chaseRecord.bestChain = Math.max(S.chaseRecord.bestChain || 0, game.state.longest || 0);
+  }
+  if (game && game.beatRun) {
+    S.beatTarget = null;
+    if (S.run) S.run.beatTarget = null;
   }
   // Weekly event progress
   try {
@@ -2453,12 +2520,26 @@ function renderDeadCard() {
   }
   const shareBtn = $('shareBtn');
   if (shareBtn) shareBtn.style.display = game.practice ? 'none' : '';
+  const beatRunBtn = $('beatRunBtn');
+  if (beatRunBtn) beatRunBtn.style.display = (game.chase || game.practice) ? 'none' : '';
   const cardBtn = $('cardBtn');
   if (cardBtn) cardBtn.style.display = game.chase ? 'none' : '';
   const countriesBtn = $('countriesBtn');
   if (countriesBtn) countriesBtn.style.display = game.chase ? 'none' : '';
   const mpAgain = $('mpAgainBtn');
   if (mpAgain) mpAgain.style.display = (game.chase || !game.multiplayer) ? 'none' : '';
+  const deadBeatTarget = $('deadBeatTarget');
+  if (deadBeatTarget) {
+    if (game.beatTarget != null) {
+      const beat = game.beatTarget;
+      const score = game.state.score || 0;
+      deadBeatTarget.style.display = '';
+      deadBeatTarget.textContent = score > beat ? ('You beat ' + beat) : (beat + ' to beat');
+    } else {
+      deadBeatTarget.style.display = 'none';
+      deadBeatTarget.textContent = '';
+    }
+  }
 }
 
 function updateStreak(date) {
@@ -2616,7 +2697,10 @@ function startTutorial(practice) {
   const chainEl2 = document.querySelector('.chainBarWrap');
   if (chainEl2) chainEl2.style.display = '';
   const gl2 = $('goalLine');
-  if (gl2) { gl2.style.display = ''; gl2.textContent = i18n.t('goal'); }
+  if (gl2) {
+    if (game && game.goal) { gl2.style.display = ''; gl2.textContent = goals.goalLabel(game.goal); }
+    else { gl2.style.display = 'none'; gl2.textContent = ''; }
+  }
   const lrb2 = $('legendRunBtn');
   if (lrb2) lrb2.style.display = 'none';
   renderer.setGame(game);
@@ -2934,6 +3018,17 @@ function openMinerPicker() {
     { id:'emerald', name:'Emerald', tier:3, colors:{ skin:'#8d5524', suit:'#27ae60', suitDark:'#1e8449', helmet:'#7cff6b', helmetDark:'#27ae60', lamp:'#d6ffe0', lampCore:'#39ff14', hatStyle:'beanie', pickaxe:'emerald', pickaxeStyle:'wide', backpack:true, backpackColor:'#1e8449' } },
     { id:'gold', name:'Gold', tier:4, colors:{ skin:'#f2d6b3', suit:'#f5c518', suitDark:'#d9a800', helmet:'#ffe06a', helmetDark:'#e0a800', lamp:'#fff9d6', lampCore:'#ffde5c', hatStyle:'fullhat', pickaxe:'gold', pickaxeStyle:'axe', backpack:true, backpackColor:'#d9a800' } },
   ];
+  const ORE_OUTFITS = [
+    { id:'ore_ember', name:'Ember', price:10, colors:{ skin:'#f2d6b3', suit:'#e4572e', suitDark:'#a8321a', helmet:'#ff6b6b', helmetDark:'#c0392b', lamp:'#ffe0c8', lampCore:'#ff8c00', hatStyle:'bandana', pickaxe:'copper', pickaxeStyle:'axe', backpack:true, backpackColor:'#a8321a' } },
+    { id:'ore_frost', name:'Frost', price:10, colors:{ skin:'#d4a574', suit:'#6bcfff', suitDark:'#2980b9', helmet:'#bfe7ff', helmetDark:'#00e5ff', lamp:'#ffffff', lampCore:'#bfe7ff', hatStyle:'cap', pickaxe:'crystal', pickaxeStyle:'pointed', backpack:true, backpackColor:'#2980b9' } },
+    { id:'ore_forest', name:'Forest', price:15, colors:{ skin:'#8d5524', suit:'#27ae60', suitDark:'#1e8449', helmet:'#7cff6b', helmetDark:'#27ae60', lamp:'#d6ffe0', lampCore:'#39ff14', hatStyle:'beanie', pickaxe:'emerald', pickaxeStyle:'wide', backpack:true, backpackColor:'#1e8449' } },
+    { id:'ore_shadow', name:'Shadow', price:15, colors:{ skin:'#3b2211', suit:'#1a1a1a', suitDark:'#000000', helmet:'#c084fc', helmetDark:'#8e44ad', lamp:'#d6d6ff', lampCore:'#9b59b6', hatStyle:'fullhat', pickaxe:'void', pickaxeStyle:'classic', backpack:true, backpackColor:'#000000' } },
+  ];
+  const ORE_PICKAXES = [
+    { id:'ore_pick_neon', name:'Neon', price:8, pickaxe:'neon', pickaxeStyle:'pointed' },
+    { id:'ore_pick_void', name:'Void', price:8, pickaxe:'void', pickaxeStyle:'axe' },
+    { id:'ore_pick_sunset', name:'Sunset', price:10, pickaxe:'sunset', pickaxeStyle:'wide' },
+  ];
   let rebuild = () => {
     container.innerHTML = '';
     const H = (v, svgInner) => ({ v, t: v, _svg: svgInner });
@@ -3041,6 +3136,76 @@ function openMinerPicker() {
       const backCols = ['#3a2e24','#4a74b8','#e4572e','#27ae60','#8e44ad'];
       container.appendChild(mkRow(backCols.map(c=>({v:c})), (it)=>draft.backpackColor===it.v, (it)=>{ draft.backpackColor=it.v; }, (b,it)=>{ const sw=document.createElement('span'); sw.style.width='22px'; sw.style.height='22px'; sw.style.borderRadius='4px'; sw.style.background=it.v; sw.style.display='inline-block'; b.appendChild(sw); } ));
     }
+    // Ore items
+    container.appendChild(mkLabel('Ore items (costs ore)'));
+    const oreLabel = $('minerOre');
+    if (oreLabel) oreLabel.textContent = 'Ore: ' + (S.ore || 0);
+    const oreGrid = document.createElement('div');
+    oreGrid.style.display = 'grid'; oreGrid.style.gridTemplateColumns = 'repeat(4, 1fr)'; oreGrid.style.gap = '6px';
+    for (const sk of ORE_OUTFITS) {
+      const owned = (S.unlocks || []).includes(sk.id);
+      const b = document.createElement('button');
+      b.style.minWidth = '56px'; b.style.minHeight = '56px'; b.style.borderRadius = '10px';
+      b.style.border = '2px solid #5a4a3e'; b.style.background = '#2a1e16'; b.style.color = '#f5e6c8';
+      b.style.cursor = 'pointer'; b.style.padding = '4px'; b.style.display = 'flex'; b.style.flexDirection = 'column';
+      b.style.alignItems = 'center'; b.style.justifyContent = 'center'; b.style.gap = '2px'; b.style.fontSize = '10px';
+      b.style.position = 'relative'; b.style.boxSizing = 'border-box';
+      if (!owned) b.style.opacity = '0.45';
+      const sw = document.createElement('span'); sw.style.width = '22px'; sw.style.height = '22px'; sw.style.borderRadius = '50%'; sw.style.background = sk.colors.helmet || '#f5c518'; sw.style.display = 'inline-block';
+      b.appendChild(sw);
+      const lbl = document.createElement('span'); lbl.textContent = sk.name; b.appendChild(lbl);
+      const pr = document.createElement('span'); pr.textContent = sk.price + ' ore'; pr.style.fontSize = '9px'; pr.style.color = '#f5c518'; b.appendChild(pr);
+      if (!owned) {
+        const lock = document.createElement('span'); lock.innerHTML = ui.icon('lock', 10); lock.style.position = 'absolute'; lock.style.top = '2px'; lock.style.right = '4px'; lock.style.color = '#ff6b5b';
+        b.appendChild(lock);
+      }
+      b.addEventListener('click', () => {
+        if (!(S.unlocks || []).includes(sk.id)) {
+          if ((S.ore || 0) < sk.price) { try { ui.toast('Need ' + sk.price + ' ore'); } catch {} ; return; }
+          S.ore = (S.ore || 0) - sk.price;
+          if (!S.unlocks) S.unlocks = [];
+          S.unlocks.push(sk.id);
+          persist();
+        }
+        Object.assign(draft, JSON.parse(JSON.stringify(sk.colors)));
+        if (oreLabel) oreLabel.textContent = 'Ore: ' + (S.ore || 0);
+        refreshStage(); rebuild();
+      });
+      oreGrid.appendChild(b);
+    }
+    for (const pk of ORE_PICKAXES) {
+      const owned = (S.unlocks || []).includes(pk.id);
+      const b = document.createElement('button');
+      b.style.minWidth = '56px'; b.style.minHeight = '56px'; b.style.borderRadius = '10px';
+      b.style.border = '2px solid #5a4a3e'; b.style.background = '#2a1e16'; b.style.color = '#f5e6c8';
+      b.style.cursor = 'pointer'; b.style.padding = '4px'; b.style.display = 'flex'; b.style.flexDirection = 'column';
+      b.style.alignItems = 'center'; b.style.justifyContent = 'center'; b.style.gap = '2px'; b.style.fontSize = '10px';
+      b.style.position = 'relative'; b.style.boxSizing = 'border-box';
+      if (!owned) b.style.opacity = '0.45';
+      const sw = document.createElement('span'); sw.style.width = '22px'; sw.style.height = '22px'; sw.style.borderRadius = '4px'; sw.style.background = pk.pickaxe === 'neon' ? '#39ff14' : pk.pickaxe === 'void' ? '#9b59b6' : '#ff8c00'; sw.style.display = 'inline-block';
+      b.appendChild(sw);
+      const lbl = document.createElement('span'); lbl.textContent = pk.name; b.appendChild(lbl);
+      const pr = document.createElement('span'); pr.textContent = pk.price + ' ore'; pr.style.fontSize = '9px'; pr.style.color = '#f5c518'; b.appendChild(pr);
+      if (!owned) {
+        const lock = document.createElement('span'); lock.innerHTML = ui.icon('lock', 10); lock.style.position = 'absolute'; lock.style.top = '2px'; lock.style.right = '4px'; lock.style.color = '#ff6b5b';
+        b.appendChild(lock);
+      }
+      b.addEventListener('click', () => {
+        if (!(S.unlocks || []).includes(pk.id)) {
+          if ((S.ore || 0) < pk.price) { try { ui.toast('Need ' + pk.price + ' ore'); } catch {} ; return; }
+          S.ore = (S.ore || 0) - pk.price;
+          if (!S.unlocks) S.unlocks = [];
+          S.unlocks.push(pk.id);
+          persist();
+        }
+        draft.pickaxe = pk.pickaxe;
+        draft.pickaxeStyle = pk.pickaxeStyle;
+        if (oreLabel) oreLabel.textContent = 'Ore: ' + (S.ore || 0);
+        refreshStage(); rebuild();
+      });
+      oreGrid.appendChild(b);
+    }
+    container.appendChild(oreGrid);
     // presets
     container.appendChild(mkLabel('Presets'));
     const presetRow = document.createElement('div');
@@ -3074,6 +3239,7 @@ function openMinerPicker() {
     }
     if (stageAnim) clearInterval(stageAnim);
     overlay.style.display = 'none';
+    try { refreshHome(); } catch {}
   }; }
 }
 
@@ -3191,6 +3357,21 @@ function downloadUrl(url) {
   a.remove();
 }
 
+function handleBeatRun() {
+  if (!game || game.practice || game.chase) return;
+  const score = game.state.score || 0;
+  const date = game.date || todayUtc();
+  const link = beatrun.buildBeatLink({ origin: location.origin, score, date });
+  analytics.track('beat_run_share');
+  try {
+    if (navigator.share) { navigator.share({ url: link, text: 'Beat my run: ' + score }); return; }
+  } catch {}
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(link); ui.toast('Link copied'); return; }
+  } catch {}
+  try { ui.toast(link); } catch {}
+}
+
 function handleShare() {
   if (!game || game.practice) return;
   analytics.track('share_click');
@@ -3247,6 +3428,9 @@ function resumeSavedRun() {
       started: true,
       attemptConsumed: false,
       maxTierThisRun: -1,
+      goal: null,
+      beatTarget: null,
+      beatRun: false,
       darkTriggerDepth: darkmode.darkTriggerDepth(seed),
       darkNextDepthM: darkmode.darkTriggerDepth(seed),
       darkDurationMs: darkmode.darkDurationMs(seed),
@@ -3269,6 +3453,12 @@ function resumeSavedRun() {
       game.magnetPulls = pulls;
     } catch {}
     game.attemptConsumed = game.moves.length > 0;
+    game.beatTarget = (S.run && Number.isFinite(S.run.beatTarget)) ? S.run.beatTarget : null;
+    game.beatRun = game.beatTarget != null;
+    if (game.beatRun) game.practice = true;
+    if (game.chase) game.goal = goals.pickGoal(seed);
+    else if (game.beatRun || !practice) game.goal = goals.pickGoal(seed);
+    else game.goal = null;
     if (!game.state.over && !(game.darkUntil > 0) && (game.state.depth * CONFIG.metersPerRow) >= (game.darkNextDepthM == null ? (game.darkTriggerDepth || 0) : game.darkNextDepthM)) {
       game.darkUntil = performance.now() + darkmode.darkDurationMs(game.state.seed, game.state.depth * CONFIG.metersPerRow, game.moves.length);
     }
@@ -3296,7 +3486,10 @@ function resumeSavedRun() {
     });
     if (!S.dailyGoal || S.dailyGoal.date !== todayUtc()) S.dailyGoal = { items: 0, date: todayUtc() };
     const glr = $('goalLine');
-    if (glr) { glr.style.display = ''; glr.textContent = i18n.t('goal'); }
+    if (glr) {
+      if (game && game.goal) { glr.style.display = ''; glr.textContent = goals.goalLabel(game.goal); }
+      else { glr.style.display = 'none'; glr.textContent = ''; }
+    }
     const day = S.days[date];
     ui.setAttemptDots(day ? day.attempts.length : 0);
     if (game.state.over) {
@@ -3591,6 +3784,7 @@ function boot() {
   bindClick('homeBtn', goHome);
   bindClick('againBtn', handleAgain);
   bindClick('shareBtn', handleShare);
+  bindClick('beatRunBtn', handleBeatRun);
   bindClick('cardBtn', handleSaveCard);
   const strip = $('deadChainStrip');
   if (strip) strip.addEventListener('click', replayRun);
@@ -3629,6 +3823,32 @@ function boot() {
   if (autoPlay && mode === 'home') {
     handlePlay();
   }
+
+  // Beat my run link handling
+  try {
+    const bp = beatrun.parseBeatLink(location.search);
+    if (bp) {
+      if (bp.date !== todayUtc()) {
+        try { ui.toast('This mine has passed'); } catch {}
+      } else {
+        S.beatTarget = bp;
+        persist();
+        if (mode === 'home') handlePlay();
+        if (game) {
+          game.beatTarget = bp.score;
+          game.beatRun = true;
+          game.practice = true;
+          if (S.run) { S.run.beatTarget = bp.score; S.run.practice = true; persist(); }
+          if (!game.goal) game.goal = goals.pickGoal(game.state.seed);
+          try { updateBeatTarget(); } catch {}
+        }
+      }
+      const u = new URL(location.href);
+      u.searchParams.delete('beat');
+      u.searchParams.delete('date');
+      history.replaceState(null, '', u.pathname + u.search + u.hash);
+    }
+  } catch {}
 
   // periodic countdown
   setInterval(updateCountdown, 30000);
