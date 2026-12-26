@@ -969,6 +969,7 @@ function startChaseRun() {
   game._lavaTimers = [];
   game._lastHeartbeat = 0;
   if (renderer) renderer.lavaRow = game.lavaRow;
+
   const base = (CONFIG.chase && CONFIG.chase.lavaBaseIntervalMs) || 1500;
   const interval = lavaIntervalMs(base, 0, (CONFIG.chase && CONFIG.chase.speedupEveryRows) || 20, (CONFIG.chase && CONFIG.chase.speedupFactor) || 0.1);
   const grace = (CONFIG.chase && CONFIG.chase.graceMs) || 3000;
@@ -2087,12 +2088,16 @@ function onRunEnd() {
   }
   // update player record
   if (!S.record) S.record = { bestScore: 0, bestDepth: 0, bestChain: 0, vsWins: 0, vsLosses: 0 };
-  S.record.bestScore = Math.max(S.record.bestScore || 0, game.state.score || 0);
-  S.record.bestDepth = Math.max(S.record.bestDepth || 0, (game.state.depth || 0) * CONFIG.metersPerRow);
-  S.record.bestChain = Math.max(S.record.bestChain || 0, game.state.longest || 0);
+  if (!game.chase) {
+    S.record.bestScore = Math.max(S.record.bestScore || 0, game.state.score || 0);
+    S.record.bestDepth = Math.max(S.record.bestDepth || 0, (game.state.depth || 0) * CONFIG.metersPerRow);
+    S.record.bestChain = Math.max(S.record.bestChain || 0, game.state.longest || 0);
+  }
   if (game.chase) {
     if (!S.chaseRecord) S.chaseRecord = { bestScore: 0, bestDepth: 0, bestChain: 0 };
-    S.chaseRecord.bestScore = Math.max(S.chaseRecord.bestScore || 0, game.state.score || 0);
+    const prevBest = S.chaseRecord.bestScore || 0;
+    game.chaseNewBest = (game.state.score || 0) > prevBest;
+    S.chaseRecord.bestScore = Math.max(prevBest, game.state.score || 0);
     S.chaseRecord.bestDepth = Math.max(S.chaseRecord.bestDepth || 0, (game.state.depth || 0) * CONFIG.metersPerRow);
     S.chaseRecord.bestChain = Math.max(S.chaseRecord.bestChain || 0, game.state.longest || 0);
   }
@@ -2340,35 +2345,56 @@ function renderDeadCard() {
   if (dep) dep.textContent = i18n.t('dead.depth', { depth: game.state.depth * CONFIG.metersPerRow });
   const tierEl = $('deadTier');
   if (tierEl) {
-    const ti = (game && Number.isFinite(game.maxTierThisRun)) ? game.maxTierThisRun : ((S.bestTier || 0) - 1);
-    const tiers = CONFIG.tiers || [];
-    const name = (ti >= 0 && tiers[ti]) ? tiers[ti].name : '';
-    tierEl.textContent = name ? ('Tier: ' + name) : '';
-    tierEl.style.display = name ? '' : 'none';
+    if (game.chase) { tierEl.style.display = 'none'; tierEl.textContent = ''; }
+    else {
+      const ti = (game && Number.isFinite(game.maxTierThisRun)) ? game.maxTierThisRun : ((S.bestTier || 0) - 1);
+      const tiers = CONFIG.tiers || [];
+      const name = (ti >= 0 && tiers[ti]) ? tiers[ti].name : '';
+      tierEl.textContent = name ? ('Tier: ' + name) : '';
+      tierEl.style.display = name ? '' : 'none';
+    }
   }
   const beatEl = $('deadBeat');
   if (beatEl) {
-    const ti = (game && Number.isFinite(game.maxTierThisRun)) ? game.maxTierThisRun : ((S.bestTier || 0) - 1);
-    const tiers = CONFIG.tiers || [];
-    const next = tiers[ti + 1];
-    beatEl.textContent = next ? ('Beat it: reach ' + next.m + 'm') : 'You reached the bottom. Beat your score.';
+    if (game.chase) { beatEl.style.display = 'none'; beatEl.textContent = ''; }
+    else {
+      const ti = (game && Number.isFinite(game.maxTierThisRun)) ? game.maxTierThisRun : ((S.bestTier || 0) - 1);
+      const tiers = CONFIG.tiers || [];
+      const next = tiers[ti + 1];
+      beatEl.textContent = next ? ('Beat it: reach ' + next.m + 'm') : 'You reached the bottom. Beat your score.';
+      beatEl.style.display = '';
+    }
   }
   const lng = $('deadLongest');
   if (lng) lng.textContent = i18n.t('dead.longest', { n: game.state.longest || 0 });
   const bd = $('deadBreakdown');
   if (bd) {
-    const chains = game.state.chains || [];
-    const nChains = chains.length;
-    const nGems = chains.reduce((a, c) => a + (c.len || 0), 0);
-    bd.textContent = i18n.t('dead.breakdown', { gems: nGems, chains: nChains });
-    const bestScore = game.chase ? (S.chaseRecord && S.chaseRecord.bestScore) || 0 : (S.record && S.record.bestScore) || 0;
-    const missed = Math.max(0, bestScore - game.state.score);
-    if (missed > 0) bd.textContent += ' · So close: ' + missed + ' pts to beat your best';
-
+    if (game.chase) {
+      const cr = S.chaseRecord || { bestScore: 0 };
+      const best = cr.bestScore || 0;
+      let line = 'Chase best: ' + best;
+      if (game.chaseNewBest) line += ' · New best!';
+      else {
+        const missed = Math.max(0, best - (game.state.score || 0));
+        if (missed > 0) line += ' · So close: ' + missed + ' pts to beat your best';
+      }
+      bd.textContent = line;
+    } else {
+      const chains = game.state.chains || [];
+      const nChains = chains.length;
+      const nGems = chains.reduce((a, c) => a + (c.len || 0), 0);
+      bd.textContent = i18n.t('dead.breakdown', { gems: nGems, chains: nChains });
+      const bestScore = (S.record && S.record.bestScore) || 0;
+      const missed = Math.max(0, bestScore - (game.state.score || 0));
+      if (missed > 0) bd.textContent += ' · So close: ' + missed + ' pts to beat your best';
+    }
   }
   const triesEl = $('deadTries');
   if (triesEl) {
-    if (game.tutorial) {
+    if (game.chase) {
+      triesEl.style.display = 'none';
+      triesEl.textContent = '';
+    } else if (game.tutorial) {
       triesEl.textContent = '';
     } else if (game.multiplayer) {
       triesEl.textContent = '';
@@ -2383,7 +2409,10 @@ function renderDeadCard() {
     }
   }
   const dr = $('deadRank');
-  if (dr && game && game.multiplayer) {
+  if (dr && game && game.chase) {
+    dr.style.display = 'none';
+    dr.innerHTML = '';
+  } else if (dr && game && game.multiplayer) {
     renderRoomStandings();
   } else if (dr) {
     const summary =
@@ -3610,3 +3639,5 @@ window.addEventListener('visibilitychange', () => {
     if (mode === 'home') refreshHome();
   }
 });
+
+
