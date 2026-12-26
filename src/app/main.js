@@ -2964,26 +2964,26 @@ function openMinerPicker() {
   const stage = $('minerStage');
   if (stage) stage.innerHTML = '';
   const scvs = document.createElement('canvas');
-  scvs.width = 240; scvs.height = 140;
-  scvs.style.display = 'block'; scvs.style.width = '100%'; scvs.style.height = 'auto'; scvs.style.maxHeight = '140px'; scvs.style.margin = '4px auto';
+  scvs.width = 280; scvs.height = 180;
+  scvs.style.display = 'block'; scvs.style.width = '100%'; scvs.style.height = '180px'; scvs.style.maxHeight = '180px'; scvs.style.margin = '0 auto';
   if (stage) stage.appendChild(scvs);
   const sr = new Renderer(scvs);
   sr.resize = function() {};
-  sr.T = 70; sr.cssW = 240; sr.cssH = 140; sr.camY = 0;
+  sr.T = 80; sr.cssW = 280; sr.cssH = 180; sr.camY = 0;
   sr.dpr = 1;
-  scvs.width = 240; scvs.height = 140;
-  scvs.style.width = '100%'; scvs.style.height = 'auto';
+  scvs.width = 280; scvs.height = 180;
+  scvs.style.width = '100%'; scvs.style.height = '180px';
   sr.ctx.setTransform(1, 0, 0, 1, 0, 0);
   let stageAnim = null;
   function refreshStage() {
     const ctx = scvs.getContext('2d');
-    ctx.clearRect(0,0,240,140);
-    const g = ctx.createRadialGradient(120, 50, 10, 120, 70, 120);
-    g.addColorStop(0, 'rgba(245,197,24,0.16)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = '#1a120e'; ctx.fillRect(0,0,240,140);
-    ctx.fillStyle = g; ctx.fillRect(0,0,240,140);
+    ctx.clearRect(0,0,280,180);
+    const g = ctx.createRadialGradient(140, 84, 8, 140, 96, 150);
+    g.addColorStop(0, 'rgba(255,220,120,0.26)'); g.addColorStop(0.45, 'rgba(160,100,30,0.10)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = '#1a120e'; ctx.fillRect(0,0,280,180);
+    ctx.fillStyle = g; ctx.fillRect(0,0,280,180);
     sr.minerColors = draft;
-    sr.drawMiner(1.05, 1.5, draft, performance.now(), { isOpponent:false, opacity:1, digging:false, speedActive:false });
+    sr.drawMiner(1.08, 1.5, draft, performance.now(), { isOpponent:false, opacity:1, digging:false, speedActive:false });
   }
   refreshStage();
   stageAnim = setInterval(refreshStage, 60);
@@ -2991,26 +2991,21 @@ function openMinerPicker() {
 
   const container = $('minerSwatches');
   container.innerHTML = '';
-  container.style.paddingBottom = '120px';
-  const mkLabel = (txt) => { const d = document.createElement('div'); d.textContent = txt; d.style.fontSize = '13px'; d.style.fontWeight = '700'; d.style.color = '#f5e6c8'; d.style.margin = '10px 0 4px'; d.style.display = 'flex'; d.style.alignItems = 'center'; d.style.gap = '6px'; return d; };
+  container.style.paddingBottom = '4px';
+  const mkLabel = (txt) => { const d = document.createElement('div'); d.className = 'mgroupTitle'; d.textContent = txt; return d; };
   const mkRow = (items, selectedFn, onSelect, renderBtn) => {
     const row = document.createElement('div');
-    row.style.display = 'grid'; row.style.gridTemplateColumns = 'repeat(4, 1fr)'; row.style.gap = '6px'; row.style.boxSizing = 'border-box';
+    row.className = 'mrow';
     for (const it of items) {
       const b = document.createElement('button');
-      b.style.minWidth = '56px'; b.style.minHeight = '56px'; b.style.borderRadius = '10px';
-      b.style.border = '2px solid #5a4a3e'; b.style.background = '#2a1e16'; b.style.color = '#f5e6c8';
-      b.style.cursor = 'pointer'; b.style.padding = '4px'; b.style.display = 'flex'; b.style.flexDirection = 'column';
-      b.style.alignItems = 'center'; b.style.justifyContent = 'center'; b.style.gap = '2px'; b.style.fontSize = '10px';
-      b.style.position = 'relative'; b.style.boxSizing = 'border-box';
+      b.type = 'button';
+      b.className = 'mopt';
       renderBtn(b, it);
-      const sel = selectedFn(it);
-      if (sel) { b.style.borderColor = '#f5c518'; b.style.boxShadow = '0 0 0 2px #f5c518'; }
-      // tick
-      if (sel) {
+      if (selectedFn(it)) {
+        b.classList.add('selected');
         const tick = document.createElement('span');
-        tick.innerHTML = ui.icon('tick', 12); tick.style.position = 'absolute'; tick.style.top = '2px'; tick.style.right = '4px';
-        tick.style.color = '#f5c518'; tick.style.fontWeight = '700'; tick.style.fontSize = '12px';
+        tick.className = 'mcheck';
+        tick.textContent = '✓';
         b.appendChild(tick);
       }
       b.addEventListener('click', () => { onSelect(it); refreshStage(); rebuild(); });
@@ -3018,7 +3013,6 @@ function openMinerPicker() {
     }
     return row;
   };
-
   const MINER_SKINS = [
     { id:'default', name:'Default', tier:0, colors:{ skin:'#f2d6b3', suit:'#4a74b8', suitDark:'#24457a', helmet:'#ffe06a', helmetDark:'#e0a800', lamp:'#fff9d6', lampCore:'#ffde5c', hatStyle:'hardhat', pickaxe:'iron', pickaxeStyle:'classic', backpack:false, backpackColor:'#3a2e24' } },
     { id:'ruby', name:'Ruby', tier:1, colors:{ skin:'#f2d6b3', suit:'#e4572e', suitDark:'#a8321a', helmet:'#ff6b6b', helmetDark:'#c0392b', lamp:'#fff9d6', lampCore:'#ffde5c', hatStyle:'hardhat', pickaxe:'iron', pickaxeStyle:'classic', backpack:true, backpackColor:'#a8321a' } },
@@ -3043,22 +3037,24 @@ function openMinerPicker() {
     // Miner skins (locked until tier reached)
     container.appendChild(mkLabel('Miner skins'));
     const skinGrid = document.createElement('div');
-    skinGrid.style.display = 'grid'; skinGrid.style.gridTemplateColumns = 'repeat(4, 1fr)'; skinGrid.style.gap = '6px';
+    skinGrid.className = 'mrow';
+    const sameLook = (cols) => ['skin','suit','suitDark','helmet','helmetDark','lamp','lampCore','hatStyle','pickaxe','pickaxeStyle','backpack','backpackColor'].every((k) => String(draft[k] == null ? '' : draft[k]) === String(cols[k] == null ? '' : cols[k]));
     for (const sk of MINER_SKINS) {
       const locked = (sk.tier || 0) > (S.bestTier || 0);
       const b = document.createElement('button');
-      b.style.minWidth = '56px'; b.style.minHeight = '56px'; b.style.borderRadius = '10px';
-      b.style.border = '2px solid #5a4a3e'; b.style.background = '#2a1e16'; b.style.color = '#f5e6c8';
-      b.style.cursor = 'pointer'; b.style.padding = '4px'; b.style.display = 'flex'; b.style.flexDirection = 'column';
-      b.style.alignItems = 'center'; b.style.justifyContent = 'center'; b.style.gap = '2px'; b.style.fontSize = '10px';
-      b.style.position = 'relative'; b.style.boxSizing = 'border-box';
-      if (locked) b.style.opacity = '0.45';
+      b.type = 'button';
+      b.className = 'mopt' + (locked ? ' locked' : '');
+      const selected = !locked && sameLook(sk.colors);
+      if (selected) b.classList.add('selected');
       const sw = document.createElement('span'); sw.style.width = '22px'; sw.style.height = '22px'; sw.style.borderRadius = '50%'; sw.style.background = sk.colors.helmet || '#f5c518'; sw.style.display = 'inline-block';
       b.appendChild(sw);
-      const lbl = document.createElement('span'); lbl.textContent = sk.name; b.appendChild(lbl);
+      const lbl = document.createElement('span'); lbl.className = 'mname'; lbl.textContent = sk.name; b.appendChild(lbl);
       if (locked) {
-        const lock = document.createElement('span'); lock.innerHTML = ui.icon('lock', 10); lock.style.position = 'absolute'; lock.style.top = '2px'; lock.style.right = '4px'; lock.style.color = '#ff6b5b';
+        const lock = document.createElement('span'); lock.className = 'mlock'; lock.innerHTML = ui.icon('lock', 10);
         b.appendChild(lock);
+      } else if (selected) {
+        const tick = document.createElement('span'); tick.className = 'mcheck'; tick.textContent = '✓';
+        b.appendChild(tick);
       }
       b.addEventListener('click', () => {
         if (locked) {
@@ -3149,66 +3145,68 @@ function openMinerPicker() {
     const oreLabel = $('minerOre');
     if (oreLabel) oreLabel.textContent = 'Ore: ' + (S.ore || 0);
     const oreGrid = document.createElement('div');
-    oreGrid.style.display = 'grid'; oreGrid.style.gridTemplateColumns = 'repeat(4, 1fr)'; oreGrid.style.gap = '6px';
+    oreGrid.className = 'mrow';
     for (const sk of ORE_OUTFITS) {
       const owned = (S.unlocks || []).includes(sk.id);
+      const price = Math.max(0, Number(sk.price) || 0);
       const b = document.createElement('button');
-      b.style.minWidth = '56px'; b.style.minHeight = '56px'; b.style.borderRadius = '10px';
-      b.style.border = '2px solid #5a4a3e'; b.style.background = '#2a1e16'; b.style.color = '#f5e6c8';
-      b.style.cursor = 'pointer'; b.style.padding = '4px'; b.style.display = 'flex'; b.style.flexDirection = 'column';
-      b.style.alignItems = 'center'; b.style.justifyContent = 'center'; b.style.gap = '2px'; b.style.fontSize = '10px';
-      b.style.position = 'relative'; b.style.boxSizing = 'border-box';
-      if (!owned) b.style.opacity = '0.45';
+      b.type = 'button';
+      b.className = 'mopt' + (!owned ? ' locked' : '');
+      const selected = sameLook(sk.colors || {});
+      if (selected) b.classList.add('selected');
       const sw = document.createElement('span'); sw.style.width = '22px'; sw.style.height = '22px'; sw.style.borderRadius = '50%'; sw.style.background = sk.colors.helmet || '#f5c518'; sw.style.display = 'inline-block';
       b.appendChild(sw);
-      const lbl = document.createElement('span'); lbl.textContent = sk.name; b.appendChild(lbl);
-      const pr = document.createElement('span'); pr.textContent = sk.price + ' ore'; pr.style.fontSize = '9px'; pr.style.color = '#f5c518'; b.appendChild(pr);
+      const lbl = document.createElement('span'); lbl.className = 'mname'; lbl.textContent = sk.name; b.appendChild(lbl);
       if (!owned) {
-        const lock = document.createElement('span'); lock.innerHTML = ui.icon('lock', 10); lock.style.position = 'absolute'; lock.style.top = '2px'; lock.style.right = '4px'; lock.style.color = '#ff6b5b';
+        if (price > 0) { const pr = document.createElement('span'); pr.className = 'mprice'; pr.textContent = price + ' ore'; b.appendChild(pr); }
+        const lock = document.createElement('span'); lock.className = 'mlock'; lock.innerHTML = ui.icon('lock', 10);
         b.appendChild(lock);
+      } else if (selected) {
+        const tick = document.createElement('span'); tick.className = 'mcheck'; tick.textContent = '✓';
+        b.appendChild(tick);
       }
       b.addEventListener('click', () => {
         if (!(S.unlocks || []).includes(sk.id)) {
-          if ((S.ore || 0) < sk.price) { try { ui.toast('Need ' + sk.price + ' ore'); } catch {} ; return; }
-          S.ore = (S.ore || 0) - sk.price;
+          if ((S.ore || 0) < price) { try { ui.toast('Need ' + price + ' ore'); } catch {} ; return; }
+          S.ore = (S.ore || 0) - price;
           if (!S.unlocks) S.unlocks = [];
           S.unlocks.push(sk.id);
           persist();
         }
         Object.assign(draft, JSON.parse(JSON.stringify(sk.colors)));
-        if (oreLabel) oreLabel.textContent = 'Ore: ' + (S.ore || 0);
         refreshStage(); rebuild();
       });
       oreGrid.appendChild(b);
     }
     for (const pk of ORE_PICKAXES) {
       const owned = (S.unlocks || []).includes(pk.id);
+      const price = Math.max(0, Number(pk.price) || 0);
       const b = document.createElement('button');
-      b.style.minWidth = '56px'; b.style.minHeight = '56px'; b.style.borderRadius = '10px';
-      b.style.border = '2px solid #5a4a3e'; b.style.background = '#2a1e16'; b.style.color = '#f5e6c8';
-      b.style.cursor = 'pointer'; b.style.padding = '4px'; b.style.display = 'flex'; b.style.flexDirection = 'column';
-      b.style.alignItems = 'center'; b.style.justifyContent = 'center'; b.style.gap = '2px'; b.style.fontSize = '10px';
-      b.style.position = 'relative'; b.style.boxSizing = 'border-box';
-      if (!owned) b.style.opacity = '0.45';
+      b.type = 'button';
+      b.className = 'mopt' + (!owned ? ' locked' : '');
+      const selected = draft.pickaxe === pk.pickaxe && draft.pickaxeStyle === pk.pickaxeStyle;
+      if (selected) b.classList.add('selected');
       const sw = document.createElement('span'); sw.style.width = '22px'; sw.style.height = '22px'; sw.style.borderRadius = '4px'; sw.style.background = pk.pickaxe === 'neon' ? '#39ff14' : pk.pickaxe === 'void' ? '#9b59b6' : '#ff8c00'; sw.style.display = 'inline-block';
       b.appendChild(sw);
-      const lbl = document.createElement('span'); lbl.textContent = pk.name; b.appendChild(lbl);
-      const pr = document.createElement('span'); pr.textContent = pk.price + ' ore'; pr.style.fontSize = '9px'; pr.style.color = '#f5c518'; b.appendChild(pr);
+      const lbl = document.createElement('span'); lbl.className = 'mname'; lbl.textContent = pk.name; b.appendChild(lbl);
       if (!owned) {
-        const lock = document.createElement('span'); lock.innerHTML = ui.icon('lock', 10); lock.style.position = 'absolute'; lock.style.top = '2px'; lock.style.right = '4px'; lock.style.color = '#ff6b5b';
+        if (price > 0) { const pr = document.createElement('span'); pr.className = 'mprice'; pr.textContent = price + ' ore'; b.appendChild(pr); }
+        const lock = document.createElement('span'); lock.className = 'mlock'; lock.innerHTML = ui.icon('lock', 10);
         b.appendChild(lock);
+      } else if (selected) {
+        const tick = document.createElement('span'); tick.className = 'mcheck'; tick.textContent = '✓';
+        b.appendChild(tick);
       }
       b.addEventListener('click', () => {
         if (!(S.unlocks || []).includes(pk.id)) {
-          if ((S.ore || 0) < pk.price) { try { ui.toast('Need ' + pk.price + ' ore'); } catch {} ; return; }
-          S.ore = (S.ore || 0) - pk.price;
+          if ((S.ore || 0) < price) { try { ui.toast('Need ' + price + ' ore'); } catch {} ; return; }
+          S.ore = (S.ore || 0) - price;
           if (!S.unlocks) S.unlocks = [];
           S.unlocks.push(pk.id);
           persist();
         }
         draft.pickaxe = pk.pickaxe;
         draft.pickaxeStyle = pk.pickaxeStyle;
-        if (oreLabel) oreLabel.textContent = 'Ore: ' + (S.ore || 0);
         refreshStage(); rebuild();
       });
       oreGrid.appendChild(b);
@@ -3217,7 +3215,7 @@ function openMinerPicker() {
     // presets
     container.appendChild(mkLabel('Presets'));
     const presetRow = document.createElement('div');
-    presetRow.style.display = 'flex'; presetRow.style.gap = '6px'; presetRow.style.flexWrap = 'wrap';
+    presetRow.style.display = 'flex'; presetRow.style.gap = '6px'; presetRow.style.flexWrap = 'nowrap'; presetRow.style.overflowX = 'auto'; presetRow.style.padding = '2px 2px 6px';
     const presets = [
       { name: 'Default', colors: { skin:'#f2d6b3', suit:'#4a74b8', suitDark:'#24457a', helmet:'#ffe06a', helmetDark:'#e0a800', lamp:'#fff9d6', lampCore:'#ffde5c', hatStyle:'hardhat', pickaxe:'iron', pickaxeStyle:'classic', backpack:false, backpackColor:'#3a2e24' } },
       { name: 'Red', colors: { skin:'#f2d6b3', suit:'#e4572e', suitDark:'#a8321a', helmet:'#ff6b6b', helmetDark:'#c0392b', lamp:'#fff9d6', lampCore:'#ffde5c', hatStyle:'hardhat', pickaxe:'iron', pickaxeStyle:'classic', backpack:true, backpackColor:'#a8321a' } },

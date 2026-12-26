@@ -408,6 +408,30 @@ button{font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-
 @keyframes rankShimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
 #country .skelRow .skel.short{width:70%}
 </style>
+<style id="phase3Customise">
+#minerPickerOverlay{position:fixed;inset:0;z-index:60;display:none;background:rgba(0,0,0,.72);padding:0;overflow:hidden;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#minerPickerOverlay .minerSheet{width:100%;max-width:520px;margin:0 auto;height:100%;display:flex;flex-direction:column;background:#1a1410;color:#f5e6c8;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);box-shadow:0 0 40px rgba(0,0,0,.6)}
+#minerPickerOverlay .minerHeader{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px 6px;flex-shrink:0}
+#minerPickerOverlay #minerPickerTitle{font-size:20px;color:var(--gold2);margin:0;text-align:left;line-height:1.1}
+#minerPickerOverlay .minerOrePill{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;background:rgba(245,197,24,.14);border:1px solid rgba(245,197,24,.45);color:var(--gold2);font-size:13px;font-weight:800;flex-shrink:0}
+#minerPickerOverlay .minerOrePill svg{width:14px;height:14px;color:var(--gold)}
+#minerPickerOverlay .minerPreviewCard{flex-shrink:0;margin:0 14px 6px;padding:6px;border-radius:16px;border:1px solid #5a4533;background:radial-gradient(120% 90% at 50% 35%,#3a2c1d 0%,#1a120e 70%);box-shadow:inset 0 0 30px rgba(245,197,24,.10),0 8px 18px rgba(0,0,0,.35);overflow:hidden}
+#minerPickerOverlay #minerStage{position:relative;height:180px;min-height:180px;width:100%;max-width:280px;margin:0 auto;border-radius:12px;overflow:hidden;background:radial-gradient(70% 60% at 50% 42%,rgba(255,224,120,.22) 0%,rgba(90,60,20,.10) 45%,rgba(0,0,0,0) 75%)}
+#minerPickerOverlay #minerSwatches{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;padding:4px 14px 8px;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+#minerPickerOverlay .mgroup{margin-bottom:8px;min-width:0}
+#minerPickerOverlay .mgroupTitle{font-size:12px;font-weight:800;color:var(--gold2);text-transform:uppercase;letter-spacing:.5px;margin:4px 0;display:flex;gap:6px;align-items:center}
+#minerPickerOverlay .mrow{display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;padding:3px 2px 6px;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+#minerPickerOverlay .mopt{flex:0 0 auto;min-width:66px;min-height:66px;border-radius:12px;border:2px solid #5a4a3e;background:#2a1e16;color:#f5e6c8;padding:5px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:10px;position:relative;box-sizing:border-box;cursor:pointer}
+#minerPickerOverlay .mopt.selected{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold),0 0 12px rgba(245,197,24,.35)}
+#minerPickerOverlay .mopt.locked{opacity:.55}
+#minerPickerOverlay .mopt .mcheck{position:absolute;top:2px;right:3px;color:var(--gold);font-size:13px;font-weight:800;line-height:1}
+#minerPickerOverlay .mopt .mlock{position:absolute;top:2px;right:3px;color:#ff6b5b;font-size:11px;line-height:1;display:inline-flex}
+#minerPickerOverlay .mopt .mlock svg{width:11px;height:11px}
+#minerPickerOverlay .mopt .mprice{font-size:9px;color:var(--gold2);font-weight:700;line-height:1}
+#minerPickerOverlay .mopt .mname{font-size:9px;line-height:1.05;text-align:center}
+#minerPickerOverlay .minerFooter{flex-shrink:0;display:flex;gap:10px;padding:8px 14px calc(env(safe-area-inset-bottom,0px) + 10px);background:#1a1410;border-top:1px solid rgba(90,69,51,.6)}
+#minerPickerOverlay .minerFooter .btn{flex:1;min-height:48px;width:50%;display:inline-flex;align-items:center;justify-content:center}
+</style>
 </head>
 <body>
 <div id="app">
@@ -637,15 +661,17 @@ button{font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-
     <button id="pickerSkip" class="btn"></button>
   </div>
 </div>
-<div id="minerPickerOverlay" style="display:none;position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.72);padding:0;overflow-x:hidden;overflow-y:auto;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)">
-  <div class="card" style="width:100%;max-width:100%;margin:0 auto;background:#1a1410;color:#f5e6c8;padding:16px 16px 100px;border-radius:0 0 16px 16px;min-height:100vh;box-shadow:0 0 40px rgba(0,0,0,.6);overflow-x:hidden;box-sizing:border-box">
-    <div class="title" id="minerPickerTitle" style="color:#f5c518;font-size:20px;font-weight:700;text-align:center;margin-bottom:12px">Miner</div>
-    <div id="minerOre" style="text-align:center;font-size:14px;color:#f5c518;font-weight:700;margin-bottom:12px">Ore: 0</div>
-    <div id="minerStage" style="position:relative;height:140px;min-height:140px;flex:0 0 auto;margin:0 auto 12px;max-width:240px;background:radial-gradient(120% 80% at 50% 30%,#3a2e24 0%,#1a120e 70%);border:1px solid #5a4a3e;border-radius:12px;overflow:hidden"></div>
-    <div id="minerSwatches" style="padding-bottom:160px"></div>
-    <div style="position:fixed;left:0;right:0;bottom:0;padding:12px 16px;background:linear-gradient(0deg,#1a1410 70%,transparent);display:flex;gap:10px;justify-content:center;z-index:61;box-sizing:border-box">
-      <button id="minerPickerCancel" class="btn" style="flex:1;min-height:44px">Cancel</button>
-      <button id="minerPickerSave" class="btn btnPrimary" style="flex:2;min-height:44px;background:#f5c518;color:#1a1410;font-weight:700">Save</button>
+<div id="minerPickerOverlay" class="minerOverlay">
+  <div class="minerSheet">
+    <div class="minerHeader">
+      <div class="title" id="minerPickerTitle">Miner</div>
+      <div class="minerOrePill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 8v8l8 5 8-5V8l-8-5z"/><path d="m4 8 8 5 8-5M12 13v8"/></svg><span id="minerOre">Ore: 0</span></div>
+    </div>
+    <div class="minerPreviewCard"><div id="minerStage"></div></div>
+    <div id="minerSwatches" class="minerGroups"></div>
+    <div class="minerFooter">
+      <button id="minerPickerCancel" class="btn">Cancel</button>
+      <button id="minerPickerSave" class="btn btnPrimary">Save</button>
     </div>
   </div>
 </div>
