@@ -143,6 +143,10 @@ const STRINGS = {
   'dead.depth': { en: '{depth} m deep', es: '{depth} m de profundidad', pt: '{depth} m de profundidade', fr: '{depth} m de profondeur' },
   'dead.longest': { en: 'Best chain x{n}', es: 'Mejor cadena x{n}', pt: 'Melhor corrente x{n}', fr: 'Meilleure chaîne x{n}' },
   'dead.breakdown': { en: '{gems} gems · {chains} chains', es: '{gems} gemas · {chains} cadenas', pt: '{gems} gemas · {chains} correntes', fr: '{gems} gemmes · {chains} chaînes' },
+  'dead.gems.one': { en: '1 gem', es: '1 gema', pt: '1 gema', fr: '1 gemme' },
+  'dead.gems.other': { en: '{n} gems', es: '{n} gemas', pt: '{n} gemas', fr: '{n} gemmes' },
+  'dead.chains.one': { en: '1 chain', es: '1 cadena', pt: '1 corrente', fr: '1 chaîne' },
+  'dead.chains.other': { en: '{n} chains', es: '{n} cadenas', pt: '{n} correntes', fr: '{n} chaînes' },
   'dead.triesLeft.one': { en: '1 try left today', es: 'Queda 1 intento hoy', pt: 'Resta 1 tentativa hoje', fr: '1 essai restant aujourd’hui' },
   'dead.triesLeft.other': { en: '{n} tries left today', es: 'Quedan {n} intentos hoy', pt: 'Restam {n} tentativas hoje', fr: '{n} essais restants aujourd’hui' },
   'dead.noTries': {

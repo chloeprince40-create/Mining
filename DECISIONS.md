@@ -614,3 +614,56 @@ the last-5-second fade, candle light, red danger marks, and the small remaining-
 - **Housekeeping.** The Worker `scheduled()` handler and admin cleanup delete scores and country totals older than 30 days, rate buckets older than one hour, events older than 40 days and monitoring rows older than 90 days. Every delete is indexed and idempotent.
 - **Multiplayer.** `/api/mp/*` stays enabled exactly as before (gated by `ENABLE_MP=1`) with the same paths and behaviour. New validation only rejects wrong types and oversized values. MP rows remain live-room display data and are never read by daily scoring or ranking; client-sent score, position, energy or items are not used as authoritative daily results.
 - **Privacy.** No new personal data beyond the short-lived hashed rate key. No IP addresses are written to `events`, `monitoring`, `scores` or logs.
+
+## Upgrade sequence: every choice, in order (Dec 22–26)
+
+This section collects the full upgrade pass in order, with the reason for each choice. Earlier sections above keep the detailed notes and the historical ruleVersion history.
+
+### Phase 1 — Graphics (branch `upgrade/1-graphics`)
+
+- Wrote `ART-DIRECTION.md` with a deep warm palette, one gold accent and clear tile silhouettes. Reason: give VEIN its own identity and keep tiles readable on cheap phone screens.
+- Added soil and rock texture maps, biome tint, light falloff, dark textured tunnels, drawn cracks, gem facets and sockets. Reason: more depth and readable tiles with plain canvas drawing, no runtime images or libraries.
+- Capped particles and honoured `prefers-reduced-motion`. Reason: keep 60 fps on a cheap phone and respect motion sensitivity.
+- Fixed empty tiles and added the milestone toast. Reason: visible feedback without changing any rule.
+
+### Phase 2 — UI screens (branch `upgrade/2-ui`)
+
+- Wrote `UI-STUDY.md` first (five font sizes, chunky buttons, one primary action per screen, icons not emoji, safe areas). Reason: a new player should always see the next step.
+- Rebuilt home, HUD, result, rankings and customise screens, including a framed preview, option scrollers, ore pill and sticky footer. Reason: fit 360px screens with 44px taps and no horizontal scrolling.
+- Added the weekly event from the ISO week, a canvas share card, clearer ranking rows and an off-by-default rewarded-ad slot with no network calls. Reason: retention and sharing with no server cost and no pay-to-win.
+- Added the depth tier ladder and skins; fixed tier unlock indexing, showed the tier reached this run, stored joiner colours and extracted tier awards to `src/engine/tiers.js`. Reason: make progression correct and testable without touching scoring.
+
+### Phase 3 — Feel and customise (branch `upgrade/3-feel`)
+
+- Added gem sparkles, hit chips and flash, the bomb ring, milestone border flash, landing dust and camera easing. Reason: reward feedback that shows what happened without heavy animation.
+- Fixed the customise scrollbar and preview size. Reason: keep the customise screen usable at small widths.
+- Every rule change in this pass bumped `ruleVersion` so cached clients refresh; pure visual changes did not.
+
+### Phase 4 — Bug fixes
+
+- Recorded above under “Phase 4: bug fixes (ruleVersion 71)”: tier unlock indexing, tier reached on the result card, joiner colours and the `tiers.js` split. Reason: progression bugs would show wrong rewards.
+
+### Phase 6 — Backend integrity (branch `upgrade/4-backend`)
+
+Recorded in full above. Main choices and reasons: server replay of every score (clients cannot forge points); atomic attempt reservation and unique run ids (no parallel over-claim or double count); D1 rate limits (abuse control without storing IPs); strict validation and JSON errors (no stack traces); one-query ranking with best-per-player (no double counting and shared ties); indexes, monitoring, admin endpoints and scheduled housekeeping (operable and fast at 30/40/90-day retention). Multiplayer stays gated by `ENABLE_MP=1` and is never used as a daily score source.
+
+### Phase 7 — Performance, offline and accessibility (branch `upgrade/5-polish`)
+
+- Removed the blocking `unpkg.com` MQTT script and lazy-loaded MQTT through `src/app/mqttLoad.js` only when multiplayer on the static mirror needs it. Reason: third-party scripts stalled first paint and broke offline loading.
+- Bumped the service worker to `vein-v3-<hash>`, precached shell, icons, art and static pages, and served the cached shell first with a background refresh. Reason: fast repeat opens and a real offline shell. Added `/api/*` offline JSON so offline API calls do not log browser network errors.
+- Deferred service worker registration until `/api/config` confirms the network is reachable. Reason: an offline open never fetches `sw.js`.
+- Added one-shot reload on service worker update, guarded by `sessionStorage`. Reason: pick up a new build on the next open without a reload loop.
+- Added `public/manifest.webmanifest` with the existing name and colours, 192/512 icons, a maskable 512 icon and standalone display. Reason: installable app with no new fonts or assets. Used `crossorigin="use-credentials"` on the manifest link to avoid the preview proxy 403.
+- Made the build inject the app hash into `<meta name="vein-build">`, copy `public/art` into `dist/public/art`, and precache the maskable icon and art. Reason: the deploy matches local and old caches can be identified.
+- Loaded home cards after saved state (with plain loading lines only inside the cards), added offline lines on the home rank tile and the country ranking screen, and loaded textures lazily at game start. Reason: Play is tappable immediately from saved state and art is not fetched during first paint.
+- Accessibility pass: accessible names on controls, `aria-hidden` on canvases, visible focus rings, 44px minimum targets, 200% text layout fixes on home and result, and wrapping result buttons at 420px and below. Reason: keyboard, screen reader and zoom users can use every screen.
+- Removed unused files (`app.690ad90a48.js`, `live-p32.js`, `live-p33.js`, `public/app.js`, unused soil/rock variants). Reason: smaller deploy and no stale code.
+
+### Phase 8 — Release (branch `upgrade/6-release`, ruleVersion 77)
+
+- Simplified the service worker navigate handler: return the cached page at once, refresh it in the background without `e.waitUntil` on the navigate event, and never throw. Reason: `waitUntil` on a navigate event sometimes reported a failed navigation even when the page rendered; this removes that failure.
+- Raised test coverage to 136 tests (from 122) using the real engine for daily generation determinism, chain and score exact numbers, energy rules, item effects, rockfall depth tiers, chase ending, saved-state migration, offline queue flush and ranking ties. Extracted `src/app/pending.js` and `lava.chaseEnded()` so these paths run in tests without the DOM. Reason: exact expected numbers guard the rules and the offline queue.
+- Fixed the bugs found in the 10-run browser playtest at 360x640: practice runs showed the offline ranking line while online; an offline queued run did not show its offline line on the result card because the queue is saved asynchronously; singular copy read “1 gems · 1 chains”; saved attempts lost their `runId` on load, so a reload could resubmit the same attempt as a new one. Reason: visible correctness with no scoring rule change.
+- Kept `ruleVersion` at 77. Reason: this branch adds tests, docs and fixes only; no scoring, generation or API behaviour changed.
+- Rewrote `README.md` for a new person (stack, run, test, build, Wrangler deploy, D1 and migration, `ENABLE_MP` and `ADMIN_TOKEN`, folder layout, API examples, score check and QA numbers) and recorded this ordered log. Reason: release handover.
+- QA numbers are in the `QA` section of `README.md`: 136 tests passing (was 122), fast-3G Play tappable median 808 ms at 360x640, 60.1 FPS, 10 full browser runs plus offline, reload, worker update and navigation checks. No deploy from this branch.

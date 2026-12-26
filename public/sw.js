@@ -26,6 +26,59 @@ self.addEventListener('activate', (e) => {
   );
 });
 
+async function cachePage(pathname, res) {
+  try {
+    if (!res || !res.ok || res.type !== 'basic') return;
+    const c = await caches.open(CACHE);
+    await c.put(pathname, res);
+  } catch {}
+}
+
+// Refresh one cached page from the network. Never throws, never blocks a page load.
+async function refreshPage(pathname) {
+  try {
+    const res = await fetch(pathname, { cache: 'no-store', credentials: 'same-origin' });
+    await cachePage(pathname, res);
+  } catch {}
+}
+
+async function matchPage(pathname) {
+  try {
+    return (await caches.match(pathname)) || null;
+  } catch {
+    return null;
+  }
+}
+
+async function handleNavigate(req) {
+  try {
+    const url = new URL(req.url);
+    // '/' is the app shell; other paths (for example /privacy.html) use their own cached page.
+    const key = url.pathname === '/' ? '/index.html' : url.pathname;
+    let cached = await matchPage(key);
+    if (!cached && key !== '/index.html') cached = await matchPage('/index.html');
+    if (!cached) cached = await matchPage('/');
+    if (cached) {
+      // Background refresh: not tied to the navigate event, errors are swallowed.
+      refreshPage(url.pathname === '/' ? '/index.html' : url.pathname);
+      return cached;
+    }
+    try {
+      const res = await fetch(req);
+      try {
+        if (res && res.ok && res.type === 'basic') cachePage(key, res.clone());
+      } catch {}
+      return res;
+    } catch {
+      const shell = (await matchPage('/index.html')) || (await matchPage('/'));
+      if (shell) return shell;
+      return new Response('Offline', { status: 503, headers: { 'content-type': 'text/plain' } });
+    }
+  } catch {
+    return new Response('Offline', { status: 503, headers: { 'content-type': 'text/plain' } });
+  }
+}
+
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   const url = new URL(req.url);
@@ -51,35 +104,12 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  // Page loads: serve the cached shell at once, then refresh it in the background.
-  // Offline always falls back to the cached shell, never the browser error page.
+  // Page loads: return the cached page (or the cached shell) at once, then
+  // refresh it in the background. The refresh is fire-and-forget: it does not
+  // use e.waitUntil on the navigate event and it never throws. Offline always
+  // falls back to a cached page, never the browser error page.
   if (req.mode === 'navigate') {
-    e.respondWith((async () => {
-      const cached = await caches.match('/index.html');
-      if (cached) {
-        e.waitUntil(
-          fetch(req)
-            .then((res) => {
-              if (res && res.ok && res.type === 'basic') {
-                const copy = res.clone();
-                caches.open(CACHE).then((c) => c.put('/index.html', copy)).catch(() => {});
-              }
-            })
-            .catch(() => {}),
-        );
-        return cached;
-      }
-      try {
-        const res = await fetch(req);
-        if (res && res.ok && res.type === 'basic') {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put('/index.html', copy)).catch(() => {});
-        }
-        return res;
-      } catch {
-        return (await caches.match('/index.html')) || (await caches.match('/')) || new Response('Offline', { status: 503, headers: { 'content-type': 'text/plain' } });
-      }
-    })());
+    e.respondWith(handleNavigate(req));
     return;
   }
 

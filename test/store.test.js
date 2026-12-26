@@ -74,3 +74,59 @@ test('newPid returns distinct ids for separate tabs', () => {
   assert.notEqual(a, b);
   assert.match(a, /^[0-9a-f-]{36}$/i);
 });
+
+test('load migrates old keys and keeps attempt run ids', () => {
+  const old = JSON.stringify({
+    pid: '11111111-2222-4333-8444-555555555555',
+    country: 'br',
+    tutorialDone: true,
+    oldBest: 99,
+    legacySkin: 'gold',
+    record: { bestScore: 55, bestDepth: 210, bestChain: 9, bestTier: 2 },
+    colors: { skin: '#112233', hatStyle: 'cap', pickaxe: 'nope' },
+    chaseRecord: { bestScore: 12, bestDepth: 25 },
+    days: {
+      '2026-12-26': {
+        salt: 3,
+        best: 55,
+        submitted: true,
+        attempts: [
+          { moves: '4.AA', score: 55, depth: 4, longest: 3, runId: 'run-keep-0001' },
+          { moves: '4.Ag', score: 4 },
+          { moves: '4.Aw', score: 1 },
+          { moves: '4.AA', score: 0 },
+        ],
+      },
+      'not-a-date': { salt: 0, attempts: [] },
+    },
+    run: { date: '2026-12-26', salt: 3, moves: '4.AA', seed: 'vein1|2026-12-26|3' },
+    pending: [{ date: '2026-12-26', runId: 'run-keep-0001', moves: '4.AA', ruleVersion: 76 }],
+  });
+  global.localStorage = makeLocalStorage(old);
+  const s = store.load();
+  // Old top-level values migrate into the current keys.
+  assert.equal(s.bestTier, 2, 'record.bestTier migrates to top-level bestTier');
+  assert.equal(s.record.bestScore, 55);
+  assert.equal(s.chaseRecord.bestScore, 12);
+  assert.equal(s.chaseRecord.bestChain, 0, 'missing old keys get safe defaults');
+  assert.equal(s.days['2026-12-26'].attempts.length, 3, 'attempts are capped at three');
+  assert.equal(s.days['not-a-date'], undefined, 'bad date keys are dropped');
+  // The run id survives a reload so the same attempt is not submitted twice.
+  assert.equal(s.days['2026-12-26'].attempts[0].runId, 'run-keep-0001');
+  assert.equal(s.days['2026-12-26'].attempts[1].runId, undefined, 'old attempts without a run id still load');
+  assert.equal(s.days['2026-12-26'].attempts[1].longest, 0);
+  // Old colours fill missing keys from defaults.
+  assert.equal(s.colors.skin, '#112233');
+  assert.equal(s.colors.hatStyle, 'cap');
+  assert.equal(s.colors.pickaxe, 'iron');
+  assert.equal(typeof s.colors.suit, 'string');
+  // Old run and pending records load with current defaults.
+  assert.equal(s.run.magnetPulls.length, 0);
+  assert.equal(s.run.beatTarget, null);
+  assert.equal(s.pending.length, 1);
+  assert.equal(s.pending[0].runId, 'run-keep-0001');
+  // Unknown legacy keys are ignored.
+  assert.equal('oldBest' in s, false);
+  assert.equal('legacySkin' in s, false);
+  delete global.localStorage;
+});
