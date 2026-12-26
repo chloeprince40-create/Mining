@@ -3603,6 +3603,11 @@ function boot() {
     if (swSetupDone || !('serviceWorker' in navigator) || !net.hasBackend()) return;
     swSetupDone = true;
     try {
+      // Hotfix: the service worker made reloads fail in production, so remove it.
+      // Offline queueing and saved runs still work without it.
+      navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => r.unregister())).catch(() => {});
+      if (globalThis.caches && caches.keys) caches.keys().then((ks) => ks.forEach((k) => caches.delete(k))).catch(() => {});
+      return;
       const sw = navigator.serviceWorker;
       sw.register('/sw.js', { updateViaCache: 'none' }).then((reg) => {
         const check = () => {
