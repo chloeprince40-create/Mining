@@ -8,8 +8,10 @@ export function rockfallThreat(depth) {
   // player can dig and learn. Then one rock at a time with slow intervals.
   // Deeper down, more rocks per event and faster intervals; deep runs end.
   if (d < 16) return { count: 0, interval: 9000 };
-  const count = Math.min(COLS() - 1, 1 + Math.floor((d - 16) / 8));
-  const interval = Math.max(1200, 8000 - d * 150);
+  // Slow, capped growth: 1 rock for rows 16-33, 2 for 34-51, 3 from row 52 on.
+  // Never more than 3, and never all columns, so at least one column stays free.
+  const count = Math.min(3, 1 + Math.floor((d - 16) / 18));
+  const interval = Math.max(3200, 8000 - d * 70);
   return { count, interval };
 }
 

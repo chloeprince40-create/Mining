@@ -31,6 +31,24 @@ test('rockfallThreat never requests all columns', () => {
   }
 });
 
+test('rockfallThreat new balance numbers', () => {
+  // calm top: no timed rockfall for depth < 16
+  assert.equal(rockfallThreat(15).count, 0);
+  assert.equal(rockfallThreat(15).interval, 9000);
+  // count bands
+  for (let d = 16; d <= 33; d++) assert.equal(rockfallThreat(d).count, 1, 'depth ' + d);
+  for (let d = 34; d <= 51; d++) assert.equal(rockfallThreat(d).count, 2, 'depth ' + d);
+  for (let d = 52; d <= 200; d++) assert.equal(rockfallThreat(d).count, 3, 'depth ' + d);
+  // count never exceeds 3 up to 200
+  for (let d = 0; d <= 200; d++) assert.ok(rockfallThreat(d).count <= 3, 'count cap at depth ' + d);
+  // interval never below 3200
+  for (let d = 0; d <= 200; d++) assert.ok(rockfallThreat(d).interval >= 3200, 'interval floor at depth ' + d);
+  // interval at depth 45 at least 4500
+  assert.ok(rockfallThreat(45).interval >= 4500);
+  // sanity: interval values
+  assert.equal(rockfallThreat(16).interval, 8000 - 16 * 70);
+});
+
 test('hasFreeColumn reports correctly', () => {
   assert.equal(hasFreeColumn([0, 1, 2], [3, 4, 5]), true);
   assert.equal(hasFreeColumn([0, 1, 2, 3, 4, 5, 6], []), false);
