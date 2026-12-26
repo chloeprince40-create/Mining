@@ -180,6 +180,17 @@ export function soundBattery() {
   voice('sine', 784, 0.15, 0.2, null, 0.2);
 }
 
+export function soundHeartbeat() {
+  voice('sine', 52, 0.18, 0.12, 48);
+  voice('sine', 78, 0.12, 0.08, null, 0.05);
+}
+
+export function soundChainMilestone(n) {
+  const f = n >= 10 ? 880 : 659;
+  voice('square', f, 0.12, 0.22, null);
+  voice('triangle', f * 1.5, 0.16, 0.18, null, 0.06);
+}
+
 export function soundRunEnd() {
   voice('sine', 392, 0.25, 0.2, null);
   voice('sine', 294, 0.3, 0.2, null, 0.25);

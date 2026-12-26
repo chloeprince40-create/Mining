@@ -11,6 +11,7 @@ import * as boardsync from './boardsync.js';
 import * as mpflow from './mpflow.js';
 import * as darkmode from './darkmode.js';
 import { rockfallThreat, pickRockfallCols } from './rockfall.js';
+import { lavaStartRow, lavaIntervalMs, pushLavaBack, freezeUntil, isFrozen, lavaReached } from './lava.js';
 import * as share from './share.js';
 import * as audio from './audio.js';
 import * as haptics from './haptics.js';
@@ -333,6 +334,20 @@ function startLoop() {
     } catch (e) {
       noteRenderError(e);
     }
+    // low-energy pulse + heartbeat
+    try {
+      if (mode === 'play' && game && game.state && !game.state.over && !(game && game.paused)) {
+        const eb = $('energyBar');
+        if (eb) eb.classList.toggle('low', (game.state.energy || 0) <= 10);
+        if ((game.state.energy || 0) <= 10) {
+          const now = performance.now();
+          if (!game._lastHeartbeat || now - game._lastHeartbeat > 900) {
+            game._lastHeartbeat = now;
+            try { audio.soundHeartbeat(); } catch {}
+          }
+        }
+      }
+    } catch (e) {}
     // Magnet pulls: while active, pull every chain-colour gem in the 8 cells
     // around the miner at once (and again whenever new ones come into range).
     try {
@@ -591,6 +606,11 @@ function goHome() {
     if (game.rockWarnings) game.rockWarnings = [];
     game.rockWarning = null;
   }
+  if (game && game._lavaTimers) {
+    game._lavaTimers.forEach((t) => clearTimeout(t));
+    game._lavaTimers = [];
+  }
+  if (renderer) renderer.lavaRow = null;
   const tp = $('tutorialPrompt');
   if (tp) tp.style.display = 'none';
   const ts = $('tutorialSkip');
@@ -926,6 +946,26 @@ function startRun(practice) {
   }
 }
 
+
+function startChaseRun() {
+  startRun(true);
+  if (!game) return;
+  game.chase = true;
+  game.practice = true;
+  game.lavaRow = lavaStartRow(game.state.row, (CONFIG.chase && CONFIG.chase.lavaStartOffset) || 5);
+  game.lavaFrozenUntil = 0;
+  game._lavaTimers = [];
+  game._lastHeartbeat = 0;
+  if (renderer) renderer.lavaRow = game.lavaRow;
+  const base = (CONFIG.chase && CONFIG.chase.lavaBaseIntervalMs) || 1500;
+  const interval = lavaIntervalMs(base, 0, (CONFIG.chase && CONFIG.chase.speedupEveryRows) || 20, (CONFIG.chase && CONFIG.chase.speedupFactor) || 0.1);
+  const grace = (CONFIG.chase && CONFIG.chase.graceMs) || 3000;
+  const t = setTimeout(() => {
+    if (!game || game.state.over || !game.chase) return;
+    scheduleLava(interval);
+  }, grace);
+  game._lavaTimers.push(t);
+}
 
 function consumeAttemptIfNeeded() {
   if (game.practice || game.tutorial) return;
@@ -1596,10 +1636,21 @@ function applyMove(dir, auto = false) {
       // pts live on the gem event, not the move event
       // find the miner's current tile for the popup position
       try { renderer.notifyScorePop(e.pts, game.state.row, game.state.col); } catch {}
-      if (e.len === 5 || e.len === 10 || e.len === 15) {
-        try { ui.toast('Chain ' + e.len + '! Keep going!'); } catch {}
-        try { renderer.notifyFloat('CHAIN ' + e.len + '!', game.state.row, game.state.col, '#ffde5c', 1200); } catch {}
+      if (e.len === 5) {
+        try { renderer.notifyFloat('x2', game.state.row, game.state.col, '#ffde5c', 1200); } catch {}
+        try { renderer.notifyShake(); } catch {}
         vibes.push(haptics.chainPattern());
+        try { audio.soundChainMilestone(5); } catch {}
+        if (game.chase) { game.lavaRow = pushLavaBack(game.lavaRow, (CONFIG.chase && CONFIG.chase.pushBackRows) || 2); if (renderer) renderer.lavaRow = game.lavaRow; }
+      }
+      if (e.len === 10) {
+        try { renderer.notifyFloat('x3', game.state.row, game.state.col, '#ffde5c', 1400); } catch {}
+        try { renderer.notifyShake(); } catch {}
+        try { renderer.notifyShake(); } catch {}
+        vibes.push(haptics.chainPattern());
+        vibes.push(haptics.chainPattern());
+        try { audio.soundChainMilestone(10); } catch {}
+        if (game.chase) { game.lavaFrozenUntil = freezeUntil(performance.now(), (CONFIG.chase && CONFIG.chase.freezeMs) || 3000); }
       }
     }
     if (e.type === 'move' && e.tile === 4) { try { audio.soundBattery(); } catch {} ; vibes.push(haptics.itemPickupPattern(true)); }
@@ -1623,6 +1674,8 @@ function applyMove(dir, auto = false) {
     }
     if (e.type === 'chainBreak') {
       try { audio.soundChainBreak(); } catch {}
+      try { renderer.notifyShake(); } catch {}
+      try { renderer.notifyFloat('CHAIN BROKEN', game.state.row, game.state.col, '#ffcc66', 900); } catch {}
       if (game.state.chains.length >= 2) vibes.push(haptics.chainPattern());
       try { ui.toast('Chain broken'); } catch {}
     }
@@ -1908,6 +1961,34 @@ function scheduleRockfall(delay) {
   game._rockTimers.push(t);
 }
 
+function scheduleLava(delay) {
+  if (!game || game.state.over || !game.chase) return;
+  const t = setTimeout(() => {
+    if (!game || game.state.over || !game.chase) return;
+    if (isFrozen(game.lavaFrozenUntil, performance.now())) {
+      scheduleLava(game.lavaFrozenUntil - performance.now());
+      return;
+    }
+    game.lavaRow = (game.lavaRow || 0) - 1;
+    renderer.lavaRow = game.lavaRow;
+    if (lavaReached(game.lavaRow, game.state.row)) {
+      game.state.lavaDeath = true;
+      game.state.over = true;
+      onRunEnd();
+      return;
+    }
+    const interval = lavaIntervalMs(
+      (CONFIG.chase && CONFIG.chase.lavaBaseIntervalMs) || 1500,
+      game.state.depth,
+      (CONFIG.chase && CONFIG.chase.speedupEveryRows) || 20,
+      (CONFIG.chase && CONFIG.chase.speedupFactor) || 0.1
+    );
+    scheduleLava(interval);
+  }, delay || 1500);
+  if (!game._lavaTimers) game._lavaTimers = [];
+  game._lavaTimers.push(t);
+}
+
 function onRunEnd() {
   try { haptic(haptics.runEndPattern()); } catch {}
   if (renderer) renderer.rockFalls = [];
@@ -1916,6 +1997,10 @@ function onRunEnd() {
     game._rockTimers = [];
     if (game.rockWarnings) game.rockWarnings = [];
     game.rockWarning = null;
+  }
+  if (game && game._lavaTimers) {
+    game._lavaTimers.forEach((t) => clearTimeout(t));
+    game._lavaTimers = [];
   }
   const mpRid = (game && game.roomId) || mpRoomId;
   if (game && game.multiplayer && mpRid) {
@@ -1954,6 +2039,10 @@ function onRunEnd() {
     if (game.rockWarnings) game.rockWarnings = [];
     game.rockWarning = null;
   }
+  if (game && game._lavaTimers) {
+    game._lavaTimers.forEach((t) => clearTimeout(t));
+    game._lavaTimers = [];
+  }
   if (renderer) {
     renderer.moveAnim = null;
     if (game && game.state) {
@@ -1982,6 +2071,12 @@ function onRunEnd() {
   S.record.bestScore = Math.max(S.record.bestScore || 0, game.state.score || 0);
   S.record.bestDepth = Math.max(S.record.bestDepth || 0, (game.state.depth || 0) * CONFIG.metersPerRow);
   S.record.bestChain = Math.max(S.record.bestChain || 0, game.state.longest || 0);
+  if (game.chase) {
+    if (!S.chaseRecord) S.chaseRecord = { bestScore: 0, bestDepth: 0, bestChain: 0 };
+    S.chaseRecord.bestScore = Math.max(S.chaseRecord.bestScore || 0, game.state.score || 0);
+    S.chaseRecord.bestDepth = Math.max(S.chaseRecord.bestDepth || 0, (game.state.depth || 0) * CONFIG.metersPerRow);
+    S.chaseRecord.bestChain = Math.max(S.chaseRecord.bestChain || 0, game.state.longest || 0);
+  }
   // Weekly event progress
   try {
     const ev = eventForWeek(game.practice ? todayUtc() : (game.date || todayUtc()));
@@ -2215,7 +2310,8 @@ function renderRoomStandings() {
 function renderDeadCard() {
   const msg = $('deadMsg');
   let reason = '';
-  if (game.state.caveIn) reason = i18n.t('dead.reasonCeiling');
+  if (game.state.lavaDeath) reason = 'Lava reached you';
+  else if (game.state.caveIn) reason = i18n.t('dead.reasonCeiling');
   else if (game.state.energy <= 0) reason = i18n.t('dead.reasonEnergy');
   else reason = i18n.t('dead.reasonNoMove');
   if (msg) msg.textContent = reason;
@@ -2246,7 +2342,7 @@ function renderDeadCard() {
     const nChains = chains.length;
     const nGems = chains.reduce((a, c) => a + (c.len || 0), 0);
     bd.textContent = i18n.t('dead.breakdown', { gems: nGems, chains: nChains });
-    const bestScore = S.best || 0;
+    const bestScore = game.chase ? (S.chaseRecord && S.chaseRecord.bestScore) || 0 : (S.record && S.record.bestScore) || 0;
     const missed = Math.max(0, bestScore - game.state.score);
     if (missed > 0) bd.textContent += ' · So close: ' + missed + ' pts to beat your best';
 
@@ -2948,7 +3044,20 @@ function handlePractice() {
   startRun(true);
 }
 
+function handleChase() {
+  if (mode !== 'home') return;
+  if (!S.tutorialDone) {
+    startTutorial(true);
+    return;
+  }
+  startChaseRun();
+}
+
 function handleAgain() {
+  if (game && game.chase) {
+    startChaseRun();
+    return;
+  }
   if (game && game.practice) {
     startRun(true);
     return;
@@ -3261,6 +3370,8 @@ function boot() {
   // wire buttons
   const playBtn = $('playBtn');
   if (playBtn) { playBtn.innerHTML = ui.icon('play', 28) + ' ' + i18n.t('home.play'); playBtn.addEventListener('click', handlePlay); }
+  const chaseBtn = $('chaseBtn');
+  if (chaseBtn) chaseBtn.addEventListener('click', handleChase);
   const mpBtn = $('mpBtn');
   if (mpBtn) { mpBtn.addEventListener('click', handleMultiplayer); }
   const mpJoinCodeBtn = $('mpJoinCodeBtn');

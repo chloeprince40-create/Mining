@@ -32,6 +32,7 @@ function defaults() {
     run: null,
     pending: [],
     record: { bestScore: 0, bestDepth: 0, bestChain: 0, vsWins: 0, vsLosses: 0, bestTier: 0 },
+    chaseRecord: { bestScore: 0, bestDepth: 0, bestChain: 0 },
     bestTier: 0,
     unlocks: [],
     badges: [],
@@ -115,6 +116,13 @@ function sanitize(raw) {
   if (typeof raw.eventClaimedWeek === 'string') out.eventClaimedWeek = raw.eventClaimedWeek;
   if (typeof raw.eventBestWeek === 'string') out.eventBestWeek = raw.eventBestWeek;
   out.eventBestDepth = Number(raw.eventBestDepth) || 0;
+  if (raw.chaseRecord && typeof raw.chaseRecord === 'object') {
+    out.chaseRecord = {
+      bestScore: Number(raw.chaseRecord.bestScore) || 0,
+      bestDepth: Number(raw.chaseRecord.bestDepth) || 0,
+      bestChain: Number(raw.chaseRecord.bestChain) || 0,
+    };
+  }
   if (raw.colors && typeof raw.colors === 'object') {
     const c = raw.colors;
     const hex = (v, fb) => (typeof v === 'string' && /^#[0-9a-f]{3,6}$/i.test(v)) ? v : fb;

@@ -48,7 +48,7 @@ export class Renderer {
     this.moveAnim = null; // {fromRow,fromCol,toRow,toCol,start, dur:0.09}
     this.gems = []; // {x,y,t0}
     this.rockFalls = []; // {fromRow,toRow,col,start}
-    this.remotePlayers = []; // [{pid,country,row,col,alive,score}]
+    this.lavaRow = null;    this.remotePlayers = []; // [{pid,country,row,col,alive,score}]
     this.minerColors = null;
     this.scorePops = [];
     this.floats = [];
@@ -1799,6 +1799,25 @@ export class Renderer {
           }
         }
       } catch (e) {}
+    }
+
+    // Chase-mode lava wall: bright glowing barrier.
+    if (this.game && this.game.chase && Number.isFinite(this.lavaRow)) {
+      const lr = this.lavaRow;
+      const ly = lr * this.T - this.camY;
+      const W = this.cssW;
+      const grad = this.ctx.createLinearGradient(0, ly - this.T, 0, ly + this.T);
+      grad.addColorStop(0, 'rgba(255,107,91,0.05)');
+      grad.addColorStop(0.5, 'rgba(255,107,91,0.55)');
+      grad.addColorStop(1, 'rgba(255,210,90,0.9)');
+      this.ctx.fillStyle = grad;
+      this.ctx.fillRect(0, ly - this.T * 0.6, W, this.T * 1.6);
+      this.ctx.fillStyle = '#ffe07a';
+      this.ctx.fillRect(0, ly - 3, W, 6);
+      this.ctx.globalAlpha = 0.35;
+      this.ctx.fillStyle = '#ff6b5b';
+      this.ctx.fillRect(0, ly - this.T * 0.6, W, this.T * 1.6);
+      this.ctx.globalAlpha = 1;
     }
 
     ctx.restore();
