@@ -942,19 +942,52 @@ export class Renderer {
           drawX += (state.col - col) * T * 0.9 * ease;
           drawY += (state.row - row) * T * 0.9 * ease;
         }
-        // texture base for soil/rock
-        if (this.texturesReady) {
-          const img = (tile === 1) ? this.soilImg : ((tile === 2 || tile === 7) ? this.rockImg : null);
-          if (img) {
-            const cropSize = Math.min(T, img.width);
-            const maxOffset = Math.max(0, img.width - cropSize);
-            const ox = ((row * 37 + col * 13) % (maxOffset + 1));
-            const oy = ((row * 19 + col * 29) % (maxOffset + 1));
-            ctx.drawImage(img, ox, oy, cropSize, cropSize, drawX, drawY, T, T);
-            const grade = ['#00000000','rgba(60,150,170,0.20)','rgba(200,110,40,0.20)','rgba(100,80,200,0.24)'][bi];
-            if (grade !== '#00000000') { ctx.fillStyle = grade; ctx.fillRect(drawX, drawY, T, T); }
+        // texture base for soil/rock: the texture replaces the flat sprite, so the
+        // grain is visible; edge light and cracks are painted on top of it.
+        const isRubble = !!(state.rubble && state.rubble.has(row * 7 + col));
+        const isMined = !!(state.mined && state.mined.has(row * 7 + col));
+        const textured = this.texturesReady && !isRubble && !isMined && (tile === 1 || tile === 2 || tile === 7);
+        if (textured) {
+          const img = (tile === 1) ? this.soilImg : this.rockImg;
+          const cropSize = Math.min(T * 2, img.width);
+          const maxOffset = Math.max(0, img.width - cropSize);
+          const ox = (row * 37 + col * 53) % (maxOffset + 1);
+          const oy = (row * 61 + col * 29) % (maxOffset + 1);
+          ctx.drawImage(img, ox, oy, cropSize, cropSize, drawX, drawY, T, T);
+          const grade = ['rgba(30,18,10,0.10)', 'rgba(50,130,150,0.28)', 'rgba(190,100,35,0.28)', 'rgba(90,70,190,0.34)'][bi];
+          ctx.fillStyle = grade;
+          ctx.fillRect(drawX, drawY, T, T);
+          if (tile === 1) {
+            // soil: soft inner shadow and a few loose stones for grit
+            ctx.fillStyle = 'rgba(0,0,0,0.22)';
+            ctx.fillRect(drawX, drawY + T - T * 0.14, T, T * 0.14);
+            ctx.fillStyle = 'rgba(0,0,0,0.16)';
+            ctx.fillRect(drawX + T - T * 0.08, drawY, T * 0.08, T);
+            ctx.fillStyle = 'rgba(255,225,170,0.10)';
+            ctx.fillRect(drawX, drawY, T, T * 0.06);
+          } else {
+            // rock: lit top edge, dark base, two cracks
+            ctx.fillStyle = 'rgba(255,230,180,0.16)';
+            ctx.fillRect(drawX + T * 0.06, drawY + T * 0.04, T * 0.88, T * 0.10);
+            ctx.fillStyle = 'rgba(0,0,0,0.30)';
+            ctx.fillRect(drawX, drawY + T * 0.86, T, T * 0.14);
+            ctx.strokeStyle = tile === 7 ? 'rgba(255,240,200,0.55)' : 'rgba(0,0,0,0.34)';
+            ctx.lineWidth = tile === 7 ? 2 : 1;
+            ctx.beginPath();
+            ctx.moveTo(drawX + T * 0.2, drawY + T * 0.24);
+            ctx.lineTo(drawX + T * 0.42, drawY + T * 0.52);
+            ctx.lineTo(drawX + T * 0.30, drawY + T * 0.78);
+            ctx.stroke();
+            if (tile === 7) {
+              ctx.beginPath();
+              ctx.moveTo(drawX + T * 0.72, drawY + T * 0.18);
+              ctx.lineTo(drawX + T * 0.62, drawY + T * 0.56);
+              ctx.lineTo(drawX + T * 0.78, drawY + T * 0.82);
+              ctx.stroke();
+            }
           }
         }
+        if (textured) sprite = null;
         // lit socket under items
         if (tile === 4 || tile === 8 || tile === 9 || tile === 10 || tile === 11 || tile === 12 || tile === 13 || tile === 14 || tile === TILE.CANDLE) {
           const g = ctx.createRadialGradient(drawX + T/2, drawY + T/2, 2, drawX + T/2, drawY + T/2, T*0.45);
@@ -962,6 +995,22 @@ export class Renderer {
           g.addColorStop(1, 'rgba(0,0,0,0)');
           ctx.fillStyle = g;
           ctx.fillRect(drawX, drawY, T, T);
+        }
+        // dug shaft: dark textured tunnel instead of a flat empty box
+        if (this.texturesReady && (tile === 0 || isMined)) {
+          const img = this.rockImg;
+          const cropSize = Math.min(T * 2, img.width);
+          const maxOffset = Math.max(0, img.width - cropSize);
+          const ox = (row * 23 + col * 41) % (maxOffset + 1);
+          const oy = (row * 47 + col * 17) % (maxOffset + 1);
+          ctx.globalAlpha = 0.55;
+          ctx.drawImage(img, ox, oy, cropSize, cropSize, drawX, drawY, T, T);
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = 'rgba(8,5,3,0.66)';
+          ctx.fillRect(drawX, drawY, T, T);
+          ctx.fillStyle = 'rgba(0,0,0,0.35)';
+          ctx.fillRect(drawX, drawY, T, T * 0.12);
+          sprite = null;
         }
         if (sprite) ctx.drawImage(sprite, drawX, drawY, T, T);
         // gem chain flash
