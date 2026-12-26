@@ -2,6 +2,7 @@
 // The host is the authority: guests send op requests, the host assigns a
 // sequence number and broadcasts the canonical op. Clients ignore stale or
 // duplicate sequence numbers.
+import { mqttReady } from './mqttLoad.js';
 let client = null;
 let connected = false;
 let role = 'guest';
@@ -47,7 +48,7 @@ function handleMsg(msg) {
 
 function connectBroker() {
   if (client && client.connected) { connected = true; return Promise.resolve(); }
-  if (typeof mqtt === 'undefined') return Promise.reject(new Error('NO_MQTT'));
+  if (typeof mqtt === 'undefined') return mqttReady().then(() => connectBroker());
   return new Promise((resolve, reject) => {
     const url = brokers[brokerIndex % brokers.length];
     let c = null;

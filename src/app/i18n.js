@@ -258,6 +258,13 @@ const _MP_KEYS = {
 };
 Object.assign(STRINGS, _MP_KEYS);
 
+const _LOAD_KEYS = {
+  'load.loading': { en: 'Loading…', es: 'Cargando…', pt: 'Carregando…', fr: 'Chargement…' },
+  'load.offline': { en: 'Offline', es: 'Sin conexión', pt: 'Offline', fr: 'Hors ligne' },
+  'load.offlineRanking': { en: 'Offline — ranking needs a connection', es: 'Sin conexión — el ranking necesita conexión', pt: 'Offline — o ranking precisa de conexão', fr: 'Hors ligne — le classement demande une connexion' },
+};
+Object.assign(STRINGS, _LOAD_KEYS);
+
 let current = 'en';
 
 export function resolveLang(input) {

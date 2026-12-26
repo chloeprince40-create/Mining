@@ -72,16 +72,7 @@ export class Renderer {
     this.soilImg = null;
     this.rockImg = null;
     this.texturesReady = false;
-    if (typeof Image !== 'undefined') {
-      let loaded = 0;
-      const check = () => { loaded++; if (loaded === 2) { this.texturesReady = true; this.buildSprites(); } };
-      this.soilImg = new Image();
-      this.soilImg.onload = check;
-      this.soilImg.src = '/art/soil.jpg';
-      this.rockImg = new Image();
-      this.rockImg.onload = check;
-      this.rockImg.src = '/art/rock.jpg';
-    }
+    this.texStarted = false;
     this.resize();
     window.addEventListener('resize', () => this.resize());
   }
@@ -584,9 +575,23 @@ export class Renderer {
 
   }
 
+  loadTextures() {
+    if (this.texStarted || typeof Image === 'undefined') return;
+    this.texStarted = true;
+    let loaded = 0;
+    const check = () => { loaded++; if (loaded === 2) { this.texturesReady = true; this.buildSprites(); } };
+    this.soilImg = new Image();
+    this.soilImg.onload = check;
+    this.soilImg.src = '/art/soil.jpg';
+    this.rockImg = new Image();
+    this.rockImg.onload = check;
+    this.rockImg.src = '/art/rock.jpg';
+  }
+
   setGame(game) {
     this.game = game;
     this.camInitialized = false;
+    this.loadTextures();
     if (game && game.state) {
       this.playerVisual.row = game.state.row;
       this.playerVisual.col = game.state.col;

@@ -94,6 +94,19 @@ function flagFor(code) {
 function flagImg(code) {
   const c = String(code || '').toLowerCase();
   if (!/^[a-z]{2}$/.test(c)) return null;
+  if (net.isOfflineNow()) {
+    const s = document.createElement('span');
+    s.textContent = c.toUpperCase();
+    s.style.fontSize = '9px';
+    s.style.fontWeight = '700';
+    s.style.color = '#f6efe5';
+    s.style.background = 'rgba(20,14,10,0.85)';
+    s.style.border = '1px solid #5a4533';
+    s.style.borderRadius = '6px';
+    s.style.padding = '1px 4px';
+    s.style.display = 'inline-block';
+    return s;
+  }
   const img = document.createElement('img');
   img.src = './flags/' + c + '.svg';
   img.width = 24;
@@ -773,14 +786,28 @@ function refreshHome() {
     }
   }
   const rankEl = $('homeStatRank');
-  if (rankEl) { rankEl.textContent = '—'; }
-  // Weekly event card
-  try {
-    const ev = eventForWeek(todayUtc());
-    const card = $('eventCard');
-    if (card) {
-      card.style.display = '';
-      card.style.borderColor = ev.mood;
+  if (rankEl) {
+    rankEl.textContent = i18n.t('load.loading');
+    rankEl.classList.add('loading');
+  }
+  // Cards load after the home screen is already usable from saved state.
+  const ev = eventForWeek(todayUtc());
+  const card = $('eventCard');
+  if (card) {
+    card.style.display = '';
+    card.style.borderColor = ev.mood;
+    const ready = card.dataset ? card.dataset.ready : '1';
+    if (!ready) {
+      card.innerHTML = '';
+      const ld = document.createElement('div');
+      ld.className = 'cardLoad';
+      ld.textContent = i18n.t('load.loading');
+      card.appendChild(ld);
+    }
+  }
+  const renderEventCard = () => {
+    try {
+      if (!card) return;
       card.innerHTML = '';
       const title = document.createElement('div');
       title.className = 'evTitle'; title.textContent = 'This week: ' + ev.name;
@@ -799,24 +826,35 @@ function refreshHome() {
         const done = document.createElement('div'); done.className = 'evDone'; done.textContent = 'Reward claimed';
         card.appendChild(done);
       }
-    }
-  } catch {}
-  updateCountdown();
-  // fetch country rank
-  if (country) {
+      if (card.dataset) card.dataset.ready = ev.week;
+    } catch {}
+  };
+  const renderHomeRank = () => {
+    if (!rankEl) return;
+    const offlineNow = net.isOfflineNow();
+    if (!country) { rankEl.textContent = '—'; rankEl.classList.remove('loading'); return; }
+    const showOffline = () => { rankEl.textContent = i18n.t('load.offline'); rankEl.classList.remove('loading'); };
+    if (offlineNow) { showOffline(); return; }
     net.fetchDaily(todayUtc()).then((data) => {
-      const rEl = $('homeStatRank');
-      if (!rEl) return;
+      if (!data) { showOffline(); return; }
       const minPlayers = (data && data.minPlayers) || 5;
       const countries = (data && data.countries) || [];
       const ranked = countries.filter((c) => (c.n || 0) >= minPlayers).slice().sort((a, b) => (b.shrunk || b.avg || 0) - (a.shrunk || a.avg || 0));
       const own = countries.find((c) => c.c === country);
       const idx = ranked.findIndex((c) => c.c === country);
-      if (own && idx >= 0) rEl.textContent = '#' + (idx + 1);
-      else if (own && (own.n || 0) >= minPlayers) rEl.textContent = '#' + (ranked.length + 1);
-      else rEl.textContent = '—';
-    }).catch(() => {});
-  }
+      if (own && idx >= 0) rankEl.textContent = '#' + (idx + 1);
+      else if (own && (own.n || 0) >= minPlayers) rankEl.textContent = '#' + (ranked.length + 1);
+      else rankEl.textContent = '—';
+      rankEl.classList.remove('loading');
+    }).catch(showOffline);
+  };
+  updateCountdown();
+  const later = () => {
+    renderEventCard();
+    renderHomeRank();
+  };
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => { setTimeout(later, 0); });
+  else setTimeout(later, 0);
 }
 
 function updateCountdown() {
@@ -1266,7 +1304,7 @@ function startMpGame(seed, roomId) {
   game.rockWarning = null;
   game.rockWarnings = [];
   game._rockTimers = game._rockTimers || [];
-  try { boardsync.connect(roomId, mpRole || 'host', MP_PID); } catch {}
+  try { const bp = boardsync.connect(roomId, mpRole || 'host', MP_PID); if (bp && bp.catch) bp.catch(() => {}); } catch {}
   startLoop();
   scheduleRockfall(9000);
   try { updateItemStatus(); } catch {}
@@ -2636,6 +2674,9 @@ async function submitBestIfNeeded() {
       latestSummary = { ...res, date };
       analytics.track('score_submit_ok', { score: Number(res.score) || 0, duplicate: !!res.duplicate });
       if (mode === 'dead' && game && game.date === date) renderDeadSummary(latestSummary);
+    } else if (res && res.offline) {
+      if (!S.pending.some((p) => p && p.runId === payload.runId)) S.pending.push(payload);
+      persist();
     }
   } catch (e) {
     const code = (e && e.data && e.data.error) || String((e && e.status) || 'network');
@@ -2802,27 +2843,30 @@ function rankHasScore(c) {
 function renderRankSkeleton(list) {
   if (!list) return;
   list.innerHTML = '';
-  for (let i = 0; i < 3; i++) {
-    const row = document.createElement('div');
-    row.className = 'skelRow';
-    row.innerHTML = '<span class="skel flag"></span><span class="skel short"></span><span class="skel"></span><span class="skel"></span>';
-    list.appendChild(row);
-  }
+  const box = document.createElement('div');
+  box.className = 'rankState rankLoading';
+  const line = document.createElement('div');
+  line.textContent = i18n.t('load.loading');
+  box.appendChild(line);
+  list.appendChild(box);
 }
 
-function renderRankState(list, message) {
+function renderRankState(list, message, opts) {
   if (!list) return;
   list.innerHTML = '';
   const box = document.createElement('div');
-  box.className = 'rankState';
+  const offline = !!(opts && opts.offline);
+  box.className = 'rankState' + (offline ? ' offline' : '');
   const line = document.createElement('div');
   line.textContent = message;
   box.appendChild(line);
-  const retry = document.createElement('button');
-  retry.className = 'btn';
-  retry.textContent = i18n.t('home.tryAgain');
-  retry.addEventListener('click', () => { loadCountry(); });
-  box.appendChild(retry);
+  if (!offline) {
+    const retry = document.createElement('button');
+    retry.className = 'btn';
+    retry.textContent = i18n.t('home.tryAgain');
+    retry.addEventListener('click', () => { loadCountry(); });
+    box.appendChild(retry);
+  }
   list.appendChild(box);
 }
 
@@ -2863,10 +2907,15 @@ async function loadCountry() {
   const explainEl = $('rankingExplain');
   if (explainEl) explainEl.textContent = i18n.t('country.winsNote');
   renderRankSkeleton(list);
+  if (net.isOfflineNow()) {
+    renderRankState(list, i18n.t('load.offlineRanking'), { offline: true });
+    return;
+  }
   try {
     const data = await net.fetchDaily(date);
     if (!data) {
-      renderRankState(list, 'Could not load ranking.');
+      if (net.isOfflineNow() || !net.hasBackend()) renderRankState(list, i18n.t('load.offlineRanking'), { offline: true });
+      else renderRankState(list, 'Could not load ranking.');
       return;
     }
     const countriesAll = Array.isArray(data.countries) ? data.countries.slice() : [];
@@ -2905,8 +2954,10 @@ async function loadCountry() {
       list.insertBefore(ownRow, header.nextSibling);
     }
     if (list) list.scrollTop = 0;
-  } catch {
-    renderRankState(list, 'Could not load ranking.');
+  } catch (e) {
+    const httpErr = e && /^(HTTP_|RATE_)/.test(String(e.message || ''));
+    if (net.isOfflineNow() || !net.hasBackend() || !httpErr) renderRankState(list, i18n.t('load.offlineRanking'), { offline: true });
+    else renderRankState(list, 'Could not load ranking.');
   }
 }
 function openPicker() {
@@ -2923,7 +2974,9 @@ function openPicker() {
   import('../engine/countries.js').then((m) => {
     for (const c of m.COUNTRIES) {
       const btn = document.createElement('button');
+      btn.type = 'button';
       btn.className = 'flagBtn';
+      btn.setAttribute('aria-label', c.name || c.code);
       btn.style.display = 'flex';
       btn.style.flexDirection = 'column';
       btn.style.alignItems = 'center';
@@ -2973,6 +3026,7 @@ function openMinerPicker() {
   const stage = $('minerStage');
   if (stage) stage.innerHTML = '';
   const scvs = document.createElement('canvas');
+  scvs.setAttribute('aria-hidden', 'true');
   scvs.width = 280; scvs.height = 180;
   scvs.style.display = 'block'; scvs.style.width = '100%'; scvs.style.height = '180px'; scvs.style.maxHeight = '180px'; scvs.style.margin = '0 auto';
   if (stage) stage.appendChild(scvs);
@@ -3005,11 +3059,18 @@ function openMinerPicker() {
   const mkRow = (items, selectedFn, onSelect, renderBtn) => {
     const row = document.createElement('div');
     row.className = 'mrow';
+    const prev = container.lastElementChild;
+    const groupLabel = (prev && prev.classList && prev.classList.contains('mgroupTitle')) ? prev.textContent : '';
     for (const it of items) {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'mopt';
       renderBtn(b, it);
+      const rawName = it && (it.t || it.name || it.v);
+      const name = rawName == null ? '' : String(rawName);
+      const full = (/^#/.test(name) && groupLabel) ? (groupLabel + ' ' + name) : name;
+      b.setAttribute('aria-label', (full || 'Option') + (selectedFn(it) ? ', selected' : ''));
+      b.setAttribute('aria-pressed', selectedFn(it) ? 'true' : 'false');
       if (selectedFn(it)) {
         b.classList.add('selected');
         const tick = document.createElement('span');
@@ -3053,7 +3114,9 @@ function openMinerPicker() {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'mopt' + (locked ? ' locked' : '');
+      b.setAttribute('aria-label', sk.name + (locked ? ', locked' : '') + ((!locked && sameLook(sk.colors)) ? ', selected' : ''));
       const selected = !locked && sameLook(sk.colors);
+      b.setAttribute('aria-pressed', selected ? 'true' : 'false');
       if (selected) b.classList.add('selected');
       const sw = document.createElement('span'); sw.style.width = '22px'; sw.style.height = '22px'; sw.style.borderRadius = '50%'; sw.style.background = sk.colors.helmet || '#f5c518'; sw.style.display = 'inline-block';
       b.appendChild(sw);
@@ -3230,7 +3293,7 @@ function openMinerPicker() {
       { name: 'Red', colors: { skin:'#f2d6b3', suit:'#e4572e', suitDark:'#a8321a', helmet:'#ff6b6b', helmetDark:'#c0392b', lamp:'#fff9d6', lampCore:'#ffde5c', hatStyle:'hardhat', pickaxe:'iron', pickaxeStyle:'classic', backpack:true, backpackColor:'#a8321a' } },
     ];
     for (const prs of presets) {
-      const b = document.createElement('button'); b.className = 'btn'; b.textContent = prs.name; b.style.fontSize = '12px'; b.style.padding = '6px 10px'; b.style.minHeight = '36px';
+      const b = document.createElement('button'); b.className = 'btn'; b.textContent = prs.name; b.style.fontSize = '12px'; b.style.padding = '6px 10px'; b.style.minHeight = '44px';
       b.addEventListener('click', () => { Object.assign(draft, prs.colors); refreshStage(); rebuild(); });
       presetRow.appendChild(b);
     }
@@ -3523,6 +3586,35 @@ function boot() {
   analytics.track('app_open', { lang: i18n.getLang() });
   setupMpVisibility(false);
 
+  // Service worker setup is deferred until the config handshake knows the
+  // network is reachable, so an offline open never tries to fetch sw.js.
+  let swSetupDone = false;
+  const setupSw = () => {
+    if (swSetupDone || !('serviceWorker' in navigator) || !net.hasBackend()) return;
+    swSetupDone = true;
+    try {
+      const sw = navigator.serviceWorker;
+      const hadController = !!sw.controller;
+      sw.addEventListener('controllerchange', () => {
+        if (!hadController || updateReloading) return;
+        let last = 0;
+        try { last = Number(sessionStorage.getItem('vein:swReloadAt') || 0); } catch {}
+        if (Date.now() - last < 15000) return;
+        try { sessionStorage.setItem('vein:swReloadAt', String(Date.now())); } catch {}
+        updateReloading = true;
+        try { location.reload(); } catch {}
+      });
+      sw.register('/sw.js', { updateViaCache: 'none' }).then((reg) => {
+        const check = () => {
+          if (document.visibilityState !== 'visible' || !net.hasBackend() || net.isOfflineNow()) return;
+          try { reg.update().catch(() => {}); } catch {}
+        };
+        try { if (net.hasBackend() && !net.isOfflineNow()) reg.update().catch(() => {}); } catch {}
+        document.addEventListener('visibilitychange', check);
+        window.addEventListener('online', check);
+      }).catch(() => {});
+    } catch {}
+  };
   // Config / rule-version handshake: never let a stale cached client lose a run silently.
   (async () => {
     const tryConfig = async () => {
@@ -3535,27 +3627,25 @@ function boot() {
       setupMpVisibility(net.mpEnabled());
       return true;
     };
-    if (!(await tryConfig())) {
-      setTimeout(() => { tryConfig(); }, 3000);
+    if (await tryConfig()) {
+      setupSw();
+    } else {
+      setTimeout(async () => { if (await tryConfig()) setupSw(); }, 3000);
     }
   })();
-
-  if ('serviceWorker' in navigator) {
-    try {
-      navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch(() => {});
-    } catch {}
-  }
   // country auto-detect: prefer server IP country, fallback to locale, then picker
   if (!S.country) {
     (async () => {
       let detected = null;
-      try {
-        const res = await fetch('/api/country', { cache: 'no-store' });
-        if (res.ok) {
-          const d = await res.json();
-          if (d && d.country && /^[A-Z]{2}$/.test(d.country)) detected = d.country;
-        }
-      } catch {}
+      if (!net.isOfflineNow()) {
+        try {
+          const res = await fetch('/api/country', { cache: 'no-store' });
+          if (res.ok) {
+            const d = await res.json();
+            if (d && d.country && /^[A-Z]{2}$/.test(d.country)) detected = d.country;
+          }
+        } catch {}
+      }
       if (!detected) {
         try {
           const loc = Intl.DateTimeFormat().resolvedOptions().locale || '';
@@ -3577,6 +3667,7 @@ function boot() {
     })();
   }
 
+  try { document.querySelectorAll('canvas').forEach((c) => c.setAttribute('aria-hidden', 'true')); } catch {}
   const canvas = $('canvas');
   renderer = new Renderer(canvas);
   try { renderer.minerColors = S.colors; } catch {}
@@ -3874,6 +3965,23 @@ window.addEventListener('visibilitychange', () => {
     // refresh day
     if (mode === 'home') refreshHome();
   }
+});
+
+window.addEventListener('online', async () => {
+  try {
+    const cfg = await net.fetchConfig();
+    if (cfg) setupMpVisibility(net.mpEnabled());
+  } catch {}
+  try { flushPending(); } catch {}
+  if (mode === 'home') refreshHome();
+  const cs = $('country');
+  if (cs && cs.classList.contains('active')) loadCountry();
+});
+
+window.addEventListener('offline', () => {
+  if (mode === 'home') refreshHome();
+  const cs = $('country');
+  if (cs && cs.classList.contains('active')) loadCountry();
 });
 
 
