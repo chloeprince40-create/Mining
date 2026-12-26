@@ -1784,7 +1784,6 @@ function applyMove(dir, auto = false) {
     if (e.type === 'battery') { try { audio.soundBattery(); } catch {} ; firstTimeHint('battery', 'hint.battery', game.state.row, game.state.col); }
     if (e.type === 'milestone') {
       try { audio.soundGem(0, 5); } catch {}
-      try { renderer.notifyFloat('+' + e.bonus + ' DEPTH BONUS', game.state.row, game.state.col, '#7dffb0', 1100); } catch {}
       try { ui.toast((e.depth * CONFIG.metersPerRow) + 'm! +' + e.bonus); } catch {}
       vibes.push(haptics.chainPattern());
     }

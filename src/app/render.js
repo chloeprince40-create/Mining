@@ -56,7 +56,7 @@ export class Renderer {
     this.shakeT = 0;
     this.reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.particles = [];
-    this.maxParticles = 80;
+    this.maxParticles = 40;
     this.rockDrops = [];
     this.shieldPop = null;
     this.dust = null;
@@ -164,9 +164,6 @@ export class Renderer {
         const py = (i * 17 + 5) % (T - 4);
         x.fillRect(px, py, 2, 2);
       }
-      x.strokeStyle = 'rgba(0,0,0,0.5)';
-      x.lineWidth = 1;
-      x.strokeRect(0.5, 0.5, T - 1, T - 1);
       this.sprites.empty = c;
     }
     // rock: chipped stone with light top edge, shaded base, cracks
@@ -765,9 +762,16 @@ export class Renderer {
     const W = this.cssW;
     const H = this.cssH;
     ctx.clearRect(0, 0, W, H);
+    const bi = this.biomeIndex(this.game && this.game.state ? this.game.state.depth : 0);
+    const biomeBg = [
+      ['#2a1e16', '#0e0906'],
+      ['#1a2a2e', '#081214'],
+      ['#2a1a12', '#120806'],
+      ['#1a122a', '#080612'],
+    ][bi];
     const bg = ctx.createLinearGradient(0, 0, 0, H);
-    bg.addColorStop(0, '#2a1e16');
-    bg.addColorStop(1, '#0e0906');
+    bg.addColorStop(0, biomeBg[0]);
+    bg.addColorStop(1, biomeBg[1]);
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
     // parallax backdrop layers (slower than the mine)
@@ -787,8 +791,7 @@ export class Renderer {
     }
     ctx.globalAlpha = 1;
     // biome tint overlay
-    const bi = this.biomeIndex(this.game && this.game.state ? this.game.state.depth : 0);
-    const biomeTint = ['#00000000', 'rgba(40,120,140,0.08)', 'rgba(180,90,40,0.08)', 'rgba(80,60,160,0.10)'][bi];
+    const biomeTint = ['#00000000', 'rgba(40,120,140,0.18)', 'rgba(180,90,40,0.18)', 'rgba(80,60,160,0.20)'][bi];
     if (biomeTint !== '#00000000') {
       ctx.fillStyle = biomeTint;
       ctx.fillRect(0, 0, W, H);
@@ -870,6 +873,7 @@ export class Renderer {
     }
 
 
+    const biomeOverlayColor = ['#00000000', 'rgba(40,160,180,0.22)', 'rgba(200,110,40,0.22)', 'rgba(100,80,200,0.24)'][bi];
     // draw tiles
     for (let row = firstRow; row <= lastRow; row++) {
       for (let col = 0; col < 7; col++) {
@@ -926,6 +930,11 @@ export class Renderer {
           const ease = progress * progress;
           drawX += (state.col - col) * T * 0.9 * ease;
           drawY += (state.row - row) * T * 0.9 * ease;
+        }
+        if (biomeOverlayColor !== '#00000000' && (tile === 1 || tile === 2 || tile === 7)) {
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = biomeOverlayColor;
+          ctx.fillRect(drawX, drawY, T, T);
         }
         if (sprite) ctx.drawImage(sprite, drawX, drawY, T, T);
         // gem chain flash
