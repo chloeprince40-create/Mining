@@ -378,6 +378,36 @@ button{font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-
 #dead.chaseEnd #deadBeat,#dead.chaseEnd #deadBeatTarget,#dead.chaseEnd #deadRank{display:none}
 @media (max-width:380px){#dead #deadScore{font-size:44px}#dead .deadButtons .btn{font-size:11px}}
 </style>
+<style id="phase3Rankings">
+#country{display:none;flex-direction:column;align-items:center;justify-content:flex-start;gap:8px;padding:calc(env(safe-area-inset-top,0px) + 8px) 12px calc(env(safe-area-inset-bottom,0px) + 10px);overflow:hidden}
+#country.active{display:flex}
+#country .rankingTop{width:min(400px,100%);flex-shrink:0;display:flex;flex-direction:column;align-items:center;gap:2px}
+#country .rankingTopRow{width:100%;display:flex;align-items:center;gap:8px}
+#country #countryBack{min-width:44px;min-height:44px;padding:0 12px;display:inline-flex;align-items:center;justify-content:center;font-size:15px}
+#country #rankingTitle{margin:0;font-size:20px;color:var(--gold2);line-height:1.1}
+#country #rankingDate{font-size:11px;color:var(--muted);font-weight:700;text-align:center}
+#country #rankingExplain{font-size:10px;color:var(--muted);text-align:center;line-height:1.2}
+#country .countryCard{width:min(400px,100%);flex:1 1 auto;min-height:0;max-height:100%;padding:8px;gap:4px;display:flex;flex-direction:column;overflow:hidden}
+#country #countryList{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;gap:3px;width:100%;scrollbar-width:thin}
+#country #rankingReset{font-size:9px;color:var(--muted);text-align:center;line-height:1.2;padding-top:4px;border-top:1px solid rgba(90,69,51,.45);flex-shrink:0}
+#country .countryRow{display:grid;grid-template-columns:28px 24px minmax(0,1fr) 34px 52px;align-items:center;gap:6px;padding:6px 8px;min-height:38px;border-radius:10px;background:rgba(0,0,0,.16);border-left:3px solid transparent;font-size:13px;flex-shrink:0}
+#country .countryRow.rankingHeader{background:transparent;border-left-color:transparent;color:var(--muted);font-size:9px;text-transform:uppercase;letter-spacing:.4px;font-weight:800;min-height:20px;padding:2px 8px;position:sticky;top:0;z-index:2;backdrop-filter:blur(4px)}
+#country .countryRow.me{background:rgba(245,197,24,.12);border-left-color:var(--gold)}
+#country .countryRow.pinned{position:sticky;top:22px;z-index:3;box-shadow:0 4px 10px rgba(0,0,0,.35);background:#332512}
+#country .countryRow .rankPos{text-align:center;font-size:11px;font-weight:800;color:var(--muted);font-variant-numeric:tabular-nums}
+#country .countryRow .countryFlag{display:flex;align-items:center;justify-content:center}
+#country .countryRow .countryFlag img{width:22px;height:15px;border-radius:2px;object-fit:cover}
+#country .countryRow .countryName{text-align:left;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#country .countryRow .countryWins{text-align:right;font-size:10px;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}
+#country .countryRow .countryAvg{text-align:right;font-weight:800;font-variant-numeric:tabular-nums;color:var(--text)}
+#country .rankState{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:26px 12px;color:var(--muted);font-size:13px;font-weight:700;text-align:center;min-height:160px}
+#country .rankState .btn{min-height:44px;min-width:110px}
+#country .skelRow{display:grid;grid-template-columns:28px 24px 1fr 52px;gap:8px;align-items:center;padding:8px;border-radius:10px;background:rgba(0,0,0,.16)}
+#country .skel{height:10px;border-radius:6px;background:linear-gradient(90deg,rgba(255,255,255,.06) 25%,rgba(255,255,255,.16) 50%,rgba(255,255,255,.06) 75%);background-size:200% 100%;animation:rankShimmer 1.2s linear infinite}
+#country .skel.flag{width:22px;height:15px;border-radius:3px}
+@keyframes rankShimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+#country .skelRow .skel.short{width:70%}
+</style>
 </head>
 <body>
 <div id="app">
@@ -584,14 +614,18 @@ button{font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-
 
   <!-- Country -->
   <div id="country" class="screen country">
-    <div class="row" style="width:100%;max-width:400px;justify-content:flex-start">
-      <button id="countryBack" class="btn" style="min-width:40px;padding:6px 10px"></button>
+    <div id="rankingTop" class="rankingTop">
+      <div class="rankingTopRow">
+        <button id="countryBack" class="btn"></button>
+        <h2 id="rankingTitle">Ranking</h2>
+      </div>
+      <div id="rankingDate"></div>
+      <div id="rankingExplain"></div>
     </div>
-    <h2 id="rankingTitle" style="margin:6px 0 2px;font-size:22px">Ranking</h2>
-    <div id="rankingDate" style="font-size:13px;color:var(--muted)"></div>
-    <div id="rankingReset" style="font-size:13px;color:var(--muted);margin-bottom:8px;text-align:center;max-width:360px">The mine and this board reset at 00:00 UTC (01:00 in Italy).</div>
-    <div id="countryList" style="display:flex;flex-direction:column;gap:8px;width:100%;align-items:center;flex:1;justify-content:center"></div>
-    <div id="rankingExplain" style="font-size:12px;color:var(--muted);margin-top:8px;text-align:center;max-width:360px">Average score per player today. "Wins" come from two-player games.</div>
+    <div id="countryCard" class="card countryCard">
+      <div id="countryList"></div>
+      <div id="rankingReset">The mine and this board reset at 00:00 UTC (01:00 in Italy).</div>
+    </div>
   </div>
 
   <!-- Picker -->
