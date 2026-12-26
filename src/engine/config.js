@@ -1,5 +1,5 @@
 export const CONFIG = {
-  ruleVersion: 69,
+  ruleVersion: 70,
   // Weekly event goals (meters). Event mine is deterministic from the ISO week.
   eventGoalM: 300,
   events: [

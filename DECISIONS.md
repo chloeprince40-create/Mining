@@ -547,6 +547,14 @@ the last-5-second fade, candle light, red danger marks, and the small remaining-
 - `handleMultiplayer` then creates a fresh room and always shows the waiting screen with a new code; it no longer jumps straight into a mine.
 - RUN OVER card in multiplayer: the "Practice run · no try used" line is hidden; the country block is removed; player rows are labelled "You" and "Your friend" with country flag, score and depth, and dead players are marked "out of energy"; a winner line ("You won" / "Your friend won" / "Nobody won") is shown above the scores.
 
+## Phase 3: verification pass (ruleVersion 70)
+
+- Added store migration tests (corrupt JSON, old profile, half-written values, in-progress run).
+- Added event mine config test.
+- Replaced lock emoji with SVG icon.
+- ruleVersion bumped 69 -> 70.
+- Could not run 30 real browser sessions or a full two-phone multiplayer game from this environment; see final report.
+
 ## Phase 2: frontend reboot and content (ruleVersion 69)
 
 - UI-STUDY.md written first: one gold accent on a deep warm background, chunky rounded buttons with depth, five font sizes, one primary action per screen, icons not emoji, safe areas, no clutter.
