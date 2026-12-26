@@ -1,5 +1,5 @@
 export const CONFIG = {
-  ruleVersion: 66,
+  ruleVersion: 67,
   speedPickMoves: 32,
   ghostMoves: 12,
   cols: 7,
@@ -18,7 +18,7 @@ export const CONFIG = {
   veinGem: 0.85,
   scatterGem: 0.18,
   rock: { base: 0.22, perRow: 0.007, max: 0.8 },
-  rockfall: { startRow: 8, base: 0.08, perRow: 0.006, max: 0.5 },
+  rockfall: { startRow: 12, base: 0.08, perRow: 0.006, max: 0.5 },
   batteriesPerChunk: 1,
   safeRows: 3,
   metersPerRow: 5,
@@ -41,7 +41,7 @@ export const CONFIG = {
   // light candle: rare light item
   candleChance: 0.006,
   // dark mode trigger thresholds
-  darkFirstDepthM: 60,
+  darkFirstDepthM: 80,
   darkSpreadM: 120,
   darkMinMs: 4000,
   darkMaxMs: 45000,
