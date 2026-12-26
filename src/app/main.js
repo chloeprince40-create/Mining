@@ -29,6 +29,7 @@ let renderer = null;
 let game = null;
 const MP_PID = store.newPid(); // { state, practice, date, salt, moves, prevTunnel, tutorial, endedAt }
 let latestSummary = null; // last verified score summary for the current run
+let deadCountRaf = 0;
 let updateReloading = false;
 let mpRoomId = null;
 let mpGeneration = 0;
@@ -2407,7 +2408,26 @@ function renderDeadCard() {
   else reason = i18n.t('dead.reasonNoMove');
   if (msg) msg.textContent = reason;
   const sc = $('deadScore');
-  if (sc) sc.textContent = String(game.state.score);
+  if (sc) {
+    const targetScore = Math.max(0, Math.round(Number(game.state.score) || 0));
+    if (deadCountRaf) { try { cancelAnimationFrame(deadCountRaf); } catch {} deadCountRaf = 0; }
+    const reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    if (reduced || targetScore === 0) {
+      sc.textContent = String(targetScore);
+    } else {
+      const started = performance.now();
+      const dur = 520;
+      const tick = (now) => {
+        const p = Math.min(1, Math.max(0, (now - started) / dur));
+        const eased = 1 - Math.pow(1 - p, 3);
+        sc.textContent = String(Math.round(targetScore * eased));
+        if (p < 1) deadCountRaf = requestAnimationFrame(tick);
+        else { sc.textContent = String(targetScore); deadCountRaf = 0; }
+      };
+      sc.textContent = '0';
+      deadCountRaf = requestAnimationFrame(tick);
+    }
+  }
   const dep = $('deadDepth');
   if (dep) dep.textContent = i18n.t('dead.depth', { depth: game.state.depth * CONFIG.metersPerRow });
   const tierEl = $('deadTier');
@@ -2421,6 +2441,33 @@ function renderDeadCard() {
       tierEl.style.display = name ? '' : 'none';
     }
   }
+  const rewardsEl = $('deadRewards');
+  const goalEl = $('deadGoal');
+  const oreEl = $('deadOre');
+  if (goalEl) {
+    if (!game.chase && game.goal && (game.goal.done || (game.goal.progress || 0) >= (game.goal.target || 1))) {
+      goalEl.textContent = goals.goalLabel(game.goal);
+      goalEl.style.display = '';
+    } else {
+      goalEl.textContent = '';
+      goalEl.style.display = 'none';
+    }
+  }
+  if (oreEl) {
+    if (!game.chase && game.goal && game.goal.awarded) {
+      oreEl.textContent = '+' + (game.goal.ore || goals.GOAL_REWARD) + ' ore';
+      oreEl.style.display = '';
+    } else {
+      oreEl.textContent = '';
+      oreEl.style.display = 'none';
+    }
+  }
+  if (rewardsEl) {
+    const hasReward = !game.chase && ((tierEl && tierEl.style.display !== 'none' && tierEl.textContent) || (goalEl && goalEl.style.display !== 'none') || (oreEl && oreEl.style.display !== 'none'));
+    rewardsEl.style.display = hasReward ? 'flex' : 'none';
+  }
+  const deadRoot = $('dead');
+  if (deadRoot) deadRoot.classList.toggle('chaseEnd', !!game.chase);
   const beatEl = $('deadBeat');
   if (beatEl) {
     if (game.chase) { beatEl.style.display = 'none'; beatEl.textContent = ''; }

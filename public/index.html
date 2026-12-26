@@ -348,6 +348,36 @@ button{font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-
 .goalFill{height:100%;width:0%;background:linear-gradient(90deg,#f5c518,#ffe88a);border-radius:999px}
 @media (max-width:380px){.energyWrap{width:104px}.hud .right{gap:6px}.hud .mid{font-size:26px !important}}
 </style>
+<style id="phase3Result">
+#dead{padding:calc(env(safe-area-inset-top,0px) + 8px) 12px calc(env(safe-area-inset-bottom,0px) + 8px);justify-content:center;overflow:hidden}
+#dead .deadCard{width:min(380px,100%);max-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 16px);padding:12px 14px;gap:6px;align-items:stretch;text-align:center;border-radius:18px;overflow:hidden;display:flex;flex-direction:column}
+#dead .deadTop{display:flex;flex-direction:column;align-items:center;gap:2px;flex-shrink:0}
+#dead .deadLabel{font-size:11px;letter-spacing:1.2px;color:var(--muted)}
+#dead #deadMsg{font-size:13px;line-height:1.2;color:#f0dfc7}
+#dead #deadScore{font-size:48px;line-height:1;margin:0;flex-shrink:0;font-variant-numeric:tabular-nums}
+#dead .deadMid{flex:1 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;align-items:center;gap:6px;padding:1px 0;-webkit-overflow-scrolling:touch}
+#dead .deadStats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;width:100%}
+#dead .deadStat{background:rgba(0,0,0,.22);border:1px solid rgba(90,69,51,.7);border-radius:12px;padding:5px 4px;display:flex;align-items:center;justify-content:center;min-height:38px}
+#dead .deadStat > div{font-size:11px !important;font-weight:700 !important;line-height:1.15;color:var(--text) !important}
+#dead #deadDepth{color:var(--gold2) !important;font-size:12px !important;font-weight:800 !important}
+#dead #deadBreakdown{color:var(--muted) !important;font-size:10px !important}
+#dead .deadRewards{width:100%;display:flex;flex-direction:column;gap:2px;padding:6px 8px;border-radius:12px;background:rgba(245,197,24,.10);border:1px solid rgba(245,197,24,.35);color:var(--gold2);font-size:11px;font-weight:800;line-height:1.25}
+#dead .deadRewards > div:empty{display:none}
+#dead #deadBeat{font-size:12px !important;color:var(--muted) !important;font-weight:700;line-height:1.2}
+#dead #deadBeatTarget{font-size:12px !important;color:#bfe7ff !important;font-weight:700;line-height:1.2}
+#dead #deadChainStrip{min-height:12px;gap:2px}
+#dead #deadRank{font-size:12px !important;line-height:1.2}
+#dead #deadTries{font-size:11px !important;min-height:12px !important;line-height:1.2}
+#dead .deadButtons{flex-shrink:0;display:flex;flex-direction:column;gap:6px;padding-top:6px;border-top:1px solid rgba(90,69,51,.6)}
+#dead .deadButtons .row{gap:6px;margin:0 !important;flex-wrap:nowrap;width:100%}
+#dead .deadButtons .btn{flex:1 1 0;min-width:0;min-height:44px;height:44px;padding:0 6px;font-size:12px;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:4px;border-radius:12px}
+#dead .deadButtons .btn svg{width:15px;height:15px;flex-shrink:0}
+#dead .deadButtons .btnPrimary{color:#2a1a05}
+#dead #mpAgainBtn{flex:1 1 100%}
+#dead.chaseEnd .deadMid{justify-content:flex-start}
+#dead.chaseEnd #deadBeat,#dead.chaseEnd #deadBeatTarget,#dead.chaseEnd #deadRank{display:none}
+@media (max-width:380px){#dead #deadScore{font-size:44px}#dead .deadButtons .btn{font-size:11px}}
+</style>
 </head>
 <body>
 <div id="app">
@@ -513,29 +543,41 @@ button{font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-
   <!-- Dead -->
   <div id="dead" class="screen dead">
     <div id="replay" class="replay"></div>
-    <div class="card" style="align-items:center;text-align:center;gap:8px">
-      <div class="deadLabel" data-i18n="dead.title">Run over</div>
-      <div id="deadMsg"></div>
-      <div id="deadScore">0</div>
-      <div id="deadDepth"></div>
-      <div id="deadTier" style="font-size:16px;color:var(--gold2);font-weight:700"></div>
-      <div id="deadBeat" style="font-size:14px;color:var(--muted);font-weight:700"></div>
-      <div id="deadBeatTarget" style="font-size:14px;color:#bfe7ff;font-weight:700"></div>
-      <div style="display:flex;gap:14px;justify-content:center;flex-wrap:wrap">
-        <div id="deadLongest" style="font-size:16px;font-weight:700"></div>
-        <div id="deadBreakdown" style="font-size:16px;color:var(--muted);font-weight:700"></div>
+    <div class="card deadCard">
+      <div class="deadTop">
+        <div class="deadLabel" data-i18n="dead.title">Run over</div>
+        <div id="deadMsg"></div>
       </div>
-      <div id="deadChainStrip"></div>
-      <div id="deadRank" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:center;font-weight:700"></div>
-      <div id="deadTries"></div>
-      <div class="row" style="margin-top:8px">
-        <button id="shareBtn" class="btn btnPrimary"></button>
-        <button id="beatRunBtn" class="btn">Beat my run</button>
-        <button id="cardBtn" class="btn">Save card</button>
-        <button id="againBtn" class="btn"></button>
-        <button id="countriesBtn" class="btn"></button>
-        <button id="homeBtn" class="btn"></button>
-        <button id="mpAgainBtn" class="btn" style="display:none">Play with others</button>
+      <div id="deadScore">0</div>
+      <div class="deadMid">
+        <div class="deadStats">
+          <div class="deadStat"><div id="deadDepth"></div></div>
+          <div class="deadStat"><div id="deadLongest"></div></div>
+          <div class="deadStat"><div id="deadBreakdown"></div></div>
+        </div>
+        <div id="deadRewards" class="deadRewards" style="display:none">
+          <div id="deadTier"></div>
+          <div id="deadGoal"></div>
+          <div id="deadOre"></div>
+        </div>
+        <div id="deadBeat"></div>
+        <div id="deadBeatTarget"></div>
+        <div id="deadChainStrip"></div>
+        <div id="deadRank"></div>
+        <div id="deadTries"></div>
+      </div>
+      <div class="deadButtons">
+        <div class="row deadRow1">
+          <button id="againBtn" class="btn btnPrimary"></button>
+          <button id="shareBtn" class="btn"></button>
+          <button id="beatRunBtn" class="btn">Beat my run</button>
+        </div>
+        <div class="row deadRow2">
+          <button id="cardBtn" class="btn">Save card</button>
+          <button id="countriesBtn" class="btn"></button>
+          <button id="homeBtn" class="btn"></button>
+          <button id="mpAgainBtn" class="btn" style="display:none">Play with others</button>
+        </div>
       </div>
     </div>
   </div>
