@@ -652,6 +652,46 @@ test('ranking math uses one query per read, keeps best run per player, and share
   assert.equal(summary.data.globalRank, better + 1);
 });
 
+test('ranking query with ties shares global and country ranks', async () => {
+  const env = makeEnv();
+  const date = todayUtc();
+  // Create the schema, then seed two countries with an identical best score and one lower country.
+  const init = await call(env, '/api/event', { method: 'POST', body: { pid: PID_A, events: [{ name: 'app_open' }] } });
+  assert.equal(init.status, 200);
+  const ins = env.DB.prepare('INSERT INTO scores (date, pid, att, salt, country, moves, score, depth, longest, submitted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+  for (const pid of [PID_A, pidN(2), pidN(3), pidN(4), pidN(5)]) await ins.bind(date, pid, 1, 0, 'US', '0', 100, 1, 1, Date.now()).run();
+  for (const pid of [PID_B, pidN(12), pidN(13), pidN(14), pidN(15)]) await ins.bind(date, pid, 1, 0, 'FR', '0', 100, 1, 1, Date.now()).run();
+  for (const pid of [pidN(21), pidN(22), pidN(23), pidN(24), pidN(25)]) await ins.bind(date, pid, 1, 0, 'DE', '0', 50, 1, 1, Date.now()).run();
+
+  const moveStr = encodeMoves([0, 0]);
+  const expected = simulate(dailySeed(date, dailySalt(date)), moveStr);
+  assert.equal(expected.score, 0, 'two moves on the empty top row score 0');
+
+  // A US player whose best is tied at 100 shares rank 1 globally and by country.
+  const us = await call(env, '/api/score', { method: 'POST', body: scoreBody(date, PID_A, moveStr, { runId: 'run-tie-us-0001' }), cf: { country: 'US' } });
+  assert.equal(us.status, 200, JSON.stringify(us.data));
+  assert.equal(us.data.best, 100, 'best run per player is kept');
+  assert.equal(us.data.globalRank, 1, 'ties share the same global rank');
+  assert.equal(us.data.playersToday, 15);
+  assert.equal(us.data.percentile, 36, 'only the five lower players count as below');
+  assert.equal(us.data.globalAvg, Math.round((500 + 500 + 250) / 15));
+  assert.equal(us.data.countryRank, 1, 'US and FR are tied on the shrunk average');
+
+  // The FR player also gets country rank 1 for the same tie.
+  const fr = await call(env, '/api/score', { method: 'POST', body: scoreBody(date, PID_B, moveStr, { runId: 'run-tie-fr-0001' }), cf: { country: 'FR' } });
+  assert.equal(fr.status, 200, JSON.stringify(fr.data));
+  assert.equal(fr.data.globalRank, 1);
+  assert.equal(fr.data.countryRank, 1);
+
+  // A country below minPlayers has no country rank, and a new low player ranks last.
+  const ca = await call(env, '/api/score', { method: 'POST', body: scoreBody(date, PID_C, moveStr, { runId: 'run-tie-ca-0001' }), cf: { country: 'CA' } });
+  assert.equal(ca.status, 200, JSON.stringify(ca.data));
+  assert.equal(ca.data.countryRank, null);
+  assert.equal(ca.data.playersToday, 16);
+  assert.equal(ca.data.globalRank, 16, '15 players are ahead of a score of 0');
+  assert.equal(ca.data.percentile, 0);
+});
+
 test('daily ranking sorts ties by average, then players, then country code', async () => {
   const env = makeEnv();
   const date = todayUtc();

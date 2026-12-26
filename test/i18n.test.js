@@ -30,6 +30,21 @@ test('every data-i18n key in index.html exists in all four languages', () => {
   }
 });
 
+test('result breakdown uses singular and plural in every language', () => {
+  for (const lang of i18n.LANGS) {
+    i18n.setLang(lang);
+    assert.notEqual(i18n.tn('dead.gems', 1), 'dead.gems.one');
+    assert.notEqual(i18n.tn('dead.gems', 2), 'dead.gems.other');
+    assert.notEqual(i18n.tn('dead.chains', 1), 'dead.chains.one');
+    assert.notEqual(i18n.tn('dead.chains', 0), 'dead.chains.other');
+  }
+  i18n.setLang('en');
+  assert.equal(i18n.tn('dead.gems', 1), '1 gem');
+  assert.equal(i18n.tn('dead.gems', 3), '3 gems');
+  assert.equal(i18n.tn('dead.chains', 1), '1 chain');
+  assert.equal(i18n.tn('dead.chains', 0), '0 chains');
+});
+
 test('nextLang cycles through all languages', () => {
   i18n.setLang('en');
   assert.equal(i18n.nextLang(), 'es');

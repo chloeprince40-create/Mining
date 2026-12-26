@@ -55,3 +55,13 @@ export function isFrozen(frozenUntil, now) {
 export function lavaReached(lavaRow, minerRow) {
   return (Number(lavaRow) || 0) >= (Number(minerRow) || 0);
 }
+
+// Chase end rule: lava that reaches the miner's row ends the run. Returns true
+// only when this call ended the run, so an energy death keeps its own cause.
+export function chaseEnded(state, lavaRow) {
+  if (!state || state.over) return false;
+  if (!lavaReached(lavaRow, state.row)) return false;
+  state.lavaDeath = true;
+  state.over = true;
+  return true;
+}

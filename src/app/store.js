@@ -67,12 +67,17 @@ function sanitize(raw) {
       const attempts = Array.isArray(day.attempts)
         ? day.attempts
             .filter((a) => a && typeof a.moves === 'string')
-            .map((a) => ({
-              moves: a.moves,
-              score: Number(a.score) || 0,
-              depth: Number(a.depth) || 0,
-              longest: Number(a.longest) || 0,
-            }))
+            .map((a) => {
+              const item = {
+                moves: a.moves,
+                score: Number(a.score) || 0,
+                depth: Number(a.depth) || 0,
+                longest: Number(a.longest) || 0,
+              };
+              // Keep the run id so a reload cannot resubmit the same attempt as a new one.
+              if (typeof a.runId === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(a.runId)) item.runId = a.runId;
+              return item;
+            })
             .slice(0, 3)
         : [];
       out.days[date] = {

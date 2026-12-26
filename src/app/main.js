@@ -6,12 +6,13 @@ import { getTile, T, kindOf } from '../engine/gen.js';
 import { COUNTRY_BY_CODE } from '../engine/countries.js';
 import * as store from './store.js';
 import * as net from './net.js';
+import { addPending, flushPending as flushPendingQueue } from './pending.js';
 import * as p2p from './p2p.js';
 import * as boardsync from './boardsync.js';
 import * as mpflow from './mpflow.js';
 import * as darkmode from './darkmode.js';
 import { rockfallThreat, pickRockfallCols } from './rockfall.js';
-import { lavaStartRow, lavaIntervalMs, pushLavaBack, freezeUntil, isFrozen, lavaReached, lavaStepDown } from './lava.js';
+import { lavaStartRow, lavaIntervalMs, pushLavaBack, freezeUntil, isFrozen, lavaReached, lavaStepDown, chaseEnded } from './lava.js';
 import * as share from './share.js';
 import * as goals from './goals.js';
 import * as beatrun from './beatrun.js';
@@ -233,6 +234,7 @@ function setupMpVisibility(enabled) {
 function renderDeadSummary(res) {
   const dr = $('deadRank');
   if (!dr) return;
+  dr.style.display = '';
   dr.innerHTML = '';
   const ctry = S.country;
   if (ctry) {
@@ -2092,9 +2094,7 @@ function scheduleLava(delay) {
     }
     game.lavaRow = lavaStepDown(game.lavaRow, 1);
     if (renderer) renderer.lavaRow = game.lavaRow;
-    if (lavaReached(game.lavaRow, game.state.row)) {
-      game.state.lavaDeath = true;
-      game.state.over = true;
+    if (chaseEnded(game.state, game.lavaRow)) {
       onRunEnd();
       return;
     }
@@ -2542,7 +2542,7 @@ function renderDeadCard() {
       const chains = game.state.chains || [];
       const nChains = chains.length;
       const nGems = chains.reduce((a, c) => a + (c.len || 0), 0);
-      bd.textContent = i18n.t('dead.breakdown', { gems: nGems, chains: nChains });
+      bd.textContent = i18n.tn('dead.gems', nGems) + ' · ' + i18n.tn('dead.chains', nChains);
       const bestScore = (S.record && S.record.bestScore) || 0;
       const missed = Math.max(0, bestScore - (game.state.score || 0));
       if (missed > 0) bd.textContent += ' · So close: ' + missed + ' pts to beat your best';
@@ -2574,11 +2574,23 @@ function renderDeadCard() {
   } else if (dr && game && game.multiplayer) {
     renderRoomStandings();
   } else if (dr) {
-    const summary =
-      !game.practice && !game.tutorial && latestSummary && latestSummary.date === game.date
-        ? latestSummary
-        : null;
-    renderDeadSummary(summary);
+    if (game.practice || game.tutorial) {
+      // Practice runs are never submitted, so there is no ranking line to show.
+      dr.style.display = 'none';
+      dr.innerHTML = '';
+    } else {
+      const summary = latestSummary && latestSummary.date === game.date ? latestSummary : null;
+      const queued = !summary && Array.isArray(S.pending) && S.pending.some((p) => p && p.date === game.date);
+      if (summary) {
+        renderDeadSummary(summary);
+      } else if (queued) {
+        // Offline ranked run: the score is queued and will be sent when online.
+        renderDeadSummary(null);
+      } else {
+        dr.style.display = 'none';
+        dr.innerHTML = '';
+      }
+    }
   }
   const strip = $('deadChainStrip');
   if (strip) {
@@ -2675,8 +2687,9 @@ async function submitBestIfNeeded() {
       analytics.track('score_submit_ok', { score: Number(res.score) || 0, duplicate: !!res.duplicate });
       if (mode === 'dead' && game && game.date === date) renderDeadSummary(latestSummary);
     } else if (res && res.offline) {
-      if (!S.pending.some((p) => p && p.runId === payload.runId)) S.pending.push(payload);
+      addPending(S.pending, payload);
       persist();
+      showSavedOffline(date);
     }
   } catch (e) {
     const code = (e && e.data && e.data.error) || String((e && e.status) || 'network');
@@ -2687,38 +2700,35 @@ async function submitBestIfNeeded() {
     }
     if (code === 'NO_ATTEMPTS') return;
     if (!(e && e.status && e.status >= 400 && e.status < 500 && e.status !== 429)) {
-      S.pending.push(payload);
+      addPending(S.pending, payload);
       persist();
+      showSavedOffline(date);
     }
   }
 }
 
+// Ranked run saved to the offline queue: show the offline line on the result card.
+function showSavedOffline(date) {
+  if (mode !== 'dead' || !game || game.date !== date || game.chase || game.multiplayer) return;
+  renderDeadSummary(null);
+}
+
 async function flushPending() {
   if (!net.hasBackend()) return;
-  const pending = [...S.pending];
-  S.pending = [];
-  let stale = null;
-  for (const p of pending) {
-    const payload = p.ruleVersion === CONFIG.ruleVersion ? p : { ...p, ruleVersion: CONFIG.ruleVersion };
-    try {
-      const res = await net.submitScore(payload);
-      if (res && res.ok) {
-        const day = S.days[p.date];
-        if (day) day.submitted = true;
-        analytics.track('score_submit_ok', { score: Number(res.score) || 0, duplicate: !!res.duplicate, pending: true });
-      } else {
-        S.pending.push(payload);
-      }
-    } catch (e) {
-      if (isStaleError(e)) {
-        // Old-rule runs can no longer be verified; a refresh is safer than a silent drop.
-        stale = e;
-      } else if (!(e && e.status && e.status >= 400 && e.status < 500 && e.status !== 429)) {
-        S.pending.push(payload);
-      }
-    }
-  }
+  const { remaining, stale } = await flushPendingQueue({
+    pending: S.pending,
+    ruleVersion: CONFIG.ruleVersion,
+    submit: (payload) => net.submitScore(payload),
+    onSubmitted: (p, res) => {
+      const day = S.days[p.date];
+      if (day) day.submitted = true;
+      analytics.track('score_submit_ok', { score: Number(res.score) || 0, duplicate: !!res.duplicate, pending: true });
+    },
+    isStaleError,
+  });
+  S.pending = remaining;
   persist();
+  // Old-rule runs can no longer be verified; a refresh is safer than a silent drop.
   if (stale) triggerUpdateRequired(false);
 }
 
