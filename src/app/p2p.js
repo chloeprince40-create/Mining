@@ -1,6 +1,7 @@
 // Multiplayer over MQTT (WebSocket). No backend of ours, no WebRTC/TURN.
 // Works on any network: both clients connect to a public MQTT broker and
 // exchange state on a topic keyed by the 5-character code.
+import { mqttReady, mqttMayLoad } from './mqttLoad.js';
 let client = null;
 let role = null; // 'host' | 'guest'
 let code = null;
@@ -45,7 +46,7 @@ function genCode() {
 }
 
 export function isAvailable() {
-  return typeof mqtt !== 'undefined';
+  return mqttMayLoad();
 }
 
 export function mpEnabled() {
@@ -199,6 +200,10 @@ function connectBroker() {
   }
   if (connectingPromise) return connectingPromise;
   intentionalClose = false;
+  if (typeof mqtt === 'undefined') {
+    connectingPromise = mqttReady().then(() => { connectingPromise = null; return connectBroker(); });
+    return connectingPromise;
+  }
   connectingPromise = new Promise((resolve, reject) => {
     if (brokerIndex >= brokers.length) { reject(new Error('BROKER_FAIL')); return; }
     const url = brokers[brokerIndex];

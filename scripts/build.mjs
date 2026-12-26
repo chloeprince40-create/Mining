@@ -44,6 +44,7 @@ renameSync(appTmp, join(dist, 'public', appHashed));
 
 let indexHtml = readFileSync(join(root, 'public', 'index.html'), 'utf8');
 indexHtml = indexHtml.split('./app.js').join('./' + appHashed);
+indexHtml = indexHtml.split('__APP_HASH__').join(appHash);
 writeFileSync(join(dist, 'public', 'index.html'), indexHtml);
 
 // copy public assets
@@ -51,6 +52,9 @@ const manifest = readFileSync(join(root, 'public', 'manifest.webmanifest'));
 writeFileSync(join(dist, 'public', 'manifest.webmanifest'), manifest);
 cpSync(join(root, 'public', 'icons'), join(dist, 'public', 'icons'), { recursive: true });
 cpSync(join(root, 'public', 'flags'), join(dist, 'public', 'flags'), { recursive: true });
+if (existsSync(join(root, 'public', 'art'))) {
+  cpSync(join(root, 'public', 'art'), join(dist, 'public', 'art'), { recursive: true });
+}
 for (const file of ['privacy.html', 'how-to-play.html', 'robots.txt', 'sitemap.xml']) {
   if (existsSync(join(root, 'public', file))) {
     cpSync(join(root, 'public', file), join(dist, 'public', file));
@@ -68,7 +72,7 @@ const hash = createHash('sha256')
   .update(manifest)
   .digest('hex')
   .slice(0, 8);
-const cacheName = `vein-v2-${hash}`;
+const cacheName = `vein-v3-${hash}`;
 const precacheFiles = [
   '/',
   '/index.html',
@@ -76,6 +80,9 @@ const precacheFiles = [
   '/manifest.webmanifest',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
+  '/icons/icon-maskable-512.png',
+  '/art/soil.jpg',
+  '/art/rock.jpg',
 ];
 if (existsSync(join(root, 'public', 'privacy.html'))) precacheFiles.push('/privacy.html');
 if (existsSync(join(root, 'public', 'how-to-play.html'))) precacheFiles.push('/how-to-play.html');

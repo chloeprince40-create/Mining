@@ -27,7 +27,7 @@ function chunk(type, data) {
   return Buffer.concat([len, t, data, crc]);
 }
 
-function makePng(size) {
+function makePng(size, maskable = false) {
   const w = size,
     h = size;
   const raw = Buffer.alloc((w * 4 + 1) * h);
@@ -45,7 +45,7 @@ function makePng(size) {
         cy = h / 2;
       const dx = Math.abs(x - cx),
         dy = Math.abs(y - cy);
-      const s = size * 0.28;
+      const s = size * (maskable ? 0.19 : 0.28);
       if (dx + dy < s) {
         r = 0xf5;
         g = 0xc5;
@@ -57,12 +57,14 @@ function makePng(size) {
         g = 255;
         b = 255;
       }
-      // rounded corners mask
-      const rr = size * 0.18;
-      const qx = Math.max(0, Math.abs(x - (w - 1) / 2) - (w / 2 - rr));
-      const qy = Math.max(0, Math.abs(y - (h - 1) / 2) - (h / 2 - rr));
-      if (qx * qx + qy * qy > rr * rr) {
-        a = 0;
+      // rounded corners mask (maskable icons stay full-bleed for safe cropping)
+      if (!maskable) {
+        const rr = size * 0.18;
+        const qx = Math.max(0, Math.abs(x - (w - 1) / 2) - (w / 2 - rr));
+        const qy = Math.max(0, Math.abs(y - (h - 1) / 2) - (h / 2 - rr));
+        if (qx * qx + qy * qy > rr * rr) {
+          a = 0;
+        }
       }
       raw[i] = r;
       raw[i + 1] = g;
@@ -86,4 +88,5 @@ function makePng(size) {
 mkdirSync('public/icons', { recursive: true });
 writeFileSync('public/icons/icon-192.png', makePng(192));
 writeFileSync('public/icons/icon-512.png', makePng(512));
+writeFileSync('public/icons/icon-maskable-512.png', makePng(512, true));
 console.log('icons written');

@@ -45,6 +45,12 @@ export function relayEnabled() {
 
 function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
 
+function isOffline() {
+  try { return typeof navigator !== 'undefined' && navigator.onLine === false; } catch { return false; }
+}
+
+export function isOfflineNow() { return isOffline(); }
+
 function isStaticMirror() {
   try {
     const h = (typeof location !== 'undefined' && location && location.hostname) ? String(location.hostname) : '';
@@ -90,6 +96,8 @@ async function postJsonRetry(url, body, attempts = 2) {
 }
 
 export async function fetchConfig() {
+  // Never wait on the network when the browser already knows it is offline.
+  if (isOffline()) { backend = false; return null; }
   // Retry a few times before giving up so a short Worker 5xx burst does not
   // permanently disable multiplayer for the whole page life.
   let lastErr = null;
@@ -103,6 +111,7 @@ export async function fetchConfig() {
         return null;
       }
       const data = await res.json();
+      if (data && data.offline) { backend = false; return null; }
       applyConfig(data);
       backend = true;
       return data;
@@ -116,19 +125,27 @@ export async function fetchConfig() {
 }
 
 export async function submitScore(payload) {
-  if (!backend) return { ok: false, offline: true };
-  return postJson(API.score, payload);
+  if (!backend || isOffline()) return { ok: false, offline: true };
+  try {
+    return await postJson(API.score, payload);
+  } catch (e) {
+    if (e && e.data && e.data.offline) { backend = false; return { ok: false, offline: true }; }
+    throw e;
+  }
 }
 
 export async function fetchDaily(date) {
-  if (!backend) return null;
+  if (!backend || isOffline()) return null;
   const res = await fetch(`${API.daily}?date=${encodeURIComponent(date)}`, { cache: 'no-store' });
+  let data = null;
+  try { data = await res.json(); } catch {}
+  if (data && data.offline) { backend = false; return null; }
   if (!res.ok) throw new Error(`HTTP_${res.status}`);
-  return res.json();
+  return data;
 }
 
 export async function sendEvents(events, pid) {
-  if (!backend || !events || events.length === 0) return null;
+  if (!backend || isOffline() || !events || events.length === 0) return null;
   return postJson(API.event, { pid, events });
 }
 
@@ -145,8 +162,11 @@ export async function mpRoom(roomId, pid) {
   if (!mpEnabled()) return null;
   if (!relayEnabled()) return p2p.getRoom(roomId, pid);
   const res = await fetch(`${API.mpRoom}?roomId=${encodeURIComponent(roomId)}&pid=${encodeURIComponent(pid)}`, { cache: 'no-store' });
+  let data = null;
+  try { data = await res.json(); } catch {}
+  if (data && data.offline) return null;
   if (!res.ok) throw new Error(`HTTP_${res.status}`);
-  return res.json();
+  return data;
 }
 
 export async function mpUpdate(payload) {
@@ -177,8 +197,11 @@ export async function mpLeave(payload) {
 }
 
 export async function mpRanking() {
-  if (!backend) return null;
+  if (!backend || isOffline()) return null;
   const res = await fetch(API.mpRanking, { cache: 'no-store' });
+  let data = null;
+  try { data = await res.json(); } catch {}
+  if (data && data.offline) { backend = false; return null; }
   if (!res.ok) throw new Error(`HTTP_${res.status}`);
-  return res.json();
+  return data;
 }

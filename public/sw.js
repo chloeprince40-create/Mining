@@ -6,7 +6,13 @@ self.addEventListener('install', (e) => {
   e.waitUntil(
     caches
       .open(CACHE)
-      .then((c) => c.addAll(PRECACHE))
+      .then((c) =>
+        Promise.all(
+          PRECACHE.map((url) =>
+            c.add(new Request(url, { credentials: 'same-origin' })).catch(() => {}),
+          ),
+        ),
+      )
       .then(() => self.skipWaiting()),
   );
 });
@@ -22,11 +28,21 @@ self.addEventListener('activate', (e) => {
 
 self.addEventListener('fetch', (e) => {
   const req = e.request;
-  if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  // API responses are never cached or intercepted here.
-  if (url.pathname.startsWith('/api/')) return;
+  // API responses are never cached. When the network is down, return a small
+  // JSON offline response so the app can show its offline state without a
+  // browser network error page or console noise.
+  if (url.pathname.startsWith('/api/')) {
+    e.respondWith(
+      fetch(req).catch(() => new Response(JSON.stringify({ ok: false, offline: true, error: 'OFFLINE' }), {
+        status: 200,
+        headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
+      })),
+    );
+    return;
+  }
+  if (req.method !== 'GET') return;
 
   // Always check the network for the service worker itself; never serve a
   // stale sw.js from cache (cache-first would freeze the worker forever).
@@ -35,30 +51,46 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  // Network-first for the app bundle and page loads so a new deploy is picked up on the next refresh.
-  if (url.pathname === '/app.js' || req.mode === 'navigate') {
-    e.respondWith(
-      fetch(req)
-        .then((res) => {
-          if (res && res.ok && res.type === 'basic') {
-            const copy = res.clone();
-            caches.open(CACHE).then((c) => c.put('/index.html', copy));
-          }
-          return res;
-        })
-        .catch(async () => (await caches.match(req)) || (await caches.match('/index.html')) || (await caches.match('/'))),
-    );
+  // Page loads: serve the cached shell at once, then refresh it in the background.
+  // Offline always falls back to the cached shell, never the browser error page.
+  if (req.mode === 'navigate') {
+    e.respondWith((async () => {
+      const cached = await caches.match('/index.html');
+      if (cached) {
+        e.waitUntil(
+          fetch(req)
+            .then((res) => {
+              if (res && res.ok && res.type === 'basic') {
+                const copy = res.clone();
+                caches.open(CACHE).then((c) => c.put('/index.html', copy)).catch(() => {});
+              }
+            })
+            .catch(() => {}),
+        );
+        return cached;
+      }
+      try {
+        const res = await fetch(req);
+        if (res && res.ok && res.type === 'basic') {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put('/index.html', copy)).catch(() => {});
+        }
+        return res;
+      } catch {
+        return (await caches.match('/index.html')) || (await caches.match('/')) || new Response('Offline', { status: 503, headers: { 'content-type': 'text/plain' } });
+      }
+    })());
     return;
   }
 
-  // Cache-first for hashed bundles, flags and icons; runtime cache on miss.
+  // Cache-first for hashed bundles, art, flags, icons and styles; runtime cache on miss.
   e.respondWith(
     caches.match(req).then((cached) => {
       if (cached) return cached;
       return fetch(req).then((res) => {
         if (res && res.ok && res.type === 'basic') {
           const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(req, copy));
+          caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
         }
         return res;
       });
@@ -66,4 +98,4 @@ self.addEventListener('fetch', (e) => {
   );
 });
 
-/* v60 */
+/* v61 */
