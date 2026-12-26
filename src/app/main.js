@@ -2786,156 +2786,120 @@ function openCountry() {
   loadCountry();
 }
 
+function rankHasScore(c) {
+  return !!c && (Number(c.n) || 0) > 0 && (Number(c.avg) || 0) > 0;
+}
+
+function renderRankSkeleton(list) {
+  if (!list) return;
+  list.innerHTML = '';
+  for (let i = 0; i < 3; i++) {
+    const row = document.createElement('div');
+    row.className = 'skelRow';
+    row.innerHTML = '<span class="skel flag"></span><span class="skel short"></span><span class="skel"></span><span class="skel"></span>';
+    list.appendChild(row);
+  }
+}
+
+function renderRankState(list, message) {
+  if (!list) return;
+  list.innerHTML = '';
+  const box = document.createElement('div');
+  box.className = 'rankState';
+  const line = document.createElement('div');
+  line.textContent = message;
+  box.appendChild(line);
+  const retry = document.createElement('button');
+  retry.className = 'btn';
+  retry.textContent = i18n.t('home.tryAgain');
+  retry.addEventListener('click', () => { loadCountry(); });
+  box.appendChild(retry);
+  list.appendChild(box);
+}
+
+function buildRankRow(c, pos, winsByCountry, opts) {
+  const row = document.createElement('div');
+  row.className = 'countryRow' + (c.c === S.country ? ' me' : '') + ((opts && opts.pinned) ? ' pinned' : '');
+  const posEl = document.createElement('span');
+  posEl.className = 'rankPos';
+  posEl.textContent = pos == null ? '—' : String(pos);
+  row.appendChild(posEl);
+  const flagSpan = document.createElement('span');
+  flagSpan.className = 'countryFlag';
+  const fi = flagImg(c.c);
+  if (fi) flagSpan.appendChild(fi);
+  row.appendChild(flagSpan);
+  const name = document.createElement('span');
+  name.className = 'countryName';
+  name.textContent = c.c;
+  row.appendChild(name);
+  const wins = document.createElement('span');
+  wins.className = 'countryWins';
+  wins.textContent = String((winsByCountry && winsByCountry[c.c]) || 0);
+  row.appendChild(wins);
+  const avg = document.createElement('span');
+  avg.className = 'countryAvg';
+  avg.textContent = rankHasScore(c) ? String(Math.round(c.avg)) : '—';
+  row.appendChild(avg);
+  return row;
+}
+
 async function loadCountry() {
   const list = $('countryList');
-  if (list) list.innerHTML = '';
   const date = todayUtc();
   const rankingTitleEl = $('rankingTitle');
-  if (rankingTitleEl) rankingTitleEl.textContent = 'Ranking';
+  if (rankingTitleEl) rankingTitleEl.textContent = i18n.t('home.ranking');
   const rankingDateEl = $('rankingDate');
   if (rankingDateEl) rankingDateEl.textContent = date;
+  const explainEl = $('rankingExplain');
+  if (explainEl) explainEl.textContent = i18n.t('country.winsNote');
+  renderRankSkeleton(list);
   try {
     const data = await net.fetchDaily(date);
     if (!data) {
-      if (list) list.textContent = '';
+      renderRankState(list, 'Could not load ranking.');
       return;
     }
-    const hasData = (data.countries && data.countries.length > 0) || (data.global && data.global.n > 0);
+    const countriesAll = Array.isArray(data.countries) ? data.countries.slice() : [];
+    const totalPlayers = Number((data.global && data.global.n) || 0) || countriesAll.reduce((a, c) => a + (Number(c.n) || 0), 0);
+    if (rankingDateEl) rankingDateEl.textContent = date + ' · ' + totalPlayers + ' players';
+    const hasData = countriesAll.length > 0 || totalPlayers > 0;
     if (!hasData) {
-      if (list) {
-        const row = document.createElement('div');
-        row.className = 'countryRow';
-        row.style.justifyContent = 'center';
-        row.textContent = 'No one has played today yet.';
-        list.appendChild(row);
-      }
+      renderRankState(list, 'No one has played today yet.');
       return;
     }
+    const scored = countriesAll.filter(rankHasScore).sort((a, b) => (Number(b.avg) || 0) - (Number(a.avg) || 0));
+    const unscored = countriesAll.filter((c) => !rankHasScore(c)).sort((a, b) => String(a.c).localeCompare(String(b.c)));
+    const sorted = scored.concat(unscored);
     const mpData = await net.mpRanking().catch(() => null);
     const winsByCountry = {};
     if (mpData && Array.isArray(mpData.countries)) {
       for (const c of mpData.countries) winsByCountry[c.c] = c.wins || 0;
     }
+    if (list) list.innerHTML = '';
     const header = document.createElement('div');
     header.className = 'countryRow rankingHeader';
-    const hFlag = document.createElement('span');
-    hFlag.style.width = '24px';
-    header.appendChild(hFlag);
-    const hCountry = document.createElement('span');
-    hCountry.className = 'countryName';
-    hCountry.textContent = 'Country';
-    header.appendChild(hCountry);
-    const hAvg = document.createElement('span');
-    hAvg.className = 'countryAvg';
-    hAvg.textContent = 'Avg score';
-    header.appendChild(hAvg);
-    const hPlayers = document.createElement('span');
-    hPlayers.className = 'countryPlayers';
-    hPlayers.textContent = 'Players';
-    header.appendChild(hPlayers);
-    const hWins = document.createElement('span');
-    hWins.className = 'countryWins';
-    hWins.textContent = 'Wins';
-    header.appendChild(hWins);
+    header.innerHTML = '<span></span><span></span><span class="countryName">Country</span><span class="countryWins">' + i18n.t('country.winsNote').split('=')[0].split(':')[0].trim() + '</span><span class="countryAvg">Score</span>';
     if (list) list.appendChild(header);
-    const countries = (data.countries || []).slice(0, 10);
-    for (const c of countries) {
-      const row = document.createElement('div');
-      row.className = 'countryRow' + (c.c === S.country ? ' me' : '');
-      const fi = flagImg(c.c);
-      if (fi) row.appendChild(fi);
-      const name = document.createElement('span');
-      name.className = 'countryName';
-      name.textContent = c.c;
-      row.appendChild(name);
-      const avg = document.createElement('span');
-      avg.className = 'countryAvg';
-      avg.textContent = Math.round(c.avg || 0);
-      const n = countEl(c.n);
-      n.className = 'countryPlayers';
-      row.appendChild(avg);
-      row.appendChild(n);
-      const wins = document.createElement('span');
-      wins.className = 'countryWins';
-      wins.textContent = String(winsByCountry[c.c] || 0);
-      row.appendChild(wins);
-      if (list) list.appendChild(row);
-      if (S.country && c.c === S.country) {
-        const bestToday = (S.days[date] && S.days[date].best) || 0;
-        if (bestToday > 0) {
-          const note = document.createElement('div');
-          note.style.fontSize = '12px';
-          note.style.color = 'var(--muted)';
-          note.style.textAlign = 'center';
-          note.style.width = '100%';
-          note.textContent = 'Your best today: ' + bestToday;
-          if (list) list.appendChild(note);
-        }
-      }
+    const ownIndex = sorted.findIndex((c) => c.c === S.country);
+    const pinOwn = !!(S.country && ownIndex >= 10);
+    if (pinOwn) {
+      const own = sorted[ownIndex];
+      list.appendChild(buildRankRow(own, ownIndex + 1, winsByCountry, { pinned: true }));
     }
-    // pin own if not in list
-    if (S.country && !countries.find((c) => c.c === S.country)) {
-      const own = (data.countries || []).find((c) => c.c === S.country);
-      if (own) {
-        const row = document.createElement('div');
-        row.className = 'countryRow me';
-        const fi = flagImg(own.c);
-        if (fi) row.appendChild(fi);
-        const name = document.createElement('span');
-        name.className = 'countryName';
-        name.textContent = own.c;
-        row.appendChild(name);
-        const avg = document.createElement('span');
-        avg.className = 'countryAvg';
-        avg.textContent = Math.round(own.avg || 0);
-        const n = countEl(own.n);
-        n.className = 'countryPlayers';
-        row.appendChild(avg);
-        row.appendChild(n);
-        const wins = document.createElement('span');
-        wins.className = 'countryWins';
-        wins.textContent = String(winsByCountry[own.c] || 0);
-        row.appendChild(wins);
-        if (list) list.appendChild(row);
-        const bestToday = (S.days[date] && S.days[date].best) || 0;
-        if (bestToday > 0) {
-          const note = document.createElement('div');
-          note.style.fontSize = '12px';
-          note.style.color = 'var(--muted)';
-          note.style.textAlign = 'center';
-          note.style.width = '100%';
-          note.textContent = 'Your best today: ' + bestToday;
-          if (list) list.appendChild(note);
-        }
-      } else if (S.country) {
-        // show own country even before any submission
-        const row = document.createElement('div');
-        row.className = 'countryRow me';
-        const fi = flagImg(S.country);
-        if (fi) row.appendChild(fi);
-        const name = document.createElement('span');
-        name.className = 'countryName';
-        name.textContent = S.country;
-        row.appendChild(name);
-        const avg = document.createElement('span');
-        avg.className = 'countryAvg';
-        avg.textContent = '0';
-        const n = countEl(0);
-        n.className = 'countryPlayers';
-        row.appendChild(avg);
-        row.appendChild(n);
-        const wins = document.createElement('span');
-        wins.className = 'countryWins';
-        wins.textContent = '0';
-        row.appendChild(wins);
-        if (list) list.appendChild(row);
-      }
+    for (let i = 0; i < sorted.length; i++) {
+      if (pinOwn && i === ownIndex) continue;
+      list.appendChild(buildRankRow(sorted[i], i + 1, winsByCountry));
     }
+    if (S.country && ownIndex < 0) {
+      const ownRow = buildRankRow({ c: S.country, n: 0, avg: 0 }, null, winsByCountry, { pinned: true });
+      list.insertBefore(ownRow, header.nextSibling);
+    }
+    if (list) list.scrollTop = 0;
   } catch {
-    if (list) list.textContent = '';
+    renderRankState(list, 'Could not load ranking.');
   }
 }
-
 function openPicker() {
   mode = 'picker';
   ui.showScreen('picker');
