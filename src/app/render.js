@@ -65,6 +65,19 @@ export class Renderer {
     this.camInitialized = false;
     this.frameTimes = [];
     this.lowDpr = false;
+    this.soilImg = null;
+    this.rockImg = null;
+    this.texturesReady = false;
+    if (typeof Image !== 'undefined') {
+      let loaded = 0;
+      const check = () => { loaded++; if (loaded === 2) { this.texturesReady = true; this.buildSprites(); } };
+      this.soilImg = new Image();
+      this.soilImg.onload = check;
+      this.soilImg.src = '/art/soil.jpg';
+      this.rockImg = new Image();
+      this.rockImg.onload = check;
+      this.rockImg.src = '/art/rock.jpg';
+    }
     this.resize();
     window.addEventListener('resize', () => this.resize());
   }
@@ -292,12 +305,10 @@ export class Renderer {
       // shape (no glow, solid gem)
       x.beginPath();
       if (g.shape === 'ruby') {
-        const r = T * 0.34, r2 = T * 0.17;
-        for (let k = 0; k < 10; k++) {
-          const rr = k % 2 === 0 ? r : r2;
-          const a = (Math.PI / 5) * k - Math.PI / 2;
-          const px = cx + rr * Math.cos(a);
-          const py = cy + rr * Math.sin(a);
+        for (let k = 0; k < 5; k++) {
+          const a = (Math.PI * 2 / 5) * k - Math.PI / 2;
+          const px = cx + T * 0.34 * Math.cos(a);
+          const py = cy + T * 0.34 * Math.sin(a);
           if (k === 0) x.moveTo(px, py); else x.lineTo(px, py);
         }
       } else {
@@ -931,9 +942,25 @@ export class Renderer {
           drawX += (state.col - col) * T * 0.9 * ease;
           drawY += (state.row - row) * T * 0.9 * ease;
         }
-        if (biomeOverlayColor !== '#00000000' && (tile === 1 || tile === 2 || tile === 7)) {
-          ctx.globalAlpha = 1;
-          ctx.fillStyle = biomeOverlayColor;
+        // texture base for soil/rock
+        if (this.texturesReady) {
+          const img = (tile === 1) ? this.soilImg : ((tile === 2 || tile === 7) ? this.rockImg : null);
+          if (img) {
+            const cropSize = Math.min(T, img.width);
+            const maxOffset = Math.max(0, img.width - cropSize);
+            const ox = ((row * 37 + col * 13) % (maxOffset + 1));
+            const oy = ((row * 19 + col * 29) % (maxOffset + 1));
+            ctx.drawImage(img, ox, oy, cropSize, cropSize, drawX, drawY, T, T);
+            const grade = ['#00000000','rgba(60,150,170,0.20)','rgba(200,110,40,0.20)','rgba(100,80,200,0.24)'][bi];
+            if (grade !== '#00000000') { ctx.fillStyle = grade; ctx.fillRect(drawX, drawY, T, T); }
+          }
+        }
+        // lit socket under items
+        if (tile === 4 || tile === 8 || tile === 9 || tile === 10 || tile === 11 || tile === 12 || tile === 13 || tile === 14 || tile === TILE.CANDLE) {
+          const g = ctx.createRadialGradient(drawX + T/2, drawY + T/2, 2, drawX + T/2, drawY + T/2, T*0.45);
+          g.addColorStop(0, 'rgba(255,240,180,0.35)');
+          g.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = g;
           ctx.fillRect(drawX, drawY, T, T);
         }
         if (sprite) ctx.drawImage(sprite, drawX, drawY, T, T);
