@@ -3604,16 +3604,6 @@ function boot() {
     swSetupDone = true;
     try {
       const sw = navigator.serviceWorker;
-      const hadController = !!sw.controller;
-      sw.addEventListener('controllerchange', () => {
-        if (!hadController || updateReloading) return;
-        let last = 0;
-        try { last = Number(sessionStorage.getItem('vein:swReloadAt') || 0); } catch {}
-        if (Date.now() - last < 15000) return;
-        try { sessionStorage.setItem('vein:swReloadAt', String(Date.now())); } catch {}
-        updateReloading = true;
-        try { location.reload(); } catch {}
-      });
       sw.register('/sw.js', { updateViaCache: 'none' }).then((reg) => {
         const check = () => {
           if (document.visibilityState !== 'visible' || !net.hasBackend() || net.isOfflineNow()) return;
