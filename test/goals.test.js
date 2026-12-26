@@ -10,6 +10,13 @@ test('pickGoal returns a goal with progress 0', () => {
   assert.equal(g.ore, GOAL_REWARD);
 });
 
+test('every goal label has a real colour or item name', () => {
+  for (let i = 0; i < 200; i++) {
+    const g = pickGoal('vein1|goal|' + i);
+    assert.ok(g.label && !g.label.includes('undefined'), 'label for seed ' + i + ': ' + g.label);
+  }
+});
+
 test('row goal completes at target', () => {
   const g = pickGoal('seed1');
   // force row goal

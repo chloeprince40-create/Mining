@@ -12,7 +12,7 @@ import * as boardsync from './boardsync.js';
 import * as mpflow from './mpflow.js';
 import * as darkmode from './darkmode.js';
 import { rockfallThreat, pickRockfallCols } from './rockfall.js';
-import { lavaStartRow, lavaIntervalMs, pushLavaBack, freezeUntil, isFrozen, lavaReached, lavaStepDown, chaseEnded } from './lava.js';
+import { lavaStartRow, lavaIntervalMs, pushLavaBackClamped, lavaFollow, freezeUntil, isFrozen, lavaReached, lavaStepDown, chaseEnded } from './lava.js';
 import * as share from './share.js';
 import * as goals from './goals.js';
 import * as beatrun from './beatrun.js';
@@ -1022,12 +1022,24 @@ function startRun(practice) {
 }
 
 
+function chaseInterval(rowsDug) {
+  const cfg = CONFIG.chase || {};
+  return lavaIntervalMs(
+    cfg.lavaBaseIntervalMs || 1500,
+    rowsDug || 0,
+    cfg.speedupEveryRows || 20,
+    cfg.speedupFactor || 0.1
+  );
+}
+
 function startChaseRun() {
   startRun(true);
   if (!game) return;
   game.chase = true;
   game.practice = true;
-  game.goal = goals.pickGoal(game.state.seed);
+  // Chase has no mine goal. Hide the goal bar (daily mine keeps it).
+  game.goal = null;
+  ui.setGoalLine('', 0);
   // Miner starts on row 4; lava wall on row 0.
   game.state.row = 4;
   game.state.depth = 4;
@@ -1038,8 +1050,7 @@ function startChaseRun() {
   game._lastHeartbeat = 0;
   if (renderer) renderer.lavaRow = game.lavaRow;
 
-  const base = (CONFIG.chase && CONFIG.chase.lavaBaseIntervalMs) || 1500;
-  const interval = lavaIntervalMs(base, 0, (CONFIG.chase && CONFIG.chase.speedupEveryRows) || 20, (CONFIG.chase && CONFIG.chase.speedupFactor) || 0.1);
+  const interval = chaseInterval(0);
   const grace = (CONFIG.chase && CONFIG.chase.graceMs) || 3000;
   const t = setTimeout(() => {
     if (!game || game.state.over || !game.chase || game.paused) return;
@@ -1717,6 +1728,13 @@ function applyMove(dir, auto = false) {
   const boardBefore = (game && game.multiplayer) ? boardSnapshot() : null;
   const ev = step(game.state, dir);
   if (!ev || ev.length === 0) return;
+  // Chase follow rule: a downward move drags the lava down by the same rows
+  // and restarts the lava timer, so digging never lets the wall fall behind.
+  if (game.chase && !game.state.over && game.state.row > before.row) {
+    game.lavaRow = lavaFollow(game.lavaRow, before.row, game.state.row);
+    if (renderer) renderer.lavaRow = game.lavaRow;
+    scheduleLava(chaseInterval(game.state.depth));
+  }
   // notify renderer move (one pop per tile dug; speed digs two)
   let _pr = before.row, _pc = before.col;
   for (const _e of ev) {
@@ -1745,7 +1763,7 @@ function applyMove(dir, auto = false) {
         try { renderer.notifyShake(); } catch {}
         vibes.push(haptics.chainPattern());
         try { audio.soundChainMilestone(5); } catch {}
-        if (game.chase) { game.lavaRow = pushLavaBack(game.lavaRow, (CONFIG.chase && CONFIG.chase.pushBackRows) || 2); if (renderer) renderer.lavaRow = game.lavaRow; }
+        if (game.chase) { game.lavaRow = pushLavaBackClamped(game.lavaRow, game.state.row, (CONFIG.chase && CONFIG.chase.pushBackRows) || 2, (CONFIG.chase && CONFIG.chase.maxGap) || 6); if (renderer) renderer.lavaRow = game.lavaRow; }
       }
       if (e.len === 10) {
         try { renderer.notifyFloat('x3', game.state.row, game.state.col, '#ffde5c', 1400); } catch {}
@@ -1848,8 +1866,8 @@ function applyMove(dir, auto = false) {
   }
   const ghostAfterMove = !!(game.state.ghostUntil && game.state.ghostUntil > game.state.moves.length);
   if (ghostBeforeMove && !ghostAfterMove) { try { haptics.vibrate([12]); } catch {} }
-  // run goal progress
-  if (game.goal) {
+  // run goal progress (daily and practice only; Chase has no goal)
+  if (game.goal && !game.chase) {
     const done = goals.updateGoalProgress(game.goal, game, ev);
     if (done && !game.goal.awarded) {
       game.goal.awarded = true;
@@ -2098,13 +2116,7 @@ function scheduleLava(delay) {
       onRunEnd();
       return;
     }
-    const interval = lavaIntervalMs(
-      (CONFIG.chase && CONFIG.chase.lavaBaseIntervalMs) || 1500,
-      game.state.depth,
-      (CONFIG.chase && CONFIG.chase.speedupEveryRows) || 20,
-      (CONFIG.chase && CONFIG.chase.speedupFactor) || 0.1
-    );
-    scheduleLava(interval);
+    scheduleLava(chaseInterval(game.state.depth));
   }, delay || 1500);
   if (!game._lavaTimers) game._lavaTimers = [];
   game._lavaTimers.push(t);
@@ -3544,7 +3556,7 @@ function resumeSavedRun() {
     game.beatTarget = (S.run && Number.isFinite(S.run.beatTarget)) ? S.run.beatTarget : null;
     game.beatRun = game.beatTarget != null;
     if (game.beatRun) game.practice = true;
-    if (game.chase) game.goal = goals.pickGoal(seed);
+    if (game.chase) game.goal = null;
     else if (game.beatRun || !practice) game.goal = goals.pickGoal(seed);
     else game.goal = null;
     if (!game.state.over && !(game.darkUntil > 0) && (game.state.depth * CONFIG.metersPerRow) >= (game.darkNextDepthM == null ? (game.darkTriggerDepth || 0) : game.darkNextDepthM)) {
@@ -3947,7 +3959,7 @@ function boot() {
           game.beatRun = true;
           game.practice = true;
           if (S.run) { S.run.beatTarget = bp.score; S.run.practice = true; persist(); }
-          if (!game.goal) game.goal = goals.pickGoal(game.state.seed);
+          if (!game.goal && !game.chase) game.goal = goals.pickGoal(game.state.seed);
           try { updateBeatTarget(); } catch {}
         }
       }

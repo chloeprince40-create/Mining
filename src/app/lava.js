@@ -1,5 +1,6 @@
 // Pure helpers for chase-mode lava. No DOM, no state.
-// Rows increase downward; lava lives below the miner and rises (row decreases).
+// Rows increase downward; the lava wall comes from the top and follows the
+// miner down (row increases). It catches the miner when lavaRow >= minerRow.
 
 export const CHASE_DEFAULTS = {
   lavaStartOffset: 4,
@@ -9,6 +10,7 @@ export const CHASE_DEFAULTS = {
   pushBackRows: 2,
   freezeMs: 3000,
   graceMs: 3000,
+  maxGap: 6,
 };
 
 // Lava comes from the top of the mine and follows the miner downward.
@@ -41,6 +43,27 @@ export function pushLavaBack(lavaRow, rows) {
   rows = Number.isFinite(rows) ? rows : CHASE_DEFAULTS.pushBackRows;
   // Push the lava upward, away from the miner.
   return (Number(lavaRow) || 0) - rows;
+}
+
+// Gap in rows between the miner and the lava wall (positive = lava above).
+export function lavaGap(lavaRow, minerRow) {
+  return (Number(minerRow) || 0) - (Number(lavaRow) || 0);
+}
+
+// Follow rule: a downward move drags the lava down by the same number of rows.
+// Sideways moves and blocked hits leave the lava where it is.
+export function lavaFollow(lavaRow, minerRowBefore, minerRowAfter) {
+  const before = Number(minerRowBefore) || 0;
+  const after = Number(minerRowAfter) || 0;
+  const lava = Number(lavaRow) || 0;
+  return after > before ? lava + (after - before) : lava;
+}
+
+// Chain of 5 pushes the lava back, but the gap never exceeds maxGap rows.
+export function pushLavaBackClamped(lavaRow, minerRow, rows, maxGap) {
+  rows = Number.isFinite(rows) ? rows : CHASE_DEFAULTS.pushBackRows;
+  maxGap = Number.isFinite(maxGap) ? maxGap : CHASE_DEFAULTS.maxGap;
+  return Math.max(pushLavaBack(lavaRow, rows), (Number(minerRow) || 0) - maxGap);
 }
 
 export function freezeUntil(now, freezeMs) {

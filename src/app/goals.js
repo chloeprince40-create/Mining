@@ -22,10 +22,10 @@ export function pickGoal(seed) {
   const idx = h % (base.length + 2);
   let goal;
   if (idx === base.length) {
-    const color = (h >> 3) % 4;
+    const color = (h >>> 3) % 4;
     goal = { type: 'chain', target: 7, color, label: 'Chain 7 ' + COLOR_NAMES[color] };
   } else if (idx === base.length + 1) {
-    const item = ITEMS[(h >> 5) % ITEMS.length];
+    const item = ITEMS[(h >>> 5) % ITEMS.length];
     const target = item === 'bomb' ? 3 : 2;
     goal = { type: 'item', item, target, label: 'Collect ' + target + ' ' + item + 's' };
   } else {

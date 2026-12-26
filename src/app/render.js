@@ -817,8 +817,14 @@ export class Renderer {
       const T = this.T;
       const minerY = this.playerVisual.row * T + T / 2;
       const reserve = 104; // message band + HUD
-      const desired = Math.max(64, (this.cssH - reserve) * 0.58);
-      const target = Math.max(minerY - desired, -T * 1.5 + 10);
+      const chase = !!(this.game && this.game.chase);
+      // Chase: put the miner lower (about 64% of the canvas height, at least
+      // 6.5 tiles from the top) so the lava edge stays on screen behind her.
+      const desired = chase
+        ? Math.max(64, this.cssH * 0.64, T * 6.5)
+        : Math.max(64, (this.cssH - reserve) * 0.58);
+      const minCam = chase ? -T * 2.5 + 10 : -T * 1.5 + 10;
+      const target = Math.max(minerY - desired, minCam);
       this.camTarget = target;
       if (this.lastFrame === now) {
         // first frame: snap, no slide

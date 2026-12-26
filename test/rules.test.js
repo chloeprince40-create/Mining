@@ -11,7 +11,7 @@ import {
 } from '../src/engine/engine.js';
 import { dailyMap, dailySalt, dailySeed } from '../src/engine/daily.js';
 import { rockfallThreat } from '../src/app/rockfall.js';
-import { chaseEnded, lavaStepDown, pushLavaBack, freezeUntil, isFrozen } from '../src/app/lava.js';
+import { chaseEnded, lavaStepDown, pushLavaBack, pushLavaBackClamped, lavaFollow, lavaGap, freezeUntil, isFrozen } from '../src/app/lava.js';
 
 const GEM = (c) => T.GEM0 + c;
 
@@ -344,4 +344,68 @@ test('chase mode ending: lava reaching the miner ends the run, energy keeps its 
   assert.equal(pushLavaBack(5, 2), 3);
   assert.equal(isFrozen(freezeUntil(1000, 3000), 2000), true);
   assert.equal(isFrozen(freezeUntil(1000, 3000), 4000), false);
+});
+
+test('chase follow rule with the real engine: lava follows digs and clamps at 6', () => {
+  const dirt = () => T.DIRT;
+  // Digging with the real step(): lava follows the miner row by row.
+  const st = createState('chase-follow', dirt);
+  st.row = 4;
+  st.depth = 4;
+  let lavaRow = 0;
+  for (let i = 0; i < 20; i++) {
+    const before = st.row;
+    step(st, 2);
+    lavaRow = lavaFollow(lavaRow, before, st.row);
+    assert.ok(lavaGap(lavaRow, st.row) <= 5, 'gap after move ' + (i + 1));
+    assert.equal(chaseEnded(st, lavaRow), false);
+  }
+  assert.equal(st.row, 24);
+  assert.equal(lavaRow, 20);
+  assert.equal(lavaGap(lavaRow, st.row), 4);
+
+  // Idle: the timer closes the gap one row per step and ends the run.
+  const idle = createState('chase-idle', dirt);
+  idle.row = 4;
+  idle.depth = 4;
+  let lava = 0;
+  for (let stepNo = 1; stepNo <= 4; stepNo++) {
+    lava = lavaStepDown(lava, 1);
+    const ended = chaseEnded(idle, lava);
+    assert.equal(ended, stepNo === 4, 'timer step ' + stepNo);
+  }
+  assert.equal(idle.over, true);
+  assert.equal(idle.lavaDeath, true);
+
+  // Chain of 5 push back never lets the gap grow past 6.
+  const pushed = pushLavaBackClamped(5, 10, 2, 6);
+  assert.equal(lavaGap(pushed, 10), 6);
+
+  // Follow + timer: digging every 1 s with the real engine stays alive.
+  const digger = createState('chase-1s', dirt);
+  digger.row = 4;
+  digger.depth = 4;
+  let digLava = 0;
+  let now = 0;
+  const interval = 1500;
+  let nextAt = 3000 + interval;
+  let dead = false;
+  for (let sec = 1; sec <= 30; sec++) {
+    now = sec * 1000;
+    if (now >= nextAt) {
+      digLava = lavaStepDown(digLava, 1);
+      if (chaseEnded(digger, digLava)) { dead = true; break; }
+      nextAt = now + interval;
+    }
+    const before = digger.row;
+    step(digger, 2);
+    assert.equal(digger.over, false);
+    digLava = lavaFollow(digLava, before, digger.row);
+    nextAt = now + interval;
+    if (chaseEnded(digger, digLava)) { dead = true; break; }
+  }
+  assert.equal(dead, false);
+  assert.equal(digger.over, false);
+  assert.equal(lavaGap(digLava, digger.row), 4);
+  assert.equal(digger.lavaDeath, undefined);
 });
