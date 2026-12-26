@@ -34,6 +34,10 @@ function defaults() {
     record: { bestScore: 0, bestDepth: 0, bestChain: 0, vsWins: 0, vsLosses: 0, bestTier: 0 },
     bestTier: 0,
     unlocks: [],
+    badges: [],
+    eventClaimedWeek: null,
+    eventBestWeek: null,
+    eventBestDepth: 0,
     colors: { skin: '#f2d6b3', suit: '#4a74b8', suitDark: '#24457a', helmet: '#ffe06a', helmetDark: '#e0a800', lamp: '#fff9d6', lampCore: '#ffde5c', hatStyle: 'hardhat', pickaxe: 'iron' },
   };
 }
@@ -105,6 +109,12 @@ function sanitize(raw) {
   if (Array.isArray(raw.unlocks)) {
     out.unlocks = raw.unlocks.filter((x) => typeof x === 'string').slice(0, 50);
   }
+  if (Array.isArray(raw.badges)) {
+    out.badges = raw.badges.filter((x) => typeof x === 'string').slice(0, 50);
+  }
+  if (typeof raw.eventClaimedWeek === 'string') out.eventClaimedWeek = raw.eventClaimedWeek;
+  if (typeof raw.eventBestWeek === 'string') out.eventBestWeek = raw.eventBestWeek;
+  out.eventBestDepth = Number(raw.eventBestDepth) || 0;
   if (raw.colors && typeof raw.colors === 'object') {
     const c = raw.colors;
     const hex = (v, fb) => (typeof v === 'string' && /^#[0-9a-f]{3,6}$/i.test(v)) ? v : fb;

@@ -547,6 +547,15 @@ the last-5-second fade, candle light, red danger marks, and the small remaining-
 - `handleMultiplayer` then creates a fresh room and always shows the waiting screen with a new code; it no longer jumps straight into a mine.
 - RUN OVER card in multiplayer: the "Practice run · no try used" line is hidden; the country block is removed; player rows are labelled "You" and "Your friend" with country flag, score and depth, and dead players are marked "out of energy"; a winner line ("You won" / "Your friend won" / "Nobody won") is shown above the scores.
 
+## Phase 2: frontend reboot and content (ruleVersion 69)
+
+- UI-STUDY.md written first: one gold accent on a deep warm background, chunky rounded buttons with depth, five font sizes, one primary action per screen, icons not emoji, safe areas, no clutter.
+- Weekly event mine: deterministic from ISO week number. CONFIG.events array of {name, mood, rule} and a helper in daily.js? Implemented in main.js: eventForWeek(date) returns {name, mood, goalM}. Event goal 300 m this week. Reaching it unlocks a badge/skin. No server cost.
+- Ranking clarity: top countries, your country's place, yourself, plus one plain line explaining Wins.
+- Sharing: canvas-drawn result card (score, depth, tier, beat-it) downloaded/shared from the phone browser. No extra library.
+- Rewarded-ad slot: one off-by-default place (result screen) guarded by a flag, no network.
+- ruleVersion bumped 68 -> 69.
+
 ## Phase 1: learn from the hits (ruleVersion 68)
 
 - Added VEIN-META.md with study of Cuphead, Subway Surfers and Candy Crush: what worked, what lost players, what VEIN copies and avoids.

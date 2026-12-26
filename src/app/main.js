@@ -48,6 +48,26 @@ function todayUtc() {
   return new Date().toISOString().slice(0, 10);
 }
 
+function isoWeek(dateStr) {
+  const d = new Date(dateStr + 'T00:00:00Z');
+  const tmp = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+  const day = tmp.getUTCDay() || 7;
+  tmp.setUTCDate(tmp.getUTCDate() + 4 - day);
+  const yearStart = new Date(Date.UTC(tmp.getUTCFullYear(), 0, 1));
+  const week = Math.ceil((((tmp - yearStart) / 86400000) + 1) / 7);
+  return tmp.getUTCFullYear() + '-W' + String(week).padStart(2, '0');
+}
+
+function eventForWeek(dateStr) {
+  const wk = isoWeek(dateStr);
+  const events = CONFIG.events || [];
+  if (events.length === 0) return { week: wk, name: 'Weekly Mine', mood: '#f5c518', rule: 'Reach the goal.', goalM: CONFIG.eventGoalM || 300 };
+  // deterministic index from week number
+  const num = parseInt(wk.split('-W')[1] || '1', 10);
+  const ev = events[(num - 1) % events.length];
+  return { week: wk, name: ev.name, mood: ev.mood, rule: ev.rule, goalM: CONFIG.eventGoalM || 300 };
+}
+
 function daysBetween(a, b) {
   const da = Date.parse(a + 'T00:00:00Z');
   const db = Date.parse(b + 'T00:00:00Z');
@@ -720,6 +740,29 @@ function refreshHome() {
   }
   const rankEl = $('homeStatRank');
   if (rankEl) { rankEl.textContent = '—'; }
+  // Weekly event card
+  try {
+    const ev = eventForWeek(todayUtc());
+    const card = $('eventCard');
+    if (card) {
+      card.style.display = '';
+      card.style.borderColor = ev.mood;
+      card.innerHTML = '';
+      const title = document.createElement('div');
+      title.style.fontWeight = '800'; title.style.color = ev.mood; title.textContent = 'This week: ' + ev.name;
+      card.appendChild(title);
+      const rule = document.createElement('div'); rule.style.fontSize = '13px'; rule.style.color = 'var(--muted)'; rule.textContent = ev.rule;
+      card.appendChild(rule);
+      const goal = document.createElement('div'); goal.style.fontSize = '13px'; goal.style.fontWeight = '700';
+      const best = (S.eventBestWeek === ev.week) ? (S.eventBestDepth || 0) : 0;
+      goal.textContent = 'Goal: ' + ev.goalM + 'm  ·  Best: ' + best + 'm';
+      card.appendChild(goal);
+      if (S.eventClaimedWeek === ev.week) {
+        const done = document.createElement('div'); done.style.fontSize = '13px'; done.style.color = 'var(--gold2)'; done.style.fontWeight = '800'; done.textContent = 'Reward claimed';
+        card.appendChild(done);
+      }
+    }
+  } catch {}
   updateCountdown();
   // fetch country rank
   if (country) {
@@ -1947,6 +1990,21 @@ function onRunEnd() {
   S.record.bestScore = Math.max(S.record.bestScore || 0, game.state.score || 0);
   S.record.bestDepth = Math.max(S.record.bestDepth || 0, (game.state.depth || 0) * CONFIG.metersPerRow);
   S.record.bestChain = Math.max(S.record.bestChain || 0, game.state.longest || 0);
+  // Weekly event progress
+  try {
+    const ev = eventForWeek(game.practice ? todayUtc() : (game.date || todayUtc()));
+    if (ev && !game.practice && !game.tutorial) {
+      const meters = (game.state.depth || 0) * CONFIG.metersPerRow;
+      if (S.eventBestWeek !== ev.week) { S.eventBestWeek = ev.week; S.eventBestDepth = 0; }
+      if (meters > (S.eventBestDepth || 0)) S.eventBestDepth = meters;
+      if ((S.eventBestDepth || 0) >= (ev.goalM || 300) && S.eventClaimedWeek !== ev.week) {
+        S.eventClaimedWeek = ev.week;
+        if (!S.badges) S.badges = [];
+        if (!S.badges.includes('event-' + ev.week)) S.badges.push('event-' + ev.week);
+        try { ui.toast('Event goal reached! Reward unlocked'); } catch {}
+      }
+    }
+  } catch {}
   persist();
   const showDead = () => {
     stopLoop();
@@ -2756,7 +2814,7 @@ function openMinerPicker() {
       b.appendChild(sw);
       const lbl = document.createElement('span'); lbl.textContent = sk.name; b.appendChild(lbl);
       if (locked) {
-        const lock = document.createElement('span'); lock.textContent = '🔒'; lock.style.position = 'absolute'; lock.style.top = '2px'; lock.style.right = '4px'; lock.style.fontSize = '12px';
+        const lock = document.createElement('span'); lock.innerHTML = ui.icon('lock', 10); lock.style.position = 'absolute'; lock.style.top = '2px'; lock.style.right = '4px'; lock.style.color = '#ff6b5b';
         b.appendChild(lock);
       }
       b.addEventListener('click', () => {
@@ -2904,6 +2962,80 @@ function handleAgain() {
     return;
   }
   startRun(false);
+}
+
+function handleSaveCard() {
+  if (!game) return;
+  const score = game.state.score || 0;
+  const depth = (game.state.depth || 0) * CONFIG.metersPerRow;
+  const ti = (game && Number.isFinite(game.maxTierThisRun)) ? game.maxTierThisRun : (S.bestTier || 0);
+  const tiers = CONFIG.tiers || [];
+  const tierName = (ti >= 0 && tiers[ti]) ? tiers[ti].name : 'None';
+  const next = tiers[ti + 1];
+  const beat = next ? ('Beat it: reach ' + next.m + 'm') : 'You reached the bottom.';
+  const flag = S.country || '';
+  const w = 720, h = 960;
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const ctx = c.getContext('2d');
+  // background
+  const g = ctx.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, '#1a120e'); g.addColorStop(1, '#0b0806');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+  // accent bar
+  ctx.fillStyle = '#f5c518'; ctx.fillRect(0, 0, w, 8);
+  // title
+  ctx.fillStyle = '#f6efe5'; ctx.font = 'bold 72px system-ui,sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText('VEIN', w / 2, 140);
+  ctx.font = '600 28px system-ui,sans-serif'; ctx.fillStyle = '#b9a68f';
+  ctx.fillText('The Daily Mine', w / 2, 180);
+  // score
+  ctx.fillStyle = '#ffe07a'; ctx.font = 'bold 120px system-ui,sans-serif';
+  ctx.fillText(String(score), w / 2, 360);
+  ctx.font = '600 24px system-ui,sans-serif'; ctx.fillStyle = '#b9a68f';
+  ctx.fillText('SCORE', w / 2, 400);
+  // depth + tier
+  ctx.fillStyle = '#f6efe5'; ctx.font = 'bold 48px system-ui,sans-serif';
+  ctx.fillText(depth + ' m', w / 2, 500);
+  ctx.font = '600 24px system-ui,sans-serif'; ctx.fillStyle = '#b9a68f';
+  ctx.fillText('DEPTH', w / 2, 535);
+  ctx.fillStyle = '#f6efe5'; ctx.font = 'bold 40px system-ui,sans-serif';
+  ctx.fillText('Tier: ' + tierName, w / 2, 620);
+  // beat it
+  ctx.fillStyle = '#f5c518'; ctx.font = 'bold 32px system-ui,sans-serif';
+  ctx.fillText(beat, w / 2, 720);
+  // flag
+  if (flag) {
+    ctx.font = '600 28px system-ui,sans-serif'; ctx.fillStyle = '#b9a68f';
+    ctx.fillText(flag, w / 2, 820);
+  }
+  // footer
+  ctx.font = '500 20px system-ui,sans-serif'; ctx.fillStyle = '#6a5645';
+  ctx.fillText('vein.chloeprince40.workers.dev', w / 2, 920);
+  const url = c.toDataURL('image/png');
+  // try share
+  try {
+    if (navigator.share && navigator.canShare) {
+      c.toBlob(async (blob) => {
+        try {
+          const file = new File([blob], 'vein-result.png', { type: 'image/png' });
+          if (navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: 'VEIN result' });
+          else downloadUrl(url);
+        } catch { downloadUrl(url); }
+      });
+      return;
+    }
+  } catch {}
+  downloadUrl(url);
+}
+
+function downloadUrl(url) {
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'vein-result.png';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
 }
 
 function handleShare() {
@@ -3304,6 +3436,7 @@ function boot() {
   bindClick('homeBtn', goHome);
   bindClick('againBtn', handleAgain);
   bindClick('shareBtn', handleShare);
+  bindClick('cardBtn', handleSaveCard);
   const strip = $('deadChainStrip');
   if (strip) strip.addEventListener('click', replayRun);
   const replayEl = $('replay');

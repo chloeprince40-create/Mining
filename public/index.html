@@ -252,6 +252,23 @@ html,body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-sy
 .rankingHeader .countryName{text-align:left}
 .rankingHeader .countryAvg,.rankingHeader .countryPlayers,.rankingHeader .countryWins{text-align:center}
 </style>
+<style id="phase2Reboot">
+/* Phase 2 reboot: one accent, big tactile buttons, no clutter, safe areas */
+:root{--accent:#f5c518}
+.btn{min-height:44px;border-radius:14px;transition:transform .08s ease,filter .12s ease}
+.btn:active{transform:translateY(2px) scale(.98)}
+.btnPrimary{min-height:52px;font-size:18px}
+.home .row .btn{min-height:40px}
+.card{border-radius:18px}
+.screen{padding:calc(env(safe-area-inset-top,0px)+12px) 14px calc(env(safe-area-inset-bottom,0px)+12px) 14px}
+#deadScore{font-size:56px}
+.statTile{border-radius:16px}
+#eventCard{border-left:4px solid var(--gold)}
+/* thumb zone: keep primary actions reachable */
+.homeMid{margin:10px 0}
+/* remove any leftover emoji spacing */
+button{font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif}
+</style>
 </head>
 <body>
 <div id="app">
@@ -329,6 +346,7 @@ html,body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-sy
       </div>
     </div>
 
+    <div id="eventCard" class="card" style="max-width:360px;width:min(360px,100%);padding:10px 14px;gap:4px;display:none"></div>
     <div class="row">
       <button id="legendBtn" class="btn"></button>
       <button id="minerBtn" class="btn">Miner</button>
@@ -409,6 +427,7 @@ html,body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-sy
       <div id="deadTries"></div>
       <div class="row" style="margin-top:8px">
         <button id="shareBtn" class="btn btnPrimary"></button>
+        <button id="cardBtn" class="btn">Save card</button>
         <button id="againBtn" class="btn"></button>
         <button id="countriesBtn" class="btn"></button>
         <button id="homeBtn" class="btn"></button>

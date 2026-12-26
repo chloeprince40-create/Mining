@@ -1,5 +1,13 @@
 export const CONFIG = {
-  ruleVersion: 68,
+  ruleVersion: 69,
+  // Weekly event goals (meters). Event mine is deterministic from the ISO week.
+  eventGoalM: 300,
+  events: [
+    { name: 'Crystal Rush', mood: '#4fd1c5', rule: 'Gems score double this week.' },
+    { name: 'Rockfall Rising', mood: '#ff6b5b', rule: 'Falling rocks fall faster.' },
+    { name: 'Deep Dive', mood: '#5ee39a', rule: 'Batteries restore +25 energy.' },
+    { name: 'Golden Vein', mood: '#f5c518', rule: 'Geodes pay +100 points.' },
+  ],
   // Depth tiers: named goals every run aims for. Reaching one is a win moment.
   tiers: [
     { m: 100, name: 'Mine Gate', skin: 'ruby' },
