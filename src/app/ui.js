@@ -95,11 +95,10 @@ export function setAttemptDots(used) {
   const el = $('attempts');
   if (!el) return;
   el.innerHTML = '';
-  const remaining = Math.max(0, 3 - (used || 0));
+  const spent = Math.max(0, Math.min(3, used || 0));
   for (let i = 0; i < 3; i++) {
     const d = document.createElement('span');
-    d.className = 'pickaxe' + (i < remaining ? ' filled' : ' used');
-    d.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="#F5C518" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 13 5.5 21.5a2.1 2.1 0 1 1-3-3L11 10"/><path d="m16 16 6-6"/><path d="m8 8 4-4"/><path d="m9 7 8 8"/><path d="m21 11-8-8"/></svg>';
+    d.className = 'pip' + (i < spent ? ' filled' : '');
     el.appendChild(d);
   }
 }

@@ -782,16 +782,20 @@ function refreshHome() {
       card.style.borderColor = ev.mood;
       card.innerHTML = '';
       const title = document.createElement('div');
-      title.style.fontWeight = '800'; title.style.color = ev.mood; title.textContent = 'This week: ' + ev.name;
+      title.className = 'evTitle'; title.textContent = 'This week: ' + ev.name;
       card.appendChild(title);
-      const rule = document.createElement('div'); rule.style.fontSize = '13px'; rule.style.color = 'var(--muted)'; rule.textContent = ev.rule;
-      card.appendChild(rule);
-      const goal = document.createElement('div'); goal.style.fontSize = '13px'; goal.style.fontWeight = '700';
+      const goal = document.createElement('div'); goal.className = 'evGoal';
       const best = (S.eventBestWeek === ev.week) ? (S.eventBestDepth || 0) : 0;
       goal.textContent = 'Goal: ' + ev.goalM + 'm  ·  Best: ' + best + 'm';
       card.appendChild(goal);
+      const rule = document.createElement('div'); rule.className = 'evRule'; rule.textContent = ev.rule;
+      card.appendChild(rule);
+      const bar = document.createElement('div'); bar.className = 'evBar';
+      const fill = document.createElement('div'); fill.className = 'evFill';
+      fill.style.width = Math.min(100, Math.round((best / Math.max(1, ev.goalM)) * 100)) + '%';
+      bar.appendChild(fill); card.appendChild(bar);
       if (S.eventClaimedWeek === ev.week) {
-        const done = document.createElement('div'); done.style.fontSize = '13px'; done.style.color = 'var(--gold2)'; done.style.fontWeight = '800'; done.textContent = 'Reward claimed';
+        const done = document.createElement('div'); done.className = 'evDone'; done.textContent = 'Reward claimed';
         card.appendChild(done);
       }
     }
