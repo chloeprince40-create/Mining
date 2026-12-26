@@ -740,7 +740,7 @@ export class Renderer {
       const minerY = this.playerVisual.row * T + T / 2;
       const reserve = 104; // message band + HUD
       const desired = Math.max(64, (this.cssH - reserve) * 0.58);
-      const target = Math.max(minerY - desired, -T * 1.5);
+      const target = Math.max(minerY - desired, -T * 1.5 + 10);
       this.camTarget = target;
       if (this.lastFrame === now) {
         // first frame: snap, no slide
