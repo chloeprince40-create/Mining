@@ -11,7 +11,7 @@ import * as boardsync from './boardsync.js';
 import * as mpflow from './mpflow.js';
 import * as darkmode from './darkmode.js';
 import { rockfallThreat, pickRockfallCols } from './rockfall.js';
-import { lavaStartRow, lavaIntervalMs, pushLavaBack, freezeUntil, isFrozen, lavaReached } from './lava.js';
+import { lavaStartRow, lavaIntervalMs, pushLavaBack, freezeUntil, isFrozen, lavaReached, lavaStepDown } from './lava.js';
 import * as share from './share.js';
 import * as audio from './audio.js';
 import * as haptics from './haptics.js';
@@ -262,6 +262,10 @@ function pauseGame() {
   }
   if (game.rockWarnings) game.rockWarnings = [];
   game.rockWarning = null;
+  if (game._lavaTimers) {
+    game._lavaTimers.forEach((t) => clearTimeout(t));
+    game._lavaTimers = [];
+  }
   try { audio.suspendAudio(); } catch {}
   const po = $('pauseOverlay');
   if (po) po.classList.add('active');
@@ -275,6 +279,10 @@ function resumeGame() {
   if (po) po.classList.remove('active');
   if (mode === 'play' && game && !(game.state && game.state.over)) {
     try { scheduleRockfall(9000); } catch {}
+    if (game.chase) {
+      const remaining = Math.max(0, (game.lavaNextAt || performance.now()) - performance.now());
+      try { scheduleLava(remaining || 100); } catch {}
+    }
   }
 }
 
@@ -952,7 +960,11 @@ function startChaseRun() {
   if (!game) return;
   game.chase = true;
   game.practice = true;
-  game.lavaRow = lavaStartRow(game.state.row, (CONFIG.chase && CONFIG.chase.lavaStartOffset) || 5);
+  // Miner starts on row 4; lava wall on row 0.
+  game.state.row = 4;
+  game.state.depth = 4;
+  if (renderer) { renderer.playerVisual.row = 4; renderer.playerVisual.t = 1; }
+  game.lavaRow = 0;
   game.lavaFrozenUntil = 0;
   game._lavaTimers = [];
   game._lastHeartbeat = 0;
@@ -961,10 +973,11 @@ function startChaseRun() {
   const interval = lavaIntervalMs(base, 0, (CONFIG.chase && CONFIG.chase.speedupEveryRows) || 20, (CONFIG.chase && CONFIG.chase.speedupFactor) || 0.1);
   const grace = (CONFIG.chase && CONFIG.chase.graceMs) || 3000;
   const t = setTimeout(() => {
-    if (!game || game.state.over || !game.chase) return;
+    if (!game || game.state.over || !game.chase || game.paused) return;
     scheduleLava(interval);
   }, grace);
   game._lavaTimers.push(t);
+  game.lavaNextAt = performance.now() + grace + interval;
 }
 
 function consumeAttemptIfNeeded() {
@@ -1962,15 +1975,20 @@ function scheduleRockfall(delay) {
 }
 
 function scheduleLava(delay) {
-  if (!game || game.state.over || !game.chase) return;
+  if (!game || game.state.over || !game.chase || game.paused) return;
+  // Clear any previous pending timer so only one chain runs.
+  if (game._lavaTimers) {
+    game._lavaTimers.forEach((t) => clearTimeout(t));
+    game._lavaTimers = [];
+  }
   const t = setTimeout(() => {
-    if (!game || game.state.over || !game.chase) return;
+    if (!game || game.state.over || !game.chase || game.paused) return;
     if (isFrozen(game.lavaFrozenUntil, performance.now())) {
       scheduleLava(game.lavaFrozenUntil - performance.now());
       return;
     }
-    game.lavaRow = (game.lavaRow || 0) - 1;
-    renderer.lavaRow = game.lavaRow;
+    game.lavaRow = lavaStepDown(game.lavaRow, 1);
+    if (renderer) renderer.lavaRow = game.lavaRow;
     if (lavaReached(game.lavaRow, game.state.row)) {
       game.state.lavaDeath = true;
       game.state.over = true;
@@ -1987,6 +2005,7 @@ function scheduleLava(delay) {
   }, delay || 1500);
   if (!game._lavaTimers) game._lavaTimers = [];
   game._lavaTimers.push(t);
+  game.lavaNextAt = performance.now() + (delay || 1500);
 }
 
 function onRunEnd() {

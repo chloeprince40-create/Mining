@@ -1,5 +1,5 @@
 export const CONFIG = {
-  ruleVersion: 73,
+  ruleVersion: 74,
   chase: { lavaStartOffset: 5, lavaBaseIntervalMs: 1500, speedupEveryRows: 20, speedupFactor: 0.1, pushBackRows: 2, freezeMs: 3000, graceMs: 3000 },
   // Weekly event goals (meters). Event mine is deterministic from the ISO week.
   eventGoalM: 300,

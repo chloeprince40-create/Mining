@@ -2,7 +2,7 @@
 // Rows increase downward; lava lives below the miner and rises (row decreases).
 
 export const CHASE_DEFAULTS = {
-  lavaStartOffset: 5,
+  lavaStartOffset: 4,
   lavaBaseIntervalMs: 1500,
   speedupEveryRows: 20,
   speedupFactor: 0.1,
@@ -11,10 +11,20 @@ export const CHASE_DEFAULTS = {
   graceMs: 3000,
 };
 
+// Lava comes from the top of the mine and follows the miner downward.
+// So it starts above the miner.
 export function lavaStartRow(minerRow, offset) {
   offset = Number.isFinite(offset) ? offset : CHASE_DEFAULTS.lavaStartOffset;
-  return (Number(minerRow) || 0) + offset;
+  return (Number(minerRow) || 0) - offset;
 }
+
+export function lavaStepDown(lavaRow, rows) {
+  rows = Number.isFinite(rows) ? rows : 1;
+  return (Number(lavaRow) || 0) + rows;
+}
+export const stepLavaDown = lavaStepDown;
+export const advanceLava = lavaStepDown;
+export const lavaAdvanceDown = lavaStepDown;
 
 // Interval shrinks by speedupFactor every speedupEveryRows dug.
 export function lavaIntervalMs(baseMs, rowsDug, speedupEvery, speedupFactor) {
@@ -29,7 +39,8 @@ export function lavaIntervalMs(baseMs, rowsDug, speedupEvery, speedupFactor) {
 
 export function pushLavaBack(lavaRow, rows) {
   rows = Number.isFinite(rows) ? rows : CHASE_DEFAULTS.pushBackRows;
-  return (Number(lavaRow) || 0) + rows;
+  // Push the lava upward, away from the miner.
+  return (Number(lavaRow) || 0) - rows;
 }
 
 export function freezeUntil(now, freezeMs) {
@@ -42,5 +53,5 @@ export function isFrozen(frozenUntil, now) {
 }
 
 export function lavaReached(lavaRow, minerRow) {
-  return (Number(lavaRow) || 0) <= (Number(minerRow) || 0);
+  return (Number(lavaRow) || 0) >= (Number(minerRow) || 0);
 }

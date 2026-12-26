@@ -1801,22 +1801,25 @@ export class Renderer {
       } catch (e) {}
     }
 
-    // Chase-mode lava wall: bright glowing barrier.
+    // Chase-mode lava wall: fills every row from the top of the mine down to the lava row.
     if (this.game && this.game.chase && Number.isFinite(this.lavaRow)) {
       const lr = this.lavaRow;
-      const ly = lr * this.T - this.camY;
       const W = this.cssW;
-      const grad = this.ctx.createLinearGradient(0, ly - this.T, 0, ly + this.T);
-      grad.addColorStop(0, 'rgba(255,107,91,0.05)');
-      grad.addColorStop(0.5, 'rgba(255,107,91,0.55)');
-      grad.addColorStop(1, 'rgba(255,210,90,0.9)');
+      const topY = -this.camY;
+      const bottomY = (lr + 1) * this.T - this.camY;
+      const grad = this.ctx.createLinearGradient(0, topY, 0, bottomY);
+      grad.addColorStop(0, 'rgba(255,90,60,0.85)');
+      grad.addColorStop(0.6, 'rgba(255,120,60,0.75)');
+      grad.addColorStop(1, 'rgba(255,200,80,0.95)');
       this.ctx.fillStyle = grad;
-      this.ctx.fillRect(0, ly - this.T * 0.6, W, this.T * 1.6);
+      this.ctx.fillRect(0, topY, W, Math.max(0, bottomY - topY));
+      // hot edge
       this.ctx.fillStyle = '#ffe07a';
-      this.ctx.fillRect(0, ly - 3, W, 6);
-      this.ctx.globalAlpha = 0.35;
+      this.ctx.fillRect(0, bottomY - 4, W, 6);
+      // glow
+      this.ctx.globalAlpha = 0.25;
       this.ctx.fillStyle = '#ff6b5b';
-      this.ctx.fillRect(0, ly - this.T * 0.6, W, this.T * 1.6);
+      this.ctx.fillRect(0, bottomY - this.T, W, this.T * 2);
       this.ctx.globalAlpha = 1;
     }
 
