@@ -42,7 +42,7 @@ export function redMarksAboveDarkness() {
 // Grows with depth and run length, but never reaches certainty.
 export function darkChance(seed, depthMeters, moves) {
   const base = 0.12;
-  const depthPart = Math.min(0.45, (depthMeters || 0) / 400);
+  const depthPart = Math.min(0.5, (depthMeters || 0) / 300);
   const runPart = Math.min(0.25, (moves || 0) / 200);
   return Math.min(0.82, base + depthPart + runPart);
 }
