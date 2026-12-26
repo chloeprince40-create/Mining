@@ -1,5 +1,12 @@
 export const CONFIG = {
-  ruleVersion: 67,
+  ruleVersion: 68,
+  // Depth tiers: named goals every run aims for. Reaching one is a win moment.
+  tiers: [
+    { m: 100, name: 'Mine Gate', skin: 'ruby' },
+    { m: 250, name: 'Crystal Hall', skin: 'sapphire' },
+    { m: 500, name: 'Deep Squeeze', skin: 'emerald' },
+    { m: 1000, name: 'The Bottom', skin: 'gold' },
+  ],
   speedPickMoves: 32,
   ghostMoves: 12,
   cols: 7,

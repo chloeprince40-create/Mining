@@ -31,7 +31,9 @@ function defaults() {
     days: {},
     run: null,
     pending: [],
-    record: { bestScore: 0, bestDepth: 0, bestChain: 0, vsWins: 0, vsLosses: 0 },
+    record: { bestScore: 0, bestDepth: 0, bestChain: 0, vsWins: 0, vsLosses: 0, bestTier: 0 },
+    bestTier: 0,
+    unlocks: [],
     colors: { skin: '#f2d6b3', suit: '#4a74b8', suitDark: '#24457a', helmet: '#ffe06a', helmetDark: '#e0a800', lamp: '#fff9d6', lampCore: '#ffde5c', hatStyle: 'hardhat', pickaxe: 'iron' },
   };
 }
@@ -94,7 +96,14 @@ function sanitize(raw) {
       bestChain: Number(raw.record.bestChain) || 0,
       vsWins: Number(raw.record.vsWins) || 0,
       vsLosses: Number(raw.record.vsLosses) || 0,
+      bestTier: Number(raw.record.bestTier) || 0,
     };
+  }
+  // Migration: carry over any legacy bestTier stored on record.
+  if (Number.isFinite(raw.bestTier)) out.bestTier = Math.max(out.bestTier || 0, Math.floor(raw.bestTier));
+  if (out.record && Number.isFinite(out.record.bestTier)) out.bestTier = Math.max(out.bestTier || 0, out.record.bestTier);
+  if (Array.isArray(raw.unlocks)) {
+    out.unlocks = raw.unlocks.filter((x) => typeof x === 'string').slice(0, 50);
   }
   if (raw.colors && typeof raw.colors === 'object') {
     const c = raw.colors;

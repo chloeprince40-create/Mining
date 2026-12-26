@@ -803,6 +803,7 @@ function startRun(practice) {
       tutorial: false,
       started: false,
       attemptConsumed: false,
+      maxTierThisRun: (S.bestTier || 0),
     };
     S.run = { date, salt, practice: false, moves: '', seed };
     persist();
@@ -821,6 +822,7 @@ function startRun(practice) {
       tutorial: false,
       started: false,
       attemptConsumed: false,
+      maxTierThisRun: (S.bestTier || 0),
     };
     S.run = { date: 'practice', salt: 0, practice: true, moves: '', seed };
     persist();
@@ -1089,6 +1091,7 @@ function startMpGame(seed, roomId) {
     multiplayer: true,
     roomId,
     remotePlayers: [],
+    maxTierThisRun: (S.bestTier || 0),
     darkTriggerDepth: darkmode.darkTriggerDepth(seed),
     darkNextDepthM: darkmode.darkTriggerDepth(seed),
     darkDurationMs: darkmode.darkDurationMs(seed),
@@ -1690,6 +1693,30 @@ function applyMove(dir, auto = false) {
       }
     }
   } catch {}
+  // Tier check: reaching a new depth tier is a win moment.
+  try {
+    if (game && game.state && !game.state.over) {
+      const meters = (game.state.depth || 0) * CONFIG.metersPerRow;
+      const tiers = CONFIG.tiers || [];
+      for (let i = 0; i < tiers.length; i++) {
+        if (meters >= tiers[i].m && i > (game.maxTierThisRun || 0)) {
+          game.maxTierThisRun = i;
+          try { ui.toast('Tier reached: ' + tiers[i].name + ' (' + tiers[i].m + 'm)'); } catch {}
+          try { audio.soundGem(0, 5); } catch {}
+          try { renderer.notifyFloat('TIER ' + (i + 1), game.state.row, game.state.col, '#ffde5c', 1200); } catch {}
+          if (!(S.unlocks || []).includes(tiers[i].skin)) {
+            if (!S.unlocks) S.unlocks = [];
+            S.unlocks.push(tiers[i].skin);
+          }
+          S.bestTier = Math.max(S.bestTier || 0, i);
+          if (!S.record) S.record = { bestScore: 0, bestDepth: 0, bestChain: 0, vsWins: 0, vsLosses: 0, bestTier: 0 };
+          S.record.bestTier = Math.max(S.record.bestTier || 0, i);
+          persist();
+          break;
+        }
+      }
+    }
+  } catch {}
   if (boardBefore) {
     const boardAfter = boardSnapshot();
     emitBoardDiff(boardBefore, boardAfter);
@@ -2146,6 +2173,21 @@ function renderDeadCard() {
   if (sc) sc.textContent = String(game.state.score);
   const dep = $('deadDepth');
   if (dep) dep.textContent = i18n.t('dead.depth', { depth: game.state.depth * CONFIG.metersPerRow });
+  const tierEl = $('deadTier');
+  if (tierEl) {
+    const ti = (game && Number.isFinite(game.maxTierThisRun)) ? game.maxTierThisRun : (S.bestTier || 0);
+    const tiers = CONFIG.tiers || [];
+    const name = (ti >= 0 && tiers[ti]) ? tiers[ti].name : '';
+    tierEl.textContent = name ? ('Tier: ' + name) : '';
+    tierEl.style.display = name ? '' : 'none';
+  }
+  const beatEl = $('deadBeat');
+  if (beatEl) {
+    const ti = (game && Number.isFinite(game.maxTierThisRun)) ? game.maxTierThisRun : (S.bestTier || 0);
+    const tiers = CONFIG.tiers || [];
+    const next = tiers[ti + 1];
+    beatEl.textContent = next ? ('Beat it: reach ' + next.m + 'm') : 'You reached the bottom. Beat your score.';
+  }
   const lng = $('deadLongest');
   if (lng) lng.textContent = i18n.t('dead.longest', { n: game.state.longest || 0 });
   const bd = $('deadBreakdown');
@@ -2361,6 +2403,7 @@ function startTutorial(practice) {
     attemptConsumed: false,
     tutorialStep: 0,
     tutorialTimer: 0,
+    maxTierThisRun: (S.bestTier || 0),
     darkTriggerDepth: darkmode.darkTriggerDepth(seed),
     darkNextDepthM: darkmode.darkTriggerDepth(seed),
     darkDurationMs: darkmode.darkDurationMs(seed),
@@ -2686,9 +2729,49 @@ function openMinerPicker() {
     return row;
   };
 
+  const MINER_SKINS = [
+    { id:'default', name:'Default', tier:0, colors:{ skin:'#f2d6b3', suit:'#4a74b8', suitDark:'#24457a', helmet:'#ffe06a', helmetDark:'#e0a800', lamp:'#fff9d6', lampCore:'#ffde5c', hatStyle:'hardhat', pickaxe:'iron', pickaxeStyle:'classic', backpack:false, backpackColor:'#3a2e24' } },
+    { id:'ruby', name:'Ruby', tier:1, colors:{ skin:'#f2d6b3', suit:'#e4572e', suitDark:'#a8321a', helmet:'#ff6b6b', helmetDark:'#c0392b', lamp:'#fff9d6', lampCore:'#ffde5c', hatStyle:'hardhat', pickaxe:'iron', pickaxeStyle:'classic', backpack:true, backpackColor:'#a8321a' } },
+    { id:'sapphire', name:'Sapphire', tier:2, colors:{ skin:'#d4a574', suit:'#2e86de', suitDark:'#1b5fa0', helmet:'#6bcfff', helmetDark:'#2980b9', lamp:'#bfe7ff', lampCore:'#00e5ff', hatStyle:'cap', pickaxe:'crystal', pickaxeStyle:'pointed', backpack:true, backpackColor:'#1b5fa0' } },
+    { id:'emerald', name:'Emerald', tier:3, colors:{ skin:'#8d5524', suit:'#27ae60', suitDark:'#1e8449', helmet:'#7cff6b', helmetDark:'#27ae60', lamp:'#d6ffe0', lampCore:'#39ff14', hatStyle:'beanie', pickaxe:'emerald', pickaxeStyle:'wide', backpack:true, backpackColor:'#1e8449' } },
+    { id:'gold', name:'Gold', tier:4, colors:{ skin:'#f2d6b3', suit:'#f5c518', suitDark:'#d9a800', helmet:'#ffe06a', helmetDark:'#e0a800', lamp:'#fff9d6', lampCore:'#ffde5c', hatStyle:'fullhat', pickaxe:'gold', pickaxeStyle:'axe', backpack:true, backpackColor:'#d9a800' } },
+  ];
   let rebuild = () => {
     container.innerHTML = '';
     const H = (v, svgInner) => ({ v, t: v, _svg: svgInner });
+    // Miner skins (locked until tier reached)
+    container.appendChild(mkLabel('Miner skins'));
+    const skinGrid = document.createElement('div');
+    skinGrid.style.display = 'grid'; skinGrid.style.gridTemplateColumns = 'repeat(4, 1fr)'; skinGrid.style.gap = '6px';
+    for (const sk of MINER_SKINS) {
+      const locked = (sk.tier || 0) > (S.bestTier || 0);
+      const b = document.createElement('button');
+      b.style.minWidth = '56px'; b.style.minHeight = '56px'; b.style.borderRadius = '10px';
+      b.style.border = '2px solid #5a4a3e'; b.style.background = '#2a1e16'; b.style.color = '#f5e6c8';
+      b.style.cursor = 'pointer'; b.style.padding = '4px'; b.style.display = 'flex'; b.style.flexDirection = 'column';
+      b.style.alignItems = 'center'; b.style.justifyContent = 'center'; b.style.gap = '2px'; b.style.fontSize = '10px';
+      b.style.position = 'relative'; b.style.boxSizing = 'border-box';
+      if (locked) b.style.opacity = '0.45';
+      const sw = document.createElement('span'); sw.style.width = '22px'; sw.style.height = '22px'; sw.style.borderRadius = '50%'; sw.style.background = sk.colors.helmet || '#f5c518'; sw.style.display = 'inline-block';
+      b.appendChild(sw);
+      const lbl = document.createElement('span'); lbl.textContent = sk.name; b.appendChild(lbl);
+      if (locked) {
+        const lock = document.createElement('span'); lock.textContent = '🔒'; lock.style.position = 'absolute'; lock.style.top = '2px'; lock.style.right = '4px'; lock.style.fontSize = '12px';
+        b.appendChild(lock);
+      }
+      b.addEventListener('click', () => {
+        if (locked) {
+          const tiers = CONFIG.tiers || [];
+          const tm = (sk.tier > 0 && tiers[sk.tier - 1]) ? tiers[sk.tier - 1].m : 0;
+          try { ui.toast('Reach ' + tm + 'm to unlock'); } catch {}
+          return;
+        }
+        Object.assign(draft, JSON.parse(JSON.stringify(sk.colors)));
+        refreshStage(); rebuild();
+      });
+      skinGrid.appendChild(b);
+    }
+    container.appendChild(skinGrid);
     // Hat style (6+)
     container.appendChild(mkLabel('Hat style'));
     const hatStyles = [
@@ -2878,6 +2961,7 @@ function resumeSavedRun() {
       tutorial: false,
       started: true,
       attemptConsumed: false,
+      maxTierThisRun: (S.bestTier || 0),
       darkTriggerDepth: darkmode.darkTriggerDepth(seed),
       darkNextDepthM: darkmode.darkTriggerDepth(seed),
       darkDurationMs: darkmode.darkDurationMs(seed),

@@ -547,6 +547,17 @@ the last-5-second fade, candle light, red danger marks, and the small remaining-
 - `handleMultiplayer` then creates a fresh room and always shows the waiting screen with a new code; it no longer jumps straight into a mine.
 - RUN OVER card in multiplayer: the "Practice run · no try used" line is hidden; the country block is removed; player rows are labelled "You" and "Your friend" with country flag, score and depth, and dead players are marked "out of energy"; a winner line ("You won" / "Your friend won" / "Nobody won") is shown above the scores.
 
+## Phase 1: learn from the hits (ruleVersion 68)
+
+- Added VEIN-META.md with study of Cuphead, Subway Surfers and Candy Crush: what worked, what lost players, what VEIN copies and avoids.
+- Progression ladder in the mine: CONFIG.tiers at 100m (Mine Gate), 250m (Crystal Hall), 500m (Deep Squeeze), 1000m (The Bottom). Reaching a tier fires a banner + sound + floating cue, unlocks a miner skin, and is saved to S.bestTier / S.record.bestTier.
+- Unlockable miner skins (Ruby, Sapphire, Emerald, Gold) shown in Customise with locked/unlocked state based on S.bestTier. Existing colour customisation stays free.
+- Run result card: dead screen shows score, depth, tier reached, and a "Beat it: reach Xm" line. Multiplayer result flow unchanged.
+- Store migration: added bestTier and unlocks (array) with safe defaults and clamping; old saved data migrates without loss.
+- First-run tutorial still teaches by playing; no new big text.
+- ruleVersion bumped 67 -> 68 (UI/progression change, no generation change); engine golden hashes unchanged.
+- No change to daily mine, practice, multiplayer, flags, ranking, deterministic engine.
+
 ## Config fetch resilience (Worker relay)
 
 - `fetchConfig()` in `src/app/net.js` now retries up to three times with a short backoff before marking the backend unavailable, so a short Worker 5xx burst no longer disables multiplayer for the page's whole life.
