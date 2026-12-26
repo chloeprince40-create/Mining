@@ -939,8 +939,8 @@ function startRun(practice) {
   if (chainEl2) chainEl2.style.display = '';
   const gl = $('goalLine');
   if (gl) {
-    if (game && game.goal) { gl.style.display = ''; gl.textContent = goals.goalLabel(game.goal); }
-    else { gl.style.display = 'none'; gl.textContent = ''; }
+    if (game && game.goal) { ui.setGoalLine(goals.goalLabel(game.goal), (game.goal.progress || 0) / Math.max(1, game.goal.target || 1)); }
+    else { ui.setGoalLine('', 0); }
   }
   try { updateBeatTarget(); } catch {}
   const lrb0 = $('legendRunBtn');
@@ -1072,7 +1072,7 @@ function finishMpGame() {
   try { ui.showScreen('dead'); } catch {}
   const hudEl = document.querySelector('.hud'); if (hudEl) hudEl.style.display = 'none';
   const chainEl = document.querySelector('.chainBarWrap'); if (chainEl) chainEl.style.display = 'none';
-  const gl = $('goalLine'); if (gl) { gl.style.display = 'none'; gl.textContent = ''; }
+  ui.setGoalLine('', 0);
   const rs = $('roomStrip'); if (rs) rs.style.display = 'none';
   const mpStatusEl = $('mpStatus'); if (mpStatusEl) mpStatusEl.style.display = 'none';
   try { renderDeadCard(); } catch {}
@@ -1232,8 +1232,8 @@ function startMpGame(seed, roomId) {
   if (chainEl2) chainEl2.style.display = '';
   const gl = $('goalLine');
   if (gl) {
-    if (game && game.goal) { gl.style.display = ''; gl.textContent = goals.goalLabel(game.goal); }
-    else { gl.style.display = 'none'; gl.textContent = ''; }
+    if (game && game.goal) { ui.setGoalLine(goals.goalLabel(game.goal), (game.goal.progress || 0) / Math.max(1, game.goal.target || 1)); }
+    else { ui.setGoalLine('', 0); }
   }
   try { updateBeatTarget(); } catch {}
   const lrb0 = $('legendRunBtn');
@@ -1810,8 +1810,7 @@ function applyMove(dir, auto = false) {
       try { ui.toast('Goal complete! +' + (game.goal.ore || goals.GOAL_REWARD) + ' ore'); } catch {}
       try { renderer.notifyFloat('+' + (game.goal.ore || goals.GOAL_REWARD) + ' ore', game.state.row, game.state.col, '#f5c518', 1200); } catch {}
     }
-    const glg = $('goalLine');
-    if (glg) glg.textContent = goals.goalLabel(game.goal);
+    ui.setGoalLine(goals.goalLabel(game.goal), (game.goal.progress || 0) / Math.max(1, game.goal.target || 1));
   }
   // update hud
   ui.setHud({
@@ -2096,8 +2095,7 @@ function onRunEnd() {
     game.selfDead = true;
     net.mpUpdate({ roomId: mpRid, pid: MP_PID, score: game.state.score, depth: game.state.depth * CONFIG.metersPerRow, chain: game.state.longest || 0, energy: game.state.energy, alive: false, row: game.state.row, col: game.state.col, items: JSON.stringify({ bombs: game.state.bombs || 0, shield: game.state.shield || 0, doubler: game.state.doublerCharges || 0, colors: S.colors }) }).catch(() => {});
     // Spectate: do not end the screen; watch the other player.
-    const gl = $('goalLine');
-    if (gl) { gl.style.display = ''; gl.textContent = 'You are out. Waiting for the other player...'; }
+    ui.setGoalLine('You are out. Waiting for the other player...', 0);
     const ms = $('mpStatus');
     if (ms) { ms.textContent = 'You are out. Waiting for the other player...'; ms.style.display = ''; }
     try { ui.toast('You are out. Waiting for the other player...', 4000); } catch {}
@@ -2196,8 +2194,7 @@ function onRunEnd() {
     if (hudEl) hudEl.style.display = 'none';
     const chainEl = document.querySelector('.chainBarWrap');
     if (chainEl) chainEl.style.display = 'none';
-    const gld = $('goalLine');
-    if (gld) { gld.style.display = 'none'; gld.textContent = ''; }
+    ui.setGoalLine('', 0);
     const lrbd = $('legendRunBtn');
     if (lrbd) lrbd.style.display = 'none';
     const toastEl = $('toast');
@@ -2266,7 +2263,7 @@ function replayRun() {
         if (toastEl) { toastEl.classList.remove('show'); toastEl.textContent = ''; }
         const zb2 = $('zoneBanner');
         if (zb2) { zb2.style.opacity = '0'; zb2.style.display = 'none'; zb2.textContent = ''; }
-        const gld2 = $('goalLine'); if (gld2) { gld2.style.display = 'none'; gld2.textContent = ''; }
+        ui.setGoalLine('', 0);
         const scoreEl2 = $('score'); if (scoreEl2) scoreEl2.textContent = '';
         const energyEl2 = $('energyNum'); if (energyEl2) energyEl2.textContent = '';
         const flagEl2 = $('flag'); if (flagEl2) flagEl2.innerHTML = '';
@@ -2699,11 +2696,8 @@ function startTutorial(practice) {
   if (hudEl2) hudEl2.style.display = '';
   const chainEl2 = document.querySelector('.chainBarWrap');
   if (chainEl2) chainEl2.style.display = '';
-  const gl2 = $('goalLine');
-  if (gl2) {
-    if (game && game.goal) { gl2.style.display = ''; gl2.textContent = goals.goalLabel(game.goal); }
-    else { gl2.style.display = 'none'; gl2.textContent = ''; }
-  }
+  if (game && game.goal) { ui.setGoalLine(goals.goalLabel(game.goal), (game.goal.progress || 0) / Math.max(1, game.goal.target || 1)); }
+  else { ui.setGoalLine('', 0); }
   const lrb2 = $('legendRunBtn');
   if (lrb2) lrb2.style.display = 'none';
   renderer.setGame(game);
@@ -3488,11 +3482,8 @@ function resumeSavedRun() {
       depth: game.state.depth * CONFIG.metersPerRow,
     });
     if (!S.dailyGoal || S.dailyGoal.date !== todayUtc()) S.dailyGoal = { items: 0, date: todayUtc() };
-    const glr = $('goalLine');
-    if (glr) {
-      if (game && game.goal) { glr.style.display = ''; glr.textContent = goals.goalLabel(game.goal); }
-      else { glr.style.display = 'none'; glr.textContent = ''; }
-    }
+    if (game && game.goal) { ui.setGoalLine(goals.goalLabel(game.goal), (game.goal.progress || 0) / Math.max(1, game.goal.target || 1)); }
+    else { ui.setGoalLine('', 0); }
     const day = S.days[date];
     ui.setAttemptDots(day ? day.attempts.length : 0);
     if (game.state.over) {

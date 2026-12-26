@@ -70,6 +70,8 @@ export function setHud({ score, energy, maxEnergy, flag, rank, chainLen, chainCo
   }
   const en = $('energyNum');
   if (en) en.textContent = String(Math.max(0, Math.floor(energy)));
+  const ev2 = $('energyVal');
+  if (ev2) ev2.textContent = String(Math.max(0, Math.floor(energy)));
   const fl = $('flag');
   if (fl) {
     fl.innerHTML = '';
@@ -87,8 +89,44 @@ export function setHud({ score, energy, maxEnergy, flag, rank, chainLen, chainCo
   const rk = $('rank');
   if (rk) rk.textContent = rank != null ? '#' + rank : '';
   const dp = $('depthNum');
-  if (dp) dp.textContent = depth != null ? depth + 'm' : '';
-  // chain hint strip removed from the play screen; nothing to render here
+  if (dp) dp.textContent = depth != null ? depth + ' m' : '';
+  const dbar = $('depthBarFill');
+  if (dbar && depth != null) {
+    const zone = 50;
+    dbar.style.width = Math.max(0, Math.min(100, ((depth % zone) / zone) * 100)) + '%';
+  }
+  const cm = $('chainMeter');
+  if (cm) {
+    const len = Math.max(0, chainLen || 0);
+    if (len > 0) {
+      cm.style.display = 'flex';
+      const sw = $('chainSwatch');
+      if (sw) sw.style.background = (chainColor === 1) ? '#2E86DE' : '#E4572E';
+      const cl = $('chainLen');
+      if (cl) cl.textContent = 'x' + len;
+      const cmult = $('chainMult');
+      if (cmult) cmult.textContent = len >= 10 ? 'x3' : (len >= 5 ? 'x2' : 'x1');
+    } else {
+      cm.style.display = 'none';
+    }
+  }
+}
+
+export function setGoalLine(text, progress) {
+  const gl = $('goalLine');
+  if (!gl) return;
+  const gt = $('goalText');
+  if (!text) {
+    gl.style.display = 'none';
+    if (gt) gt.textContent = '';
+    const gf = $('goalFill');
+    if (gf) gf.style.width = '0%';
+    return;
+  }
+  gl.style.display = 'flex';
+  if (gt) gt.textContent = String(text).replace(/\s*\(\d+\/\d+\)\s*$/, '');
+  const gf = $('goalFill');
+  if (gf) gf.style.width = Math.max(0, Math.min(100, (progress || 0) * 100)) + '%';
 }
 
 export function setAttemptDots(used) {
