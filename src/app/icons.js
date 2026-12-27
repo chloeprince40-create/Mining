@@ -55,6 +55,10 @@ const BASE_ICONS = {
   arrowLeft: '<path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/>',
   arrowDown: '<path d="M12 5v14"/><path d="M6 13l6 6 6-6"/>',
   arrowRight: '<path d="M5 12h14"/><path d="M13 6l6 6-6 6"/>',
+  // Workshop upgrade icons (same 24x24, stroke 2, round caps style)
+  lamp: '<path d="M8 3h8l2 5H6l2-5z"/><path d="M12 8v9"/><rect x="7" y="17" width="10" height="4" rx="1"/><path d="M12 1v1"/>',
+  backpack: '<path d="M7 8V6a5 5 0 0 1 10 0v2"/><rect x="5" y="8" width="14" height="13" rx="3"/><path d="M9 13h6M9 17h6"/>',
+  hardrock: '<path d="M3 20l4-11 5 5 4-7 5 13z"/><path d="M11 14l2-4 2 5"/><path d="M7 11l1 2M17 12l-1 2"/>',
 };
 
 // Short names used in the 2.0 spec.

@@ -33,10 +33,22 @@ export function multFor(len) {
   return m;
 }
 
-export function createState(seedStr, tileAt = getTile) {
+export function createState(seedStr, tileAt = getTile, mods = null) {
   const baseTileAt = tileAt;
+  // VEIN 2.0: optional upgrade mods for Expedition runs. No mods = untouched
+  // ruleVersion 77 behaviour for Daily, Chase, multiplayer and verification.
+  const mod = (mods && typeof mods === 'object') ? { ...mods } : null;
+  const energyMax = mod && Number.isFinite(Number(mod.energyMax))
+    ? Math.max(CONFIG.energyMax, Math.floor(Number(mod.energyMax)))
+    : CONFIG.energyMax;
+  const startBonus = mod && Number.isFinite(Number(mod.energyStartBonus))
+    ? Math.max(0, Math.floor(Number(mod.energyStartBonus)))
+    : 0;
   const state = {
     seed: seedStr,
+    mods: mod,
+    energyMax,
+    lampTiles: mod && Number.isFinite(Number(mod.lampTiles)) ? Number(mod.lampTiles) : 0,
     tileAt: (seed, row, col) => {
       const key = row * COLS + col;
       if (state.settledRocks && state.settledRocks.has(key)) return T.ROCK;
@@ -45,7 +57,7 @@ export function createState(seedStr, tileAt = getTile) {
     row: 0,
     col: CONFIG.startCol,
     depth: 0,
-    energy: CONFIG.energyStart,
+    energy: CONFIG.energyStart + startBonus,
     score: 0,
     chain: { color: -1, len: 0, value: 0 },
     longest: 0,
@@ -160,7 +172,10 @@ function oneTile(state, dir, fast) {
     let hits = state.rockHits.get(key) || 0;
     const hp = rockHpAt(state.seed, nr, nc) + (tile === T.HARDROCK ? 2 : 0);
     state.energy -= CONFIG.cost.rock;
-    const add = fast ? 2 : 1;
+    // Upgrade (e): deeper rock hardness handling, zone 1 and below only.
+    const deepPower = (state.mods && state.mods.deepRockPower && zoneFor(nr) >= 1)
+      ? Math.max(0, Math.floor(Number(state.mods.deepRockPower))) : 0;
+    const add = (fast ? 2 : 1) + deepPower;
     hits = Math.min(hp, hits + add);
     events.push({ type: 'rockHit', hits, hp });
     if (hits < hp) {
@@ -172,6 +187,10 @@ function oneTile(state, dir, fast) {
     state.rockHits.delete(key);
     if (Array.isArray(state.cracks)) state.cracks = state.cracks.filter((c) => (c.row * CONFIG.cols + c.col) !== key);
     tile = T.EMPTY;
+    // Upgrade (a): ore per crack, paid by the app through the economy layer.
+    if (state.mods && Number(state.mods.orePerCrack) > 0) {
+      events.push({ type: 'ore', amount: Math.max(0, Math.floor(Number(state.mods.orePerCrack))), key, row: nr, col: nc });
+    }
   }
   // v22: geode treasure — instant bonus
   if (tile === T.GEODE) {
@@ -228,7 +247,7 @@ function oneTile(state, dir, fast) {
   if (newMs > prevMs) {
     const bonus = 60 * (newMs - prevMs);
     state.score += bonus;
-    state.energy = Math.min(CONFIG.energyMax, state.energy + 4);
+    state.energy = Math.min(state.energyMax || CONFIG.energyMax, state.energy + 4);
     events.push({ type: 'milestone', depth: state.depth, bonus });
   }
 
@@ -256,6 +275,10 @@ function oneTile(state, dir, fast) {
       state.doublerCharges--;
       events.push({ type: 'doubled' });
     }
+    // Upgrade (f): gem value multiplier (percent, default 100).
+    if (state.mods && Number(state.mods.gemPct) > 0 && Number(state.mods.gemPct) !== 100) {
+      pts = Math.round(pts * Number(state.mods.gemPct) / 100);
+    }
     state.score += pts;
     state.chain.value = (state.chain.value || 0) + pts;
     if (len > state.longest) state.longest = len;
@@ -269,7 +292,7 @@ function oneTile(state, dir, fast) {
       events.push({ type: 'rockfall' });
     }
   } else if (tile === T.BATTERY) {
-    state.energy = Math.min(CONFIG.energyMax, state.energy + CONFIG.batteryGain);
+    state.energy = Math.min(state.energyMax || CONFIG.energyMax, state.energy + CONFIG.batteryGain);
     events.push({ type: 'battery' });
   }
 
@@ -356,6 +379,9 @@ export function magnetPull(state, row, col) {
     state.doublerCharges--;
     events.push({ type: 'doubled' });
   }
+  if (state.mods && Number(state.mods.gemPct) > 0 && Number(state.mods.gemPct) !== 100) {
+    pts = Math.round(pts * Number(state.mods.gemPct) / 100);
+  }
   state.score += pts;
   state.chain.value = (state.chain.value || 0) + pts;
   if (len > state.longest) state.longest = len;
@@ -429,13 +455,15 @@ export function hasLegalMove(state) {
       const hits = (state.rockHits && state.rockHits.get(key)) || 0;
       const hp = rockHpAt(state.seed, nr, nc) + (tile === T.HARDROCK ? 2 : 0);
       const hitCost = CONFIG.cost.rock;
-      const last = hits + 1 >= hp;
+      const deepPower = (state.mods && state.mods.deepRockPower && zoneFor(nr) >= 1)
+        ? Math.max(0, Math.floor(Number(state.mods.deepRockPower))) : 0;
+      const last = hits + 1 + deepPower >= hp;
       const total = last ? hitCost + CONFIG.cost.empty : hitCost;
-      if (last ? state.energy - total >= 0 : state.energy - total >= 0) return true;
+      if (state.energy - total >= 0) return true;
       continue;
     }
     let ne = state.energy - cost;
-    if (tile === T.BATTERY) ne = Math.min(CONFIG.energyMax, ne + CONFIG.batteryGain);
+    if (tile === T.BATTERY) ne = Math.min(state.energyMax || CONFIG.energyMax, ne + CONFIG.batteryGain);
     if (ne >= 0) return true;
   }
   return false;

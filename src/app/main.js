@@ -13,6 +13,8 @@ import { routeDef, tileAtForRoute } from '../engine/expeditionRoutes.js';
 import * as expView from './expeditionView.js';
 import * as missions from '../engine/missions.js';
 import * as missionView from './missionView.js';
+import * as upgrades from '../engine/upgrades.js';
+import * as workshopView from './workshopView.js';
 import * as net from './net.js';
 import { addPending, flushPending as flushPendingQueue } from './pending.js';
 import * as p2p from './p2p.js';
@@ -65,6 +67,8 @@ function todayUtc() {
 // VEIN 2.0 daily missions: state lives in S.missions, reset at UTC midnight.
 let missionsPop = null;
 let missionsPopTimer = null;
+let upgradeBusy = false;
+let wsFloatTimer = null;
 
 function grantMissionReward(prefix, reward, reason) {
   const res = economy.grantReward(S, reward, reason, prefix);
@@ -1111,6 +1115,113 @@ function updateSettingsLabels() {
   const langVal = $('settingsLangVal'); if (langVal) langVal.textContent = i18n.langLabel(i18n.getLang());
 }
 
+// VEIN 2.0 Workshop: six upgrades, prices and effects from engine/upgrades.js.
+function upgradeLevels() {
+  if (!S.upgrades || typeof S.upgrades !== 'object') S.upgrades = upgrades.defaultUpgrades();
+  return S.upgrades;
+}
+
+function currentExpeditionMods() {
+  return upgrades.expeditionMods(upgradeLevels());
+}
+
+function renderWorkshop() {
+  const el = $('workshop');
+  if (!el) return;
+  const keep = el.scrollTop;
+  el.innerHTML = workshopView.workshopHtml({
+    levels: upgradeLevels(),
+    coins: economy.getCoins(S),
+    crystals: economy.getCrystals(S),
+  });
+  try { el.scrollTop = keep; } catch {}
+}
+
+function openWorkshop() {
+  mode = 'workshop';
+  upgradeBusy = false;
+  closeSettings();
+  hideExpeditionUi();
+  if (game) { stopRunTimers(); stopLoop(); game = null; }
+  const hudEl = document.querySelector('.hud'); if (hudEl) hudEl.style.display = 'none';
+  const chainEl = document.querySelector('.chainBarWrap'); if (chainEl) chainEl.style.display = 'none';
+  const lrb = $('legendRunBtn'); if (lrb) lrb.style.display = 'none';
+  renderWorkshop();
+  ui.showScreen('workshop');
+  showBottomNav('workshop');
+}
+
+function showWorkshopFloat(text) {
+  const slot = $('wsFloatSlot');
+  if (!slot) return;
+  slot.innerHTML = `<div class="wsRewardFloat" role="status">${ui.icon('upgrades', 16)}<span>${text}</span></div>`;
+  if (wsFloatTimer) clearTimeout(wsFloatTimer);
+  wsFloatTimer = setTimeout(() => { const s = $('wsFloatSlot'); if (s) s.innerHTML = ''; }, 1600);
+}
+
+function handleWorkshopClick(e) {
+  const t = e.target;
+  if (!t || !t.closest) return;
+  if (t.closest('#workshopBack')) { goHome(); return; }
+  const btn = t.closest('[data-buy-upgrade]');
+  if (!btn) return;
+  if (upgradeBusy || btn.classList.contains('is-loading')) return;
+  const id = btn.getAttribute('data-buy-upgrade');
+  const expected = Number(btn.getAttribute('data-level'));
+  const levels = upgradeLevels();
+  const cur = levels[id] || 0;
+  if (cur >= upgrades.MAX_UPGRADE_LEVEL) { renderWorkshop(); return; }
+  const price = upgrades.priceFor(id, cur);
+  if (economy.getCoins(S) < price) {
+    // Short toast only: no state changes, no layout change.
+    try { ui.toast('Not enough coins'); } catch {}
+    return;
+  }
+  // Brief busy state. The purchase itself is one atomic economy transaction
+  // guarded by the level the player saw (expectedLevel), so a second tap cannot
+  // buy again and a reload mid-flow never double spends.
+  upgradeBusy = true;
+  btn.classList.add('is-loading');
+  btn.disabled = true;
+  const card = btn.closest('[data-upgrade-card]');
+  if (card) card.classList.add('is-busy');
+  setTimeout(() => {
+    try {
+      if (mode !== 'workshop') { upgradeBusy = false; return; }
+      const res = upgrades.buyUpgrade(levels, id, expected, (cost, txId) => economy.spendCoins(S, cost, 'upgrade', txId));
+      upgradeBusy = false;
+      if (!res.ok) {
+        if (res.error === 'insufficient') { try { ui.toast('Not enough coins'); } catch {} }
+        else if (res.error !== 'stale' && res.error !== 'maxed') { try { ui.toast('Purchase failed'); } catch {} }
+        renderWorkshop();
+        return;
+      }
+      try { economy.payLevelRewards(S); } catch {}
+      persist();
+      // Re-render in place (scroll kept): the bought card shows its new level
+      // and every other card updates its price style for the new balance.
+      // Then the confirm float appears over the screen.
+      renderWorkshop();
+      const name = (upgrades.UPGRADE_META[id] && upgrades.UPGRADE_META[id].name) || id;
+      showWorkshopFloat(`${name} · Level ${res.level} / ${upgrades.MAX_UPGRADE_LEVEL}`);
+    } catch {
+      upgradeBusy = false;
+      renderWorkshop();
+    }
+  }, 260);
+}
+
+// Upgrade (a): pay ore (coins) for each cracked rock in an Expedition.
+// The stable transaction id stops a second payment on replay or resume.
+function grantExpeditionOre(exp, levelIndex, e) {
+  if (!exp || !e || !(e.amount > 0)) return;
+  const txId = `exp:ore:${exp.id}:${levelIndex}:${e.key}`;
+  const res = economy.addCoins(S, e.amount, 'ore', txId);
+  if (res && res.ok) {
+    try { renderer.notifyFloat('+' + e.amount + ' coin' + (e.amount === 1 ? '' : 's'), e.row, e.col, '#f3c66a', 900); } catch {}
+  }
+}
+
 function updateCountdown() {
   const date = todayUtc();
   const day = S.days[date] || { attempts: [] };
@@ -1456,9 +1567,13 @@ function startExpeditionLevel(resume) {
   if (!lvl) { openExpeditionMap(); return; }
   ensureAudio();
   hideBottomNav();
-  const state = createState(a.seed, tileAtForRoute(a.route));
+  // Expedition is the upgraded mode. Daily Mine, Chase and multiplayer call
+  // createState without mods and keep ruleVersion 77 exactly.
+  const expMods = currentExpeditionMods();
+  const state = createState(a.seed, tileAtForRoute(a.route), expMods);
   game = {
     state,
+    lampTiles: state.lampTiles || 0,
     expedition: true,
     expeditionLevel: a.index,
     levelRoute: a.route,
@@ -1480,7 +1595,8 @@ function startExpeditionLevel(resume) {
     treasures: 0,
     darkTriggerDepth: darkmode.darkTriggerDepth(a.seed),
     darkNextDepthM: darkmode.darkTriggerDepth(a.seed),
-    darkDurationMs: darkmode.darkDurationMs(a.seed),
+    darkDurationMs: upgrades.darkDurationFor(darkmode.darkDurationMs(a.seed), upgradeLevels().lamp),
+    darkFactor: expMods.darkFactor,
     darkTriggered: false,
     darkUntil: 0,
     lightUntil: 0,
@@ -1489,7 +1605,12 @@ function startExpeditionLevel(resume) {
   for (const m of moves) {
     if (state.over) break;
     const ev = step(state, m);
-    if (Array.isArray(ev)) for (const e of ev) { if (e.type === 'gem') game.gems++; if (e.type === 'geode') game.treasures++; }
+    if (Array.isArray(ev)) for (const e of ev) {
+      if (e.type === 'gem') game.gems++;
+      if (e.type === 'geode') game.treasures++;
+      // Pay any ore from rocks broken before the reload (stable id, no double pay).
+      if (e.type === 'ore') grantExpeditionOre(exp, a.index, e);
+    }
     game.moves.push(m);
   }
   if (resume) {
@@ -1530,7 +1651,7 @@ function updateExpeditionHud() {
   const depth = $('expDepth'); if (depth) depth.textContent = ((st.depth || 0) * CONFIG.metersPerRow) + ' m';
   const score = $('expScore'); if (score) score.textContent = String(st.score || 0);
   const bar = $('expEnergyBar');
-  const maxE = CONFIG.energyMax || 100;
+  const maxE = st.energyMax || CONFIG.energyMax || 100;
   if (bar) { bar.style.width = Math.max(0, Math.min(1, (st.energy || 0) / maxE)) * 100 + '%'; bar.classList.toggle('low', (st.energy || 0) <= 5); }
   const en = $('expEnergyNum'); if (en) en.textContent = String(Math.max(0, Math.floor(st.energy || 0)));
   const obj = $('expObjective');
@@ -2426,6 +2547,10 @@ function applyMove(dir, auto = false) {
     if (e.type === 'blocked') {
       try { renderer.notifyShake(); } catch {}
     }
+    if (e.type === 'ore' && game.expedition) {
+      const _exp = S.expedition;
+      if (_exp) grantExpeditionOre(_exp, game.expeditionLevel, e);
+    }
     if (e.type === 'rockHit') {
       try { audio.soundCrack(e.hits); } catch {}
       if (e.hits >= e.hp) { try { audio.soundRumble(); } catch {} }
@@ -2518,7 +2643,8 @@ function applyMove(dir, auto = false) {
         game.darkNextDepthM = (next == null) ? Infinity : next;
       }
       if (!game.darkUntil && depthM >= (game.darkNextDepthM == null ? (game.darkTriggerDepth || 0) : game.darkNextDepthM)) {
-        const dur = darkmode.darkDurationMs(game.state.seed, depthM, game.moves.length);
+        const _baseDur = darkmode.darkDurationMs(game.state.seed, depthM, game.moves.length);
+        const dur = game.expedition ? upgrades.darkDurationFor(_baseDur, upgradeLevels().lamp) : _baseDur;
         game.darkUntil = now + dur;
         try { renderer.notifyShake(); } catch {}
       }
@@ -4548,12 +4674,16 @@ function boot() {
       const b = e.target && e.target.closest ? e.target.closest('[data-nav]') : null;
       if (!b) return;
       const dest = b.getAttribute('data-nav');
+      if (dest === 'workshop') { if (mode !== 'workshop') openWorkshop(); return; }
       if (dest === 'home' && mode !== 'home') goHome();
       else if (dest === 'home') { const h = $('home'); if (h) h.scrollTop = 0; }
     });
   }
   const missionsEl = $('missions');
   if (missionsEl) missionsEl.addEventListener('click', handleMissionsClick);
+  const workshopEl = $('workshop');
+  if (workshopEl) workshopEl.addEventListener('click', handleWorkshopClick);
+  bindClick('homeWorkshopBtn', openWorkshop);
   bindClick('expPauseBtn', () => { try { pauseGame(); } catch {} });
   bindClick('expLeft', () => { applyMove(0); });
   bindClick('expDown', () => { applyMove(2); });

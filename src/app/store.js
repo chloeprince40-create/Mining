@@ -3,6 +3,7 @@
 import * as economy from './economy.js';
 import { sanitizeExpedition } from '../engine/expeditionState.js';
 import { sanitizeMissions } from '../engine/missions.js';
+import { defaultUpgrades, sanitizeUpgrades } from '../engine/upgrades.js';
 
 const KEY = 'vein:v1';
 const MAX_DAYS = 30;
@@ -50,6 +51,7 @@ function defaults() {
     economy: economy.defaultEconomy(),
     expedition: null,
     missions: null,
+    upgrades: defaultUpgrades(),
   };
 }
 
@@ -154,6 +156,8 @@ function sanitize(raw) {
   out.expedition = sanitizeExpedition(raw.expedition);
   // VEIN 2.0 daily missions + 7-day calendar. A new UTC day resets progress in missions.js.
   out.missions = sanitizeMissions(raw.missions);
+  // VEIN 2.0 Workshop upgrades: six levels 0..5, missing or bad values become 0.
+  out.upgrades = sanitizeUpgrades(raw.upgrades);
   if (raw.colors && typeof raw.colors === 'object') {
     const c = raw.colors;
     const hex = (v, fb) => (typeof v === 'string' && /^#[0-9a-f]{3,6}$/i.test(v)) ? v : fb;

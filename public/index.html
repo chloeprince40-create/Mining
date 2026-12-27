@@ -735,6 +735,56 @@ html,body{background:var(--v-bg);color:var(--v-text);font-family:var(--v-font-bo
 }
 @media (prefers-reduced-motion:reduce){.homeGem,.msCard.is-claimable::after,.msRewardFloat{animation:none!important}}
 </style>
+<style id="vein2Workshop">
+/* VEIN 2.0 Workshop (3.13): dark mine-side bench, raised cards, green action, gold highlight. */
+#workshop{background:radial-gradient(120% 80% at 50% 0%,var(--v-surface) 0%,var(--v-bg) 55%,var(--v-bg-deep) 100%);justify-content:flex-start;align-items:stretch;padding:0;overflow-y:auto;overflow-x:hidden;z-index:24}
+#workshop.active{display:flex}
+.wsWrap{width:100%;max-width:var(--v-max);margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 12px) var(--v-margin) calc(env(safe-area-inset-bottom,0px) + 88px);display:flex;flex-direction:column;gap:var(--v-space-3);min-width:0;position:relative}
+.wsHead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0}
+.wsHeadText{flex:1 1 120px;min-width:0}
+.wsTitle{font-family:var(--v-font-head);font-size:26px;font-weight:900;letter-spacing:.6px;color:var(--v-text);line-height:1.05}
+.wsSub{font-size:12px;font-weight:700;color:var(--v-text-2);margin-top:3px;line-height:1.3}
+.wsBalances{display:flex;gap:6px;flex-wrap:wrap}
+.wsBalances .v-currency{min-height:34px;padding:4px 10px;font-size:13px;gap:4px}
+.wsList{display:flex;flex-direction:column;gap:10px}
+.wsCard{position:relative;display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:var(--v-radius-card);background:linear-gradient(180deg,var(--v-surface-raised),var(--v-surface));border:1px solid var(--v-border);box-shadow:var(--shadow);min-width:0}
+.wsCard.is-afford{border-color:var(--v-gold);box-shadow:inset 3px 0 0 var(--v-gold),var(--shadow)}
+.wsCard.is-maxed{border-color:var(--v-primary);box-shadow:inset 3px 0 0 var(--v-primary),var(--shadow)}
+.wsCardHead{display:flex;align-items:center;gap:10px;min-width:0}
+.wsCardIcon{display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;flex-shrink:0;border-radius:var(--v-radius-sm);background:var(--v-bg-deep);border:1px solid var(--v-border);color:var(--v-gold)}
+.wsCard.is-afford .wsCardIcon{border-color:var(--v-gold)}
+.wsCard.is-maxed .wsCardIcon{color:var(--v-primary-bright);border-color:var(--v-primary)}
+.wsCardText{flex:1;min-width:0}
+.wsCardName{font-family:var(--v-font-head);font-size:17px;font-weight:800;color:var(--v-text);line-height:1.1;overflow-wrap:anywhere}
+.wsCardLv{font-size:12px;font-weight:800;color:var(--v-gold);margin-top:2px;font-variant-numeric:tabular-nums}
+.wsEffects{display:flex;flex-direction:column;gap:4px;padding:8px 10px;border-radius:var(--v-radius-sm);background:var(--v-bg-deep);border:1px solid var(--v-border);min-width:0}
+.wsEffectRow{display:flex;align-items:baseline;gap:8px;min-width:0;font-size:12px;line-height:1.35}
+.wsEffectLabel{flex:0 0 34px;font-size:10px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:var(--v-text-2)}
+.wsEffectVal{flex:1;min-width:0;overflow-wrap:anywhere}
+.wsEffectNow .wsEffectVal{color:var(--v-text);font-weight:700}
+.wsEffectNext .wsEffectLabel{color:var(--v-gold)}
+.wsEffectNext .wsEffectVal{color:var(--v-primary-bright);font-weight:800}
+.wsBuyRow{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.wsPrice{display:inline-flex;align-items:center;gap:5px;min-height:32px;font-size:16px;font-weight:800;color:var(--v-gold);font-variant-numeric:tabular-nums}
+.wsPrice svg{color:var(--v-gold)}
+.wsPrice.is-poor{color:var(--v-text-off)}
+.wsPrice.is-poor svg{color:var(--v-text-off)}
+.wsBuyBtn{min-width:132px;min-height:48px;flex-shrink:0}
+.wsBuyBtn.is-poor{background:linear-gradient(180deg,var(--v-surface),var(--v-bg-deep));color:var(--v-text-2);border-color:var(--v-border);box-shadow:none;opacity:.78}
+.wsBuyBtn .v-spinner{display:none}
+.wsBuyBtn.is-loading .v-spinner{display:inline-block;position:absolute;left:50%;top:50%;margin:-9px 0 0 -9px;color:var(--v-bg-deep)}
+.wsRewardFloat{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 76px);transform:translateX(-50%);z-index:26;display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:999px;background:var(--v-bg-deep);border:1px solid var(--v-gold);color:var(--v-gold);font-size:14px;font-weight:900;box-shadow:var(--shadow);pointer-events:none;animation:msFloat 1.6s ease both;max-width:calc(100% - 32px);white-space:nowrap}
+.homeProgHeadRight{display:flex;align-items:center;gap:4px;flex-shrink:0}
+.homeWorkshopTap{display:inline-flex;align-items:center;min-height:48px;min-width:48px;padding:0 4px;background:transparent;border:0;color:var(--v-primary-bright);font-family:var(--v-font-body);font-size:13px;font-weight:800;cursor:pointer;-webkit-tap-highlight-color:transparent;white-space:nowrap}
+.homeWorkshopTap:active{transform:scale(.96)}
+.homeWorkshopTap:focus-visible{outline:3px solid var(--v-primary-bright);outline-offset:2px;border-radius:8px}
+@media (max-width:380px){
+  .wsTitle{font-size:24px}
+  .wsBuyBtn{min-width:118px}
+  .homeProgressSection .homeSectionTitle{font-size:17px}
+}
+@media (prefers-reduced-motion:reduce){.wsRewardFloat{animation:none!important}}
+</style>
 <style id="vein2Expedition">
 /* VEIN 2.0 expedition: map, gameplay HUD, result and pause settings. Kit and tokens only. */
 body.expedition .hud,body.expedition .chainBarWrap,body.expedition #goalLine,body.expedition #legendRunBtn,body.expedition #beatTarget{display:none!important}
@@ -1007,7 +1057,7 @@ body.expedition .hud,body.expedition .chainBarWrap,body.expedition #goalLine,bod
       </section>
 
       <section class="homeSection homeProgressSection" aria-label="Progression">
-        <div class="homeSectionHead"><h2 class="homeSectionTitle">Progression</h2><span id="homeLevelText" class="homeProgressLevel">Level 1</span></div>
+        <div class="homeSectionHead"><h2 class="homeSectionTitle">Progression</h2><div class="homeProgHeadRight"><span id="homeLevelText" class="homeProgressLevel">Level 1</span><button id="homeWorkshopBtn" type="button" class="homeWorkshopTap" aria-label="Open Workshop">Workshop ›</button></div></div>
         <div id="homeXpBar"></div>
         <div id="homeNextReward" class="homeNextReward"></div>
       </section>
@@ -1025,6 +1075,9 @@ body.expedition .hud,body.expedition .chainBarWrap,body.expedition #goalLine,bod
 
   <!-- Daily Missions + 7-day calendar (VEIN 2.0) -->
   <div id="missions" class="screen"></div>
+
+  <!-- Workshop (VEIN 2.0) -->
+  <div id="workshop" class="screen"></div>
 
   <!-- Settings (VEIN 2.0) -->
   <div id="settingsModal" class="v-modal" role="dialog" aria-modal="true" aria-label="Settings">

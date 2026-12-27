@@ -1589,14 +1589,19 @@ export class Renderer {
       if (remaining < 5000) alpha = 0.82 * (remaining / 5000);
       if (alpha > 0) {
         ctx.save();
-        // candle light: when lit, draw darkness as a radial gradient that is
-        // transparent at the miner (so the board shows) and dark at the radius.
-        if (game.lightUntil && now < game.lightUntil) {
+        // candle light or the upgraded Expedition lamp: draw darkness as a radial
+        // gradient that is transparent at the miner and dark at the radius.
+        // lampTiles comes only from Expedition upgrade mods; other modes have 0.
+        const lampTiles = Number(game.lampTiles) || 0;
+        const candleLit = !!(game.lightUntil && now < game.lightUntil);
+        if (candleLit || lampTiles > 0) {
           const pv = this.playerVisual || { row: 0, col: 3 };
           const cx = (pv.col != null ? pv.col : (game.state.col || 0)) * T + T / 2;
           const cy = (pv.row != null ? pv.row : (game.state.row || 0)) * T + T / 2 - camY;
           const flicker = 1 + 0.06 * Math.sin(now / 90) + 0.03 * Math.sin(now / 157);
-          const r = Math.max(T * 4.5, 180) * flicker;
+          const candleR = candleLit ? Math.max(T * 4.5, 180) : 0;
+          const lampR = lampTiles > 0 ? T * lampTiles : 0;
+          const r = Math.max(candleR, lampR, T * 2) * flicker;
           const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
           grad.addColorStop(0, 'rgba(0,0,0,0)');
           grad.addColorStop(0.55, 'rgba(0,0,0,0)');

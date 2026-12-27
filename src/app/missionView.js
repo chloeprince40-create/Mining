@@ -12,7 +12,7 @@ const esc = (v) => String(v == null ? '' : v)
 // rendered. Workshop, Collection and Competition open in later pieces.
 export const NAV_DESTINATIONS = Object.freeze([
   { id: 'home', label: 'Home', icon: 'home', ready: true },
-  { id: 'workshop', label: 'Workshop', icon: 'workshop', ready: false },
+  { id: 'workshop', label: 'Workshop', icon: 'workshop', ready: true },
   { id: 'collection', label: 'Collection', icon: 'collection', ready: false },
   { id: 'competition', label: 'Competition', icon: 'competition', ready: false },
 ]);
