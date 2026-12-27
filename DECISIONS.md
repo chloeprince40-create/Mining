@@ -796,3 +796,6 @@ Zero-budget upgrade on branch `vein-zero-budget-2.0`. Rule version stays 77. No 
 - Retention: events and stale weekly rows are deleted after 40 days (RETENTION.eventsDays).
 - Analytics event names: app_open, run_start, run_end, expedition_start, expedition_level_end, expedition_end, upgrade_purchased, discovery_unlocked, achievement_unlocked, mission_claimed, calendar_claimed, weekly_submit, competition_open, profile_open, name_set, purchase_blocked, ad_offer_shown. Each carries only name, timestamp, pid, session id, and the few numeric fields it needs (e.g. depth, score, duration_ms, item id) via a flat props object.
 - Client analytics is fire-and-forget: queue capped at 100, retry at most once, batch dropped on failure, no errors shown.
+
+## Piece 10: rewarded ads
+The scaffold stays off. No SDK, no account, no network call. An ad may only add an optional second daily attempt or a small coin bonus when the flag is on; the normal game never depends on it. Switching it on needs an AdMob account, an app id and ad unit ids, and costs nothing until ads serve.

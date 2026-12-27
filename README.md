@@ -169,3 +169,17 @@ Final numbers for this release (`upgrade/6-release`, ruleVersion 77):
 ## CI
 
 `.github/workflows/ci.yml` runs `npm ci`, `npm test` and `npm run build` on Node 24 for pushes and pull requests to `main`.
+
+## Rewarded ads (scaffold, off)
+`CONFIG.ads = { enabled: false, provider: null, slots: {} }`. With the flag off, `isAvailable()` is false, no SDK or script loads, no network call runs, and no UI shows an ad. `showRewarded(slot)` resolves `{ ok: false, reason: 'unavailable' }` and changes nothing.
+
+To switch it on you need an AdMob account, an AdMob app id, and an ad unit id per slot. Put the ids in the native config, set `provider` and `enabled: true`, then add the provider SDK. It costs nothing until ads actually serve.
+
+## Android (Capacitor)
+The `android/` project uses app id `com.chloeprince40.vein`, name `VEIN`, and web dir `dist/public`. Build the web bundle first:
+```
+npm run build
+npx cap sync android
+cd android && ./gradlew assembleDebug
+```
+A real Gradle build needs a JDK and an Android SDK. This machine has neither.

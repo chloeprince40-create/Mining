@@ -1802,6 +1802,17 @@ function handleCompetitionClick(e) {
   }
   if (t.closest('[data-comp-action="play-weekly"]')) {
     startWeeklyRun();
+    return;
+  }
+  if (t.closest('[data-comp-share]')) {
+    const w = (compState && compState.weekly) || {};
+    const local = w.local || {};
+    const score = (w.me && w.me.best != null) ? (Number(w.me.best) || 0) : (Number(local.best) || 0);
+    const depth = (w.me && Number.isFinite(Number(w.me.depth))) ? Number(w.me.depth) : (Number(local.depth) || 0);
+    if (score > 0) {
+      try { shareCard.shareCardResult({ mode: 'Weekly', depth, score, level: economy.getLevelInfo(S).level, name: S.name || '' }); } catch {}
+    }
+    return;
   }
 }
 
@@ -5682,6 +5693,28 @@ function boot() {
     }
   } catch {}
 
+  // Capacitor (Android) hooks: back button, pause/resume. No-op in browser.
+  try {
+    const C = window.Capacitor;
+    if (C && C.Plugins && C.Plugins.App) {
+      const App = C.Plugins.App;
+      App.addListener('backButton', () => {
+        try {
+          if (mode !== 'home') { goHome(); return; }
+          // on Home, confirm exit
+          if (confirm('Exit VEIN?')) { try { App.exitApp(); } catch {} }
+        } catch {}
+      });
+      App.addListener('appStateChange', ({ isActive }) => {
+        try {
+          if (!isActive) {
+            if (mode === 'play' && game && !game.paused) pauseGame();
+            try { audio.suspendAudio(); } catch {}
+          }
+        } catch {}
+      });
+    }
+  } catch {}
   // periodic countdown
   setInterval(updateCountdown, 30000);
   // Competition weekly countdown ticks every second while the screen is open.

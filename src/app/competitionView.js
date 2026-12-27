@@ -145,6 +145,7 @@ function weeklyPanel(data) {
     <div class="cmpSeed" data-comp-period>Period ${esc(period)} · seed ${esc(seed)}</div>
     <div class="cmpNote">One mine for every player this week. One best verified score per player per week; ties go to the earlier submission.</div>
     ${playBtn}
+    ${played ? `<button type="button" class="v-btn v-btn--secondary v-btn--block cmpPlayBtn" data-comp-share="1">${icon('share', 18) || ''}<span class="v-btn__label">Share week</span></button>` : ''}
   </div>`;
 
   let body = '';
