@@ -1522,10 +1522,7 @@ async function handleEvents(request, env) {
   const country = countryFromRequest(request);
   if (body.country !== undefined && !countryInput(body.country).ok) return err('BAD_COUNTRY', 400);
 
-  const topAllowed = new Set(['pid', 'events', 'country', 'sessionId', 'sid', 'session']);
-  for (const k of Object.keys(body)) {
-    if (!topAllowed.has(k)) return err('BAD_PARAMS', 400);
-  }
+  // Unknown top-level fields are ignored (stripped), not rejected.
 
   const sessionId = (typeof body.sessionId === 'string' && body.sessionId.length <= 80)
     ? body.sessionId
@@ -1536,10 +1533,7 @@ async function handleEvents(request, env) {
     if (!ev || typeof ev !== 'object' || Array.isArray(ev)) return err('BAD_EVENTS', 400);
     if (typeof ev.name !== 'string' || !EVENT_RE.test(ev.name)) return err('BAD_EVENTS', 400);
     if (!ALLOWED_EVENTS.has(ev.name)) continue;
-    const evAllowed = new Set(['name', 'ts', 'timestamp', 'time', 'sid', 'sessionId', 'session', 'props']);
-    for (const k of Object.keys(ev)) {
-      if (!evAllowed.has(k)) return err('BAD_EVENTS', 400);
-    }
+    // Unknown per-event fields are ignored (stripped), not rejected.
     let ts = Date.now();
     if (ev.ts !== undefined || ev.timestamp !== undefined || ev.time !== undefined) {
       const raw = ev.ts !== undefined ? ev.ts : (ev.timestamp !== undefined ? ev.timestamp : ev.time);

@@ -92,6 +92,8 @@ export function track(name, props) {
   } catch {}
 }
 
+export function flushPublic() { return flush(); }
+export { flush };
 export function pendingCount() {
   return queue.length;
 }
