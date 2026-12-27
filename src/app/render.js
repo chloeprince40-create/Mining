@@ -1,4 +1,6 @@
 
+import { CANVAS } from './tokens.js';
+
 function hexToRgb(h) {
   if (!h) return null;
   h = h.replace('#','');
@@ -288,10 +290,7 @@ export class Renderer {
       this.sprites.rubble = c;
     }
     // gems: juicy faceted jewels (distinct shapes + strong highlight)
-    const gemDefs = [
-      { fill: '#E4572E', light: '#ff8a6a', dark: '#a82f14', glow: 'rgba(255,120,90,0.55)', shape: 'ruby' },
-      { fill: '#2E86DE', light: '#7dc0ff', dark: '#145a9e', glow: 'rgba(90,170,255,0.55)', shape: 'sapphire' },
-    ];
+    const gemDefs = CANVAS.gemShades;
     for (let i = 0; i < 2; i++) {
       const c = off(Math.round(T * this.dpr), Math.round(T * this.dpr));
       const x = c.getContext('2d'); x.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
@@ -346,15 +345,15 @@ export class Renderer {
       rr(x, 3, T * 0.18, T * 0.32, T * 0.6, T * 0.36);
       x.fillStyle = '#1e3a2a';
       x.fill();
-      x.strokeStyle = '#2ECC71';
+      x.strokeStyle = CANVAS.highlight;
       x.lineWidth = 1.5;
       x.stroke();
       // charge level
       rr(x, 2, T * 0.22, T * 0.36, T * 0.52, T * 0.28);
-      x.fillStyle = '#2ECC71';
+      x.fillStyle = CANVAS.highlight;
       x.fill();
       // + terminal
-      x.fillStyle = '#2ECC71';
+      x.fillStyle = CANVAS.highlight;
       x.fillRect(T * 0.42, T * 0.2, T * 0.16, T * 0.14);
       x.fillStyle = '#fff';
       x.fillRect(T * 0.47, T * 0.22, T * 0.06, T * 0.1);
@@ -371,7 +370,7 @@ export class Renderer {
 
     this.sprites.speedPick = make((x) => {
       // lightning bolt
-      x.fillStyle = '#F5C518';
+      x.fillStyle = CANVAS.gold;
       x.strokeStyle = '#7a5a00';
       x.lineWidth = Math.max(1.5, T * 0.06);
       x.beginPath();
@@ -388,7 +387,7 @@ export class Renderer {
 
     this.sprites.shield = make((x) => {
       // shield shape
-      x.fillStyle = '#2E86DE';
+      x.fillStyle = CANVAS.crystal;
       x.strokeStyle = '#ffffff';
       x.lineWidth = Math.max(2, T * 0.07);
       x.beginPath();
@@ -422,15 +421,15 @@ export class Renderer {
       x.lineTo(T * 0.75, T * 0.2);
       x.stroke();
       // tips
-      x.fillStyle = '#ff6b5b';
+      x.fillStyle = CANVAS.danger;
       x.fillRect(T * 0.18, T * 0.12, T * 0.14, T * 0.14);
-      x.fillStyle = '#4fd1c5';
+      x.fillStyle = CANVAS.crystal;
       x.fillRect(T * 0.68, T * 0.12, T * 0.14, T * 0.14);
     });
 
     this.sprites.doubler = make((x) => {
       // diamond badge with x2
-      x.fillStyle = '#E4572E';
+      x.fillStyle = CANVAS.danger;
       x.strokeStyle = '#ffffff';
       x.lineWidth = Math.max(2, T * 0.07);
       x.beginPath();
@@ -458,13 +457,13 @@ export class Renderer {
       x.fill();
       x.stroke();
       // fuse
-      x.strokeStyle = '#f5c518';
+      x.strokeStyle = CANVAS.gold;
       x.lineWidth = Math.max(2, T * 0.08);
       x.beginPath();
       x.moveTo(T * 0.5, T * 0.28);
       x.quadraticCurveTo(T * 0.62, T * 0.12, T * 0.55, T * 0.06);
       x.stroke();
-      x.fillStyle = '#ff6b5b';
+      x.fillStyle = CANVAS.danger;
       x.beginPath();
       x.arc(T * 0.55, T * 0.06, T * 0.06, 0, Math.PI * 2);
             x.fill();
@@ -644,7 +643,7 @@ export class Renderer {
           vy: -32 - Math.random() * 44,
           life: 0.4,
           t: performance.now(),
-          color: ['#E4572E', '#2E86DE', '#F5C518', '#2ECC71'][color],
+          color: [CANVAS.danger, CANVAS.crystal, CANVAS.gold, CANVAS.highlight][color],
         });
       }
     }
@@ -679,7 +678,7 @@ export class Renderer {
           vy: Math.sin(a) * sp - 30,
           life: 0.4,
           t: now,
-          color: ['#ff8a3a', '#ffcf6a', '#fff', '#ff6b5b'][i % 4],
+          color: ['#ff8a3a', '#ffcf6a', '#fff', CANVAS.danger][i % 4],
         });
       }
     } catch {}
@@ -1524,7 +1523,7 @@ export class Renderer {
       const x = sp.col * T + T / 2;
       const y = sp.row * T + T / 2 - camY + rise;
       ctx.globalAlpha = alpha;
-      ctx.fillStyle = '#F5C518';
+      ctx.fillStyle = CANVAS.gold;
       ctx.font = 'bold 16px system-ui';
       ctx.textAlign = 'center';
       ctx.fillText('+' + sp.pts, x, y);
@@ -1668,7 +1667,7 @@ export class Renderer {
         ctx.strokeStyle = 'rgba(230,57,70,' + (0.6 + 0.3 * pulse) + ')';
         ctx.lineWidth = 3;
         ctx.strokeRect(x + 1, 0, T - 2, H);
-        ctx.fillStyle = '#ff6b5b';
+        ctx.fillStyle = CANVAS.danger;
         ctx.font = 'bold 18px system-ui';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'top';
@@ -1708,7 +1707,7 @@ export class Renderer {
         ctx.font = 'bold ' + Math.max(8, Math.floor(T * 0.28)) + 'px system-ui';
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
-        ctx.fillStyle = '#F5C518';
+        ctx.fillStyle = CANVAS.gold;
         ctx.fillText(code.slice(0, 2), bx + 2, by + Math.floor(badgeSize * 0.7) + 1);
       }
     }
@@ -1772,7 +1771,7 @@ export class Renderer {
       if (edgeH > 0) {
         // dark rock ceiling
         const rock = ctx.createLinearGradient(0, 0, 0, edgeH);
-        rock.addColorStop(0, '#1a1410');
+        rock.addColorStop(0, CANVAS.cave);
         rock.addColorStop(1, '#2a1e16');
         ctx.fillStyle = rock;
         ctx.fillRect(0, 0, W, edgeH);
@@ -2086,7 +2085,7 @@ export class Renderer {
       this.ctx.fillRect(0, bottomY - 4, W, 6);
       // glow
       this.ctx.globalAlpha = 0.25;
-      this.ctx.fillStyle = '#ff6b5b';
+      this.ctx.fillStyle = CANVAS.danger;
       this.ctx.fillRect(0, bottomY - this.T, W, this.T * 2);
       this.ctx.globalAlpha = 1;
     }
@@ -2271,7 +2270,7 @@ export class Renderer {
     // belt
     ctx.fillStyle = '#7a4a22';
     br(-m*0.56, m*0.38, m*1.12, m*0.14, 2);
-    ctx.fillStyle = '#F5C518';
+    ctx.fillStyle = CANVAS.gold;
     br(-m*0.1, m*0.36, m*0.2, m*0.18, 2);
     // arms
     const armSwing = digging ? Math.sin(digT * Math.PI) * (m * 0.35) : 0;

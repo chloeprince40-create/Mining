@@ -5,6 +5,8 @@ import { createState, step, simulate, encodeMoves, decodeMoves, hasLegalMove, cl
 import { getTile, T, kindOf } from '../engine/gen.js';
 import { COUNTRY_BY_CODE } from '../engine/countries.js';
 import * as store from './store.js';
+import * as economy from './economy.js';
+import * as components from './components.js';
 import * as net from './net.js';
 import { addPending, flushPending as flushPendingQueue } from './pending.js';
 import * as p2p from './p2p.js';
@@ -751,7 +753,7 @@ function refreshHome() {
   const chainEl = $('homeStatChain');
   if (chainEl) chainEl.textContent = 'x' + String(rec.bestChain || 0);
   const oreEl = $('homeOre');
-  if (oreEl) oreEl.textContent = 'Ore: ' + String(S.ore || 0);
+  if (oreEl) oreEl.textContent = 'Coins: ' + String(economy.getCoins(S));
   const streakBadge = $('homeStatStreak');
   if (streakBadge) streakBadge.innerHTML = (S.streak && S.streak.n > 0) ? (ui.icon('streak', 14) + ' ' + S.streak.n) : '';
   const triesCount = $('triesCount');
@@ -1871,10 +1873,10 @@ function applyMove(dir, auto = false) {
     const done = goals.updateGoalProgress(game.goal, game, ev);
     if (done && !game.goal.awarded) {
       game.goal.awarded = true;
-      S.ore = (S.ore || 0) + (game.goal.ore || goals.GOAL_REWARD);
+      economy.addCoins(S, game.goal.ore || goals.GOAL_REWARD, 'goal');
       persist();
-      try { ui.toast('Goal complete! +' + (game.goal.ore || goals.GOAL_REWARD) + ' ore'); } catch {}
-      try { renderer.notifyFloat('+' + (game.goal.ore || goals.GOAL_REWARD) + ' ore', game.state.row, game.state.col, '#f5c518', 1200); } catch {}
+      try { ui.toast('Goal complete! +' + (game.goal.ore || goals.GOAL_REWARD) + ' coins'); } catch {}
+      try { renderer.notifyFloat('+' + (game.goal.ore || goals.GOAL_REWARD) + ' coins', game.state.row, game.state.col, '#f3c66a', 1200); } catch {}
     }
     ui.setGoalLine(goals.goalLabel(game.goal), (game.goal.progress || 0) / Math.max(1, game.goal.target || 1));
   }
@@ -2129,9 +2131,9 @@ function onRunEnd() {
     const done = goals.updateGoalProgress(game.goal, game, []);
     if (done) {
       game.goal.awarded = true;
-      S.ore = (S.ore || 0) + (game.goal.ore || goals.GOAL_REWARD);
+      economy.addCoins(S, game.goal.ore || goals.GOAL_REWARD, 'goal');
       persist();
-      try { ui.toast('Goal complete! +' + (game.goal.ore || goals.GOAL_REWARD) + ' ore'); } catch {}
+      try { ui.toast('Goal complete! +' + (game.goal.ore || goals.GOAL_REWARD) + ' coins'); } catch {}
     }
   }
   if (renderer) renderer.rockFalls = [];
@@ -2512,7 +2514,7 @@ function renderDeadCard() {
   }
   if (oreEl) {
     if (!game.chase && game.goal && game.goal.awarded) {
-      oreEl.textContent = '+' + (game.goal.ore || goals.GOAL_REWARD) + ' ore';
+      oreEl.textContent = '+' + (game.goal.ore || goals.GOAL_REWARD) + ' coins';
       oreEl.style.display = '';
     } else {
       oreEl.textContent = '';
@@ -3235,9 +3237,9 @@ function openMinerPicker() {
       container.appendChild(mkRow(backCols.map(c=>({v:c})), (it)=>draft.backpackColor===it.v, (it)=>{ draft.backpackColor=it.v; }, (b,it)=>{ const sw=document.createElement('span'); sw.style.width='22px'; sw.style.height='22px'; sw.style.borderRadius='4px'; sw.style.background=it.v; sw.style.display='inline-block'; b.appendChild(sw); } ));
     }
     // Ore items
-    container.appendChild(mkLabel('Ore items (costs ore)'));
+    container.appendChild(mkLabel('Ore items (costs coins)'));
     const oreLabel = $('minerOre');
-    if (oreLabel) oreLabel.textContent = 'Ore: ' + (S.ore || 0);
+    if (oreLabel) oreLabel.textContent = 'Coins: ' + economy.getCoins(S);
     const oreGrid = document.createElement('div');
     oreGrid.className = 'mrow';
     for (const sk of ORE_OUTFITS) {
@@ -3252,7 +3254,7 @@ function openMinerPicker() {
       b.appendChild(sw);
       const lbl = document.createElement('span'); lbl.className = 'mname'; lbl.textContent = sk.name; b.appendChild(lbl);
       if (!owned) {
-        if (price > 0) { const pr = document.createElement('span'); pr.className = 'mprice'; pr.textContent = price + ' ore'; b.appendChild(pr); }
+        if (price > 0) { const pr = document.createElement('span'); pr.className = 'mprice'; pr.textContent = price + ' coins'; b.appendChild(pr); }
         const lock = document.createElement('span'); lock.className = 'mlock'; lock.innerHTML = ui.icon('lock', 10);
         b.appendChild(lock);
       } else if (selected) {
@@ -3261,8 +3263,8 @@ function openMinerPicker() {
       }
       b.addEventListener('click', () => {
         if (!(S.unlocks || []).includes(sk.id)) {
-          if ((S.ore || 0) < price) { try { ui.toast('Need ' + price + ' ore'); } catch {} ; return; }
-          S.ore = (S.ore || 0) - price;
+          if (economy.getCoins(S) < price) { try { ui.toast('Need ' + price + ' coins'); } catch {} ; return; }
+          economy.spendCoins(S, price, 'outfit');
           if (!S.unlocks) S.unlocks = [];
           S.unlocks.push(sk.id);
           persist();
@@ -3284,7 +3286,7 @@ function openMinerPicker() {
       b.appendChild(sw);
       const lbl = document.createElement('span'); lbl.className = 'mname'; lbl.textContent = pk.name; b.appendChild(lbl);
       if (!owned) {
-        if (price > 0) { const pr = document.createElement('span'); pr.className = 'mprice'; pr.textContent = price + ' ore'; b.appendChild(pr); }
+        if (price > 0) { const pr = document.createElement('span'); pr.className = 'mprice'; pr.textContent = price + ' coins'; b.appendChild(pr); }
         const lock = document.createElement('span'); lock.className = 'mlock'; lock.innerHTML = ui.icon('lock', 10);
         b.appendChild(lock);
       } else if (selected) {
@@ -3293,8 +3295,8 @@ function openMinerPicker() {
       }
       b.addEventListener('click', () => {
         if (!(S.unlocks || []).includes(pk.id)) {
-          if ((S.ore || 0) < price) { try { ui.toast('Need ' + price + ' ore'); } catch {} ; return; }
-          S.ore = (S.ore || 0) - price;
+          if (economy.getCoins(S) < price) { try { ui.toast('Need ' + price + ' coins'); } catch {} ; return; }
+          economy.spendCoins(S, price, 'outfit');
           if (!S.unlocks) S.unlocks = [];
           S.unlocks.push(pk.id);
           persist();
@@ -3600,7 +3602,18 @@ function resumeSavedRun() {
 
 function boot() {
   let qpLang = null;
-  try { qpLang = new URLSearchParams(location.search).get('lang'); } catch {}
+  try {
+    const qp = new URLSearchParams(location.search);
+    qpLang = qp.get('lang');
+    // Local kit preview (development only): /?kit=1 shows every VEIN 2.0 component.
+    if (qp.get('kit') === '1') {
+      const kp = document.getElementById('kitPreview');
+      if (kp) {
+        kp.hidden = false;
+        kp.innerHTML = components.previewShowcase();
+      }
+    }
+  } catch {}
   i18n.init(S.lang || qpLang || i18n.detectLang());
   S.lang = i18n.getLang();
   i18n.apply(document);

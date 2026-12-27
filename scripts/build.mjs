@@ -2,6 +2,7 @@ import { build } from 'esbuild';
 import { cpSync, mkdirSync, readFileSync, writeFileSync, rmSync, existsSync, renameSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
+import { tokensCss } from '../src/app/tokens.js';
 
 const root = process.cwd();
 const dist = join(root, 'dist');
@@ -45,6 +46,8 @@ renameSync(appTmp, join(dist, 'public', appHashed));
 let indexHtml = readFileSync(join(root, 'public', 'index.html'), 'utf8');
 indexHtml = indexHtml.split('./app.js').join('./' + appHashed);
 indexHtml = indexHtml.split('__APP_HASH__').join(appHash);
+// Inject the VEIN 2.0 design tokens (single source: src/app/tokens.js).
+indexHtml = indexHtml.replace('/*__VEIN_TOKENS__*/', () => tokensCss());
 writeFileSync(join(dist, 'public', 'index.html'), indexHtml);
 
 // copy public assets

@@ -1,4 +1,7 @@
 // Local storage. One key: vein:v1. Always safe on empty or corrupt data.
+// Save version 2 adds the VEIN 2.0 economy block; old saves keep all data.
+import * as economy from './economy.js';
+
 const KEY = 'vein:v1';
 const MAX_DAYS = 30;
 
@@ -21,6 +24,7 @@ function uuid() {
 
 function defaults() {
   return {
+    saveVersion: economy.SAVE_VERSION,
     pid: uuid(),
     country: null,
     lang: null,
@@ -41,7 +45,14 @@ function defaults() {
     eventBestDepth: 0,
     colors: { skin: '#f2d6b3', suit: '#4a74b8', suitDark: '#24457a', helmet: '#ffe06a', helmetDark: '#e0a800', lamp: '#fff9d6', lampCore: '#ffde5c', hatStyle: 'hardhat', pickaxe: 'iron' },
     ore: 0,
+    economy: economy.defaultEconomy(),
   };
+}
+
+// Versioned migration. Old saves (no saveVersion, no economy) are upgraded in place.
+// Scores, best runs, settings, customisation and daily state are kept untouched.
+export function migrate(raw) {
+  return sanitize(raw);
 }
 
 function sanitize(raw) {
@@ -131,6 +142,10 @@ function sanitize(raw) {
       bestChain: Number(raw.chaseRecord.bestChain) || 0,
     };
   }
+  // VEIN 2.0 economy migration: an old save has no economy block. Old ore becomes coins once.
+  out.saveVersion = economy.SAVE_VERSION;
+  out.economy = economy.migrateEconomy(raw);
+  out.ore = out.economy.coins;
   if (raw.colors && typeof raw.colors === 'object') {
     const c = raw.colors;
     const hex = (v, fb) => (typeof v === 'string' && /^#[0-9a-f]{3,6}$/i.test(v)) ? v : fb;
