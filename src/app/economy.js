@@ -6,8 +6,10 @@ export const SAVE_VERSION = 2;
 export const CURRENCIES = Object.freeze({ COINS: 'coins', CRYSTALS: 'crystals', XP: 'xp' });
 
 // XP thresholds are defined here only. Total XP to finish level L is the sum of xpToNextLevel(1..L).
-export const XP_BASE = 100;
-export const XP_STEP = 60;
+// Piece 7 curve: 80 + 12 per level (level 1 needs 80, level 10 needs 188, level 25 needs 368).
+// The old 100 + 60 curve stalled after level 10; this one keeps every level reachable.
+export const XP_BASE = 80;
+export const XP_STEP = 12;
 export const MAX_LEVEL = 999;
 export const MAX_HISTORY = 200;
 export const MAX_AMOUNT = 1000000000;
@@ -43,7 +45,7 @@ export function totalXpForLevel(level) {
 }
 
 export function defaultEconomy() {
-  return { coins: 0, crystals: 0, xp: 0, level: 1, tx: [] };
+  return { coins: 0, crystals: 0, xp: 0, level: 1, tx: [], earned: { coins: 0, xp: 0 } };
 }
 
 function cleanInt(v, fallback = 0) {
@@ -59,6 +61,9 @@ export function sanitizeEconomy(raw) {
   out.crystals = Math.max(0, cleanInt(raw.crystals));
   out.xp = Math.max(0, cleanInt(raw.xp));
   out.level = levelFromXp(out.xp).level;
+  const hasEarned = !!(raw.earned && typeof raw.earned === 'object');
+  let derivedCoins = 0;
+  let derivedXp = 0;
   if (Array.isArray(raw.tx)) {
     const seen = new Set();
     for (const item of raw.tx) {
@@ -68,6 +73,10 @@ export function sanitizeEconomy(raw) {
       const amount = cleanInt(item.amount);
       if (!Number.isFinite(amount) || amount === 0) continue;
       seen.add(item.id);
+      if (!hasEarned && amount > 0) {
+        if (item.kind === CURRENCIES.COINS) derivedCoins += amount;
+        else if (item.kind === CURRENCIES.XP) derivedXp += amount;
+      }
       out.tx.push({
         id: item.id,
         kind: item.kind,
@@ -79,6 +88,11 @@ export function sanitizeEconomy(raw) {
     }
     if (out.tx.length > MAX_HISTORY) out.tx = out.tx.slice(-MAX_HISTORY);
   }
+  // Lifetime counters for coins and XP earned (achievements need them).
+  // Old saves without the block start from the positive history still kept.
+  out.earned = hasEarned
+    ? { coins: Math.max(0, cleanInt(raw.earned.coins)), xp: Math.max(0, cleanInt(raw.earned.xp)) }
+    : { coins: Math.max(0, derivedCoins), xp: Math.max(0, derivedXp) };
   return out;
 }
 
@@ -116,9 +130,12 @@ export function ensureEconomy(state) {
     state.economy = migrateEconomy(state);
   } else {
     if (!Array.isArray(state.economy.tx)) state.economy.tx = [];
+    if (!state.economy.earned || typeof state.economy.earned !== 'object') state.economy.earned = { coins: 0, xp: 0 };
     for (const k of ['coins', 'crystals', 'xp', 'level']) {
       if (!Number.isFinite(Number(state.economy[k]))) state.economy[k] = k === 'level' ? 1 : 0;
     }
+    if (!Number.isFinite(Number(state.economy.earned.coins))) state.economy.earned.coins = 0;
+    if (!Number.isFinite(Number(state.economy.earned.xp))) state.economy.earned.xp = 0;
   }
   return state.economy;
 }
@@ -173,6 +190,7 @@ export function applyTransaction(state, tx) {
     const next = Math.max(0, (eco.xp | 0) + amount);
     eco.xp = next;
     eco.level = levelFromXp(next).level;
+    if (amount > 0) eco.earned.xp += amount;
     balance = next;
   } else {
     const cur = Math.max(0, eco[kind] | 0);
@@ -180,6 +198,7 @@ export function applyTransaction(state, tx) {
     // Never allow a negative balance.
     if (next < 0) return { ok: false, error: 'insufficient', balance: cur };
     eco[kind] = next;
+    if (kind === CURRENCIES.COINS && amount > 0) eco.earned.coins += amount;
     balance = next;
   }
 

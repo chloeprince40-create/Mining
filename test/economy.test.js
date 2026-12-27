@@ -82,22 +82,30 @@ test('economy: grantReward is idempotent per bundle id', () => {
 
 test('economy: XP thresholds are central and level follows total XP', () => {
   const s = newState();
-  assert.equal(economy.xpToNextLevel(1), 100);
-  assert.equal(economy.xpToNextLevel(2), 160);
+  // Piece 7 curve: 80 + 12 per level (level 1 = 80, level 2 = 92, level 10 = 188).
+  assert.equal(economy.xpToNextLevel(1), 80);
+  assert.equal(economy.xpToNextLevel(2), 92);
+  assert.equal(economy.xpToNextLevel(10), 188);
   assert.equal(economy.levelFromXp(0).level, 1);
-  assert.equal(economy.levelFromXp(99).level, 1);
-  assert.equal(economy.levelFromXp(100).level, 2);
-  assert.equal(economy.levelFromXp(259).level, 2);
-  assert.equal(economy.levelFromXp(260).level, 3);
-  economy.addXp(s, 100, 'dig');
+  assert.equal(economy.levelFromXp(79).level, 1);
+  assert.equal(economy.levelFromXp(80).level, 2);
+  assert.equal(economy.levelFromXp(171).level, 2);
+  assert.equal(economy.levelFromXp(172).level, 3);
+  economy.addXp(s, 80, 'dig');
   assert.equal(economy.getLevelInfo(s).level, 2);
   assert.equal(s.economy.level, 2);
-  economy.addXp(s, 160, 'dig');
+  economy.addXp(s, 92, 'dig');
   assert.equal(economy.getLevelInfo(s).level, 3);
-  assert.equal(economy.totalXpForLevel(3), 260);
+  assert.equal(economy.totalXpForLevel(3), 172);
   const hist = economy.getHistory(s).at(-1);
   assert.equal(hist.kind, 'xp');
-  assert.equal(hist.balance, 260);
+  assert.equal(hist.balance, 172);
+  // Lifetime counters grow on positive grants only.
+  assert.equal(s.economy.earned.xp, 172);
+  economy.addCoins(s, 55, 'dig');
+  assert.equal(s.economy.earned.coins, 55);
+  economy.spendCoins(s, 20, 'buy');
+  assert.equal(s.economy.earned.coins, 55);
 });
 
 test('economy: old save migrates to version 2 and keeps all old data', () => {

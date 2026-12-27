@@ -20,6 +20,9 @@ import * as collectionView from './collectionView.js';
 import * as competitionView from './competitionView.js';
 import * as weeklyRewards from './weeklyRewards.js';
 import * as weekly from '../engine/weekly.js';
+import * as achievements from '../engine/achievements.js';
+import * as profileStatsMod from './profileStats.js';
+import * as profileView from './profileView.js';
 import * as net from './net.js';
 import { addPending, flushPending as flushPendingQueue } from './pending.js';
 import * as p2p from './p2p.js';
@@ -87,10 +90,17 @@ const compState = {
   weekly: { status: 'idle', period: null, seed: '', offset: 0, end: 0, entries: [], me: null, total: 0 },
 };
 let competitionSeq = 0;
+// VEIN 2.0 Profile and Achievements state.
+let profileEditing = false;
+let profileEditError = '';
+let achievementsReturn = 'home';
+let lastLevel = 0;
+let levelBannerTimer = null;
+let achievementBannerTimer = null;
 
 function grantMissionReward(prefix, reward, reason) {
   const res = economy.grantReward(S, reward, reason, prefix);
-  if (res && res.ok) { try { economy.payLevelRewards(S); } catch {} }
+  if (res && res.ok) { payLevelsAndNotify(); }
   return res;
 }
 
@@ -126,8 +136,101 @@ function ensureDiscoveries() {
 
 function grantDiscoveryReward(prefix, reward, reason) {
   const res = economy.grantReward(S, reward, reason, prefix);
-  if (res && res.ok) { try { economy.payLevelRewards(S); } catch {} }
+  if (res && res.ok) { payLevelsAndNotify(); }
   return res;
+}
+
+// VEIN 2.0 Achievements: unlock from real counters, pay once (prefix
+// achievement:<id>), non-blocking banner, never interrupts a run.
+function ensureAchievements() {
+  if (!S.achievements || typeof S.achievements !== 'object') S.achievements = achievements.defaultAchievements();
+  else if (!S.achievements.unlocked || typeof S.achievements.unlocked !== 'object' || !S.achievements.stats || typeof S.achievements.stats !== 'object') {
+    S.achievements = achievements.sanitizeAchievements(S.achievements);
+  }
+  return S.achievements;
+}
+
+function ensureJoined() {
+  if (!S.joined || !/^\d{4}-\d{2}-\d{2}$/.test(String(S.joined))) S.joined = todayUtc();
+}
+
+function grantAchievementReward(prefix, reward, reason) {
+  const res = economy.grantReward(S, reward, reason, prefix);
+  if (res && res.ok) { payLevelsAndNotify(); }
+  return res;
+}
+
+function nextRewardText(level) {
+  const rw = economy.levelRewardFor(level);
+  return `+${rw.coins} coins${rw.crystals ? ' + 1 crystal' : ''}`;
+}
+
+function showLevelBanner(level) {
+  const el = $('levelBanner');
+  if (!el) return;
+  const next = level + 1;
+  el.innerHTML = `<span class="lvlBannerBadge">Lv ${level}</span><span class="lvlBannerText"><strong>Level up!</strong> Next: Level ${next} · ${escCol(nextRewardText(next))}</span>`;
+  el.className = 'lvlBanner show';
+  if (levelBannerTimer) clearTimeout(levelBannerTimer);
+  levelBannerTimer = setTimeout(() => { el.className = 'lvlBanner'; el.innerHTML = ''; }, 2400);
+  try { if (!S.mute) audio.soundBank(); } catch {}
+  try { if (S.vibe !== false) haptic(haptics.chainPattern()); } catch {}
+}
+
+// The only level payment path stays economy.payLevelRewards (stable ids
+// level:<n>). This wrapper pays once, then shows a brief banner if the level
+// went up. It never pays a level reward twice.
+function payLevelsAndNotify() {
+  let after = lastLevel || 1;
+  try {
+    economy.payLevelRewards(S);
+    after = economy.getLevelInfo(S).level;
+    if (!lastLevel) lastLevel = after;
+    else if (after > lastLevel) { lastLevel = after; showLevelBanner(after); }
+  } catch {}
+  return after;
+}
+
+function showAchievementBanner(defs) {
+  const el = $('achievementBanner');
+  if (!el || !defs || !defs.length) return;
+  const first = defs[0];
+  const label = defs.length > 1 ? `${defs.length} achievements unlocked` : 'Achievement unlocked';
+  const reward = first.reward || {};
+  el.innerHTML = `<span class="achBannerIcon">${ui.icon(first.icon || 'achievements', 20)}</span><span class="achBannerText"><span class="achBannerLabel">${escCol(label)}</span><span class="achBannerName">${escCol(first.name)}${defs.length > 1 ? ` +${defs.length - 1}` : ''}</span></span><span class="achBannerReward">${reward.coins ? `+${reward.coins} coins` : ''}</span>`;
+  el.className = 'achBanner show';
+  if (achievementBannerTimer) clearTimeout(achievementBannerTimer);
+  achievementBannerTimer = setTimeout(() => { el.className = 'achBanner'; el.innerHTML = ''; }, 2100);
+  try { if (!S.mute) audio.soundGem(0, 5); } catch {}
+  try { if (S.vibe !== false) haptic(haptics.chainPattern()); } catch {}
+}
+
+// Evaluate every achievement against the real save counters. Two passes cover
+// an achievement reward that pushes XP into a new level achievement.
+function evaluateAchievements() {
+  try {
+    const ach = ensureAchievements();
+    const unlockedIds = [];
+    for (let pass = 0; pass < 2; pass++) {
+      const lvl = economy.getLevelInfo(S).level;
+      const counters = achievements.achievementCounters(S, lvl);
+      const res = achievements.applyAchievements(ach, counters, todayUtc(), grantAchievementReward);
+      if (res && res.unlocked && res.unlocked.length) {
+        for (const id of res.unlocked) unlockedIds.push(id);
+        try { persist(); } catch {}
+      }
+      if (!res || !res.unlocked || !res.unlocked.length) break;
+      if (economy.getLevelInfo(S).level <= lvl) break;
+    }
+    if (unlockedIds.length) {
+      const defs = unlockedIds.map((id) => achievements.ACHIEVEMENT_BY_ID[id]).filter(Boolean);
+      showAchievementBanner(defs);
+      if (mode === 'profile') renderProfile();
+      else if (mode === 'achievements') renderAchievements();
+      else if (mode === 'home') refreshHome();
+    }
+    return unlockedIds;
+  } catch { return []; }
 }
 
 const escCol = (v) => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -179,6 +282,9 @@ function discoveryEvent(ev) {
       if (mode === 'collection') renderCollection();
       else if (mode === 'home') refreshHome();
     }
+    // Achievements read the same real counters. Separate prefix and table:
+    // a discovery reward and an achievement reward never share a tx id.
+    evaluateAchievements();
     return res;
   } catch { return null; }
 }
@@ -197,6 +303,138 @@ function initDiscoveriesOnBoot() {
     try { persist(); } catch {}
     if (res && res.unlocked && res.unlocked.length) queueDiscoveryReveals(res.unlocked);
   } catch {}
+}
+
+// VEIN 2.0 Profile screen: name, level and XP, join date, honest stats.
+function profileScreenData() {
+  const stats = profileStatsMod.profileStats(S);
+  const lvl = stats.level;
+  const next = lvl.level + 1;
+  return {
+    name: S.name || 'Miner',
+    hasName: !!S.name,
+    joined: S.joined || '',
+    country: S.country || '',
+    coins: economy.getCoins(S),
+    crystals: economy.getCrystals(S),
+    level: { ...lvl, xp: economy.getBalance(S, 'xp') },
+    nextReward: economy.levelRewardFor(next),
+    stats,
+    editing: profileEditing,
+    editError: profileEditError,
+  };
+}
+
+function renderProfile() {
+  const el = $('profile');
+  if (!el) return;
+  const keep = el.scrollTop;
+  el.innerHTML = profileView.profileHtml(profileScreenData());
+  try { el.scrollTop = keep; } catch {}
+  if (profileEditing) {
+    const inp = $('profileNameInput');
+    if (inp) {
+      inp.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); saveProfileName(); }
+        else if (e.key === 'Escape') { e.preventDefault(); profileEditing = false; profileEditError = ''; renderProfile(); }
+      });
+    }
+  }
+}
+
+function openProfile() {
+  mode = 'profile';
+  profileEditing = false;
+  profileEditError = '';
+  closeSettings();
+  hideExpeditionUi();
+  if (game) { stopRunTimers(); stopLoop(); game = null; }
+  const hudEl = document.querySelector('.hud'); if (hudEl) hudEl.style.display = 'none';
+  const chainEl = document.querySelector('.chainBarWrap'); if (chainEl) chainEl.style.display = 'none';
+  const lrb = $('legendRunBtn'); if (lrb) lrb.style.display = 'none';
+  hideBottomNav();
+  renderProfile();
+  ui.showScreen('profile');
+}
+
+function saveProfileName() {
+  const inp = $('profileNameInput');
+  const clean = profileStatsMod.sanitizePlayerName(inp ? inp.value : '');
+  if (!clean) {
+    profileEditError = 'Name must be 2-16 characters. Use letters, numbers, spaces, _ - . only. No HTML.';
+    renderProfile();
+    const again = $('profileNameInput');
+    if (again) again.focus();
+    return;
+  }
+  S.name = clean;
+  profileEditing = false;
+  profileEditError = '';
+  persist();
+  renderProfile();
+  try { ui.toast('Name saved'); } catch {}
+}
+
+function handleProfileClick(e) {
+  const back = e.target && e.target.closest ? e.target.closest('#profileBack') : null;
+  if (back) { goHome(); return; }
+  const t = e.target && e.target.closest ? e.target.closest('[data-prof-action]') : null;
+  if (!t) return;
+  const act = t.getAttribute('data-prof-action');
+  if (act === 'edit-name') {
+    profileEditing = true;
+    profileEditError = '';
+    renderProfile();
+    const inp = $('profileNameInput');
+    if (inp) { inp.focus(); try { inp.select(); } catch {} }
+  } else if (act === 'cancel-name') {
+    profileEditing = false;
+    profileEditError = '';
+    renderProfile();
+  } else if (act === 'save-name') {
+    saveProfileName();
+  } else if (act === 'open-achievements') {
+    openAchievements('profile');
+  } else if (act === 'open-miner') {
+    openMinerPicker();
+  }
+}
+
+// VEIN 2.0 Achievements screen: grouped by category, unlocked first.
+function renderAchievements() {
+  const el = $('achievements');
+  if (!el) return;
+  const keep = el.scrollTop;
+  const data = profileStatsMod.achievementViewData(S);
+  el.innerHTML = profileView.achievementsHtml({
+    groups: data.groups,
+    unlockedCount: data.unlockedCount,
+    total: data.total,
+    coins: economy.getCoins(S),
+    crystals: economy.getCrystals(S),
+  });
+  try { el.scrollTop = keep; } catch {}
+}
+
+function openAchievements(from) {
+  achievementsReturn = from === 'profile' ? 'profile' : 'home';
+  mode = 'achievements';
+  closeSettings();
+  hideExpeditionUi();
+  if (game) { stopRunTimers(); stopLoop(); game = null; }
+  const hudEl = document.querySelector('.hud'); if (hudEl) hudEl.style.display = 'none';
+  const chainEl = document.querySelector('.chainBarWrap'); if (chainEl) chainEl.style.display = 'none';
+  const lrb = $('legendRunBtn'); if (lrb) lrb.style.display = 'none';
+  hideBottomNav();
+  renderAchievements();
+  ui.showScreen('achievements');
+}
+
+function handleAchievementsClick(e) {
+  const back = e.target && e.target.closest ? e.target.closest('#achievementsBack') : null;
+  if (!back) return;
+  if (achievementsReturn === 'profile') openProfile();
+  else goHome();
 }
 
 function hideBottomNav() {
@@ -1120,6 +1358,13 @@ function refreshHome() {
   const dc = ensureDiscoveries();
   const colStatus = $('homeCollectionStatus');
   if (colStatus) colStatus.textContent = discoveries.foundCount(dc) + ' / ' + discoveries.DISCOVERY_TOTAL + ' found';
+  const ach = ensureAchievements();
+  const achStatus = $('homeAchievementsStatus');
+  if (achStatus) {
+    let n = 0;
+    for (const def of achievements.ACHIEVEMENTS) if (ach.unlocked && ach.unlocked[def.id]) n += 1;
+    achStatus.textContent = n + ' / ' + achievements.ACHIEVEMENT_TOTAL + ' unlocked';
+  }
   updateCountdown();
   if (mode === 'home') showBottomNav('home');
 }
@@ -1179,7 +1424,10 @@ function claimMissionById(id) {
   const ms = syncMissions();
   const res = missions.claimMission(ms, id, grantMissionReward);
   if (res.ok) {
+    // Honest lifetime counter for the Mission Runner achievement.
+    achievements.bumpAchievementStat(ensureAchievements(), 'missionsClaimed', 1);
     persist();
+    evaluateAchievements();
     showMissionsPop(rewardPopText(res.reward));
     renderMissions();
     try { ui.toast('Reward claimed'); } catch {}
@@ -1307,8 +1555,9 @@ function handleWorkshopClick(e) {
         renderWorkshop();
         return;
       }
-      try { economy.payLevelRewards(S); } catch {}
+      payLevelsAndNotify();
       persist();
+      evaluateAchievements();
       // Re-render in place (scroll kept): the bought card shows its new level
       // and every other card updates its price style for the new balance.
       // Then the confirm float appears over the screen.
@@ -1874,7 +2123,7 @@ function newExpeditionSeed() {
 
 function grantExpeditionReward(prefix, reward, reason) {
   const res = economy.grantReward(S, reward, reason, prefix);
-  if (res && res.ok) { try { economy.payLevelRewards(S); } catch {} }
+  if (res && res.ok) { payLevelsAndNotify(); }
   return res;
 }
 
@@ -3451,8 +3700,9 @@ function onRunEnd() {
       energy: Math.max(0, Math.floor(Number(game.state.energy) || 0)),
     });
   }
-  try { economy.payLevelRewards(S); } catch {}
+  payLevelsAndNotify();
   persist();
+  evaluateAchievements();
   const showDead = () => {
     stopLoop();
     ui.showScreen('dead');
@@ -3664,6 +3914,7 @@ function renderRoomStandings() {
     if (selfScore > (friend.score || 0)) S.record.vsWins = (S.record.vsWins || 0) + 1;
     else if ((friend.score || 0) > selfScore) S.record.vsLosses = (S.record.vsLosses || 0) + 1;
     persist();
+    evaluateAchievements();
   }
 }
 
@@ -3910,8 +4161,11 @@ async function submitWeeklyRun(g) {
       if (Number.isInteger(res.rank) && res.rank > 0) S.weekly.rank = res.rank;
       // Rewards paid through the economy layer with stable per-period tx ids.
       const rw = weeklyRewards.claimWeeklyRewards(S, period, res.rank);
-      try { economy.payLevelRewards(S); } catch {}
+      // Each verified weekly submit counts once for the Weekly Regular achievement.
+      achievements.bumpAchievementStat(ensureAchievements(), 'weeklyPlays', 1);
+      payLevelsAndNotify();
       persist();
+      evaluateAchievements();
       g.weeklyResult = res;
       const bits = ['Verified: ' + (Number(res.score) || 0)];
       if (res.improved === false && (Number(res.best) || 0) > 0) bits.push('best ' + res.best);
@@ -3935,6 +4189,7 @@ function updateStreak(date) {
   if (diff === 1) S.streak.n = (S.streak.n || 0) + 1;
   else if (diff === null || diff > 1) S.streak.n = 1;
   S.streak.last = date;
+  try { achievements.bumpAchievementStat(ensureAchievements(), 'bestStreak', S.streak.n || 0); evaluateAchievements(); } catch {}
   persist();
   ui.setStreak(S.streak.n);
 }
@@ -5221,6 +5476,12 @@ function boot() {
   if (competitionEl) competitionEl.addEventListener('click', handleCompetitionClick);
   bindClick('homeWorkshopBtn', openWorkshop);
   bindClick('homeCollectionBtn', openCollection);
+  bindClick('homeLevelBadge', openProfile);
+  bindClick('homeAchievementsBtn', () => openAchievements('home'));
+  const profileEl = $('profile');
+  if (profileEl) profileEl.addEventListener('click', handleProfileClick);
+  const achievementsEl = $('achievements');
+  if (achievementsEl) achievementsEl.addEventListener('click', handleAchievementsClick);
   bindClick('expPauseBtn', () => { try { pauseGame(); } catch {} });
   bindClick('expLeft', () => { applyMove(0); });
   bindClick('expDown', () => { applyMove(2); });
@@ -5296,7 +5557,10 @@ function boot() {
     if (!S.dailyGoal || S.dailyGoal.date !== todayUtc()) S.dailyGoal = { items: 0, date: todayUtc() };
   }
 
+  ensureJoined();
+  lastLevel = economy.getLevelInfo(S).level;
   initDiscoveriesOnBoot();
+  evaluateAchievements();
   // resume run
   resumeSavedRun();
   // Expedition has its own resume: same level, same moves, same rewards.

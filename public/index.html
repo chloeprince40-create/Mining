@@ -925,6 +925,105 @@ html,body{background:var(--v-bg);color:var(--v-text);font-family:var(--v-font-bo
 }
 @media (prefers-reduced-motion:reduce){.cmpTab:active{transform:none}}
 </style>
+<style id="vein2Profile">
+/* VEIN 2.0 profile, achievements and brief unlock/level banners. Kit and tokens only. */
+.homeLevelBadge{font-family:var(--v-font-head);cursor:pointer;-webkit-tap-highlight-color:transparent;min-height:32px}
+.homeLevelBadge:active{transform:scale(.96)}
+.homeLevelBadge:focus-visible{outline:3px solid var(--v-primary-bright);outline-offset:2px}
+.profWrap,.achWrap{width:100%;max-width:480px;margin:0 auto;display:flex;flex-direction:column;gap:12px;padding:0 0 32px;min-width:0;color:var(--v-text);font-family:var(--v-font-body)}
+.profHead,.achHead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;width:100%;min-width:0;padding-top:4px}
+.profHeadText,.achHeadText{flex:1 1 auto;min-width:0}
+.profTitle,.achTitle{font-family:var(--v-font-head);font-size:24px;font-weight:900;letter-spacing:1px;line-height:1.05;color:var(--v-text)}
+.profSub,.achSub{font-size:12px;font-weight:700;color:var(--v-text-2);margin-top:2px;overflow-wrap:anywhere}
+.profBalances,.achBalances{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.profCard,.achSummary{display:flex;flex-direction:column;gap:10px;width:100%;min-width:0;padding:14px 16px;border-radius:var(--v-radius-card);background:linear-gradient(180deg,var(--v-surface-raised),var(--v-surface));border:1px solid var(--v-border);box-shadow:var(--shadow)}
+.profIdentity{display:flex;align-items:flex-start;gap:12px;min-width:0}
+.profBadge{display:inline-flex;align-items:center;justify-content:center;min-width:60px;min-height:60px;padding:6px 10px;border-radius:16px;background:var(--v-surface);border:2px solid var(--v-gold);color:var(--v-gold);font-family:var(--v-font-head);font-size:20px;font-weight:900;letter-spacing:.5px;font-variant-numeric:tabular-nums;flex-shrink:0}
+.profIdentityText{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+.profNameRow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.profName{font-family:var(--v-font-head);font-size:22px;font-weight:900;line-height:1.1;overflow-wrap:anywhere;min-width:0}
+.profEditBtn{min-height:48px!important}
+.profNameEdit{display:flex;flex-direction:column;gap:8px;width:100%;min-width:0}
+.profLabel{font-size:12px;font-weight:700;color:var(--v-text-2);overflow-wrap:anywhere}
+.profNameInput{width:100%;min-height:48px;padding:10px 12px;border-radius:12px;background:var(--v-bg-deep);border:1px solid var(--v-border);color:var(--v-text);font-family:var(--v-font-body);font-size:16px;font-weight:700}
+.profNameInput:focus-visible{outline:3px solid var(--v-primary-bright);outline-offset:2px}
+.profNameActions{display:flex;gap:8px;flex-wrap:wrap}
+.profNameActions .v-btn{min-height:48px}
+.profNameError{font-size:12px;font-weight:700;color:var(--v-danger);overflow-wrap:anywhere}
+.profMeta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;font-weight:700;color:var(--v-text-2);min-width:0}
+.profFlag{width:22px;height:15px;border-radius:3px;border:1px solid var(--v-border);object-fit:cover;flex-shrink:0}
+.profMetaDot{color:var(--v-text-2)}
+.profCardHead{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;min-width:0}
+.profCardTitle{font-family:var(--v-font-head);font-size:18px;font-weight:800;color:var(--v-text)}
+.profCardMeta{font-size:12px;font-weight:700;color:var(--v-text-2);font-variant-numeric:tabular-nums}
+.profNote{font-size:12px;font-weight:700;color:var(--v-text-2);overflow-wrap:anywhere}
+.profStats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%}
+.profStat{display:flex;flex-direction:column;gap:2px;min-width:0;padding:10px 12px;border-radius:12px;background:var(--v-bg-deep);border:1px solid var(--v-border)}
+.profStatLabel{font-size:11px;font-weight:700;color:var(--v-text-2);text-transform:uppercase;letter-spacing:.4px;overflow-wrap:anywhere}
+.profStatValue{font-family:var(--v-font-head);font-size:20px;font-weight:900;color:var(--v-text);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.profStatSub{font-size:11px;font-weight:700;color:var(--v-text-2);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.profLink{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:8px 4px;border:0;border-top:1px solid var(--v-border);background:transparent;color:var(--v-text);font-family:var(--v-font-body);text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.profLink:first-child{border-top:0}
+.profLink:active{transform:scale(.99)}
+.profLink:focus-visible{outline:3px solid var(--v-primary-bright);outline-offset:2px;border-radius:8px}
+.profLinkIcon{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:12px;background:var(--v-surface);border:1px solid var(--v-border);color:var(--v-primary-bright);flex-shrink:0}
+.profLinkText{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.profLinkTitle{font-size:14px;font-weight:800;overflow-wrap:anywhere}
+.profLinkSub{font-size:12px;font-weight:600;color:var(--v-text-2);overflow-wrap:anywhere}
+.profLinkChevron{font-size:20px;font-weight:900;color:var(--v-text-2);flex-shrink:0}
+.achNote{font-size:12px;font-weight:600;color:var(--v-text-2);line-height:1.45;overflow-wrap:anywhere}
+.achLegend{display:flex;gap:6px;flex-wrap:wrap}
+.achGroup{display:flex;flex-direction:column;gap:8px;width:100%;min-width:0}
+.achGroupHead{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.achGroupTitle{font-family:var(--v-font-head);font-size:18px;font-weight:800;color:var(--v-text)}
+.achGroupMeta{font-size:12px;font-weight:700;color:var(--v-text-2);font-variant-numeric:tabular-nums}
+.achGrid{display:flex;flex-direction:column;gap:8px;width:100%}
+.achCard{display:flex;flex-direction:column;gap:8px;width:100%;min-width:0;padding:12px;border-radius:var(--v-radius-card);background:var(--v-surface);border:1px solid var(--v-border);opacity:.92}
+.achCard.is-unlocked{border-color:var(--v-primary);background:linear-gradient(180deg,var(--v-surface-raised),var(--v-surface));opacity:1}
+.achCard.t-gold.is-unlocked{border-color:var(--v-gold)}
+.achCardHead{display:flex;align-items:flex-start;gap:10px;min-width:0}
+.achIcon{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:12px;background:var(--v-bg-deep);border:1px solid var(--v-border);color:var(--v-text-2);flex-shrink:0}
+.achCard.is-unlocked .achIcon{color:var(--v-primary-bright);border-color:var(--v-primary)}
+.achCard.t-gold.is-unlocked .achIcon{color:var(--v-gold);border-color:var(--v-gold)}
+.achText{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.achNameRow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.achName{font-size:14px;font-weight:800;color:var(--v-text);overflow-wrap:anywhere}
+.achTier{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:900;letter-spacing:.4px;text-transform:uppercase;border:1px solid transparent}
+.achTier.t-bronze{color:var(--v-legendary);background:rgba(243,198,106,.08);border-color:var(--v-legendary)}
+.achTier.t-silver{color:var(--v-text);background:var(--v-surface-raised);border-color:var(--v-text-2)}
+.achTier.t-gold{color:var(--v-gold);background:rgba(243,198,106,.12);border-color:var(--v-gold)}
+.achLine{font-size:12px;font-weight:600;color:var(--v-text-2);line-height:1.35;overflow-wrap:anywhere}
+.achStatus{font-size:11px;font-weight:800;color:var(--v-text-2);font-variant-numeric:tabular-nums;white-space:nowrap;flex-shrink:0}
+.achBadgeUnlocked{display:inline-flex;align-items:center;gap:3px;background:var(--v-primary);color:var(--v-bg-deep);font-size:10px;font-weight:900;white-space:nowrap;flex-shrink:0}
+.achCardFoot{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.achRewards{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.achRewardBit{display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:999px;background:var(--v-bg-deep);border:1px solid var(--v-border);color:var(--v-text);font-size:11px;font-weight:800;font-variant-numeric:tabular-nums}
+.achRewardBit--crystal{color:var(--v-crystal)}
+.achProgressText{font-size:11px;font-weight:800;color:var(--v-text-2);font-variant-numeric:tabular-nums}
+.achBanner{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 8px);transform:translateX(-50%) translateY(-12px);z-index:135;display:flex;align-items:center;gap:8px;max-width:calc(100vw - 24px);padding:8px 12px;border-radius:16px;background:var(--v-bg-deep);border:1px solid var(--v-gold);color:var(--v-text);box-shadow:var(--shadow);pointer-events:none;opacity:0;visibility:hidden}
+.achBanner.show{visibility:visible;animation:achBannerIn 2.1s ease both}
+@keyframes achBannerIn{0%{opacity:0;transform:translate(-50%,-12px) scale(.94)}12%{opacity:1;transform:translate(-50%,0) scale(1.02)}78%{opacity:1;transform:translate(-50%,0) scale(1)}100%{opacity:0;transform:translate(-50%,-8px) scale(1)}}
+.achBannerIcon{display:inline-flex;color:var(--v-gold);flex-shrink:0}
+.achBannerText{display:flex;flex-direction:column;gap:1px;min-width:0}
+.achBannerLabel{font-size:9px;font-weight:900;letter-spacing:.7px;text-transform:uppercase;color:var(--v-gold);line-height:1.1}
+.achBannerName{font-family:var(--v-font-head);font-size:13px;font-weight:800;line-height:1.15;overflow-wrap:anywhere}
+.achBannerReward{font-size:11px;font-weight:800;color:var(--v-primary-bright);white-space:nowrap;flex-shrink:0;font-variant-numeric:tabular-nums}
+.lvlBanner{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 58px);transform:translateX(-50%) translateY(-10px);z-index:134;display:flex;align-items:center;gap:8px;max-width:calc(100vw - 24px);padding:7px 12px;border-radius:16px;background:var(--v-bg-deep);border:1px solid var(--v-primary);color:var(--v-text);box-shadow:var(--shadow);pointer-events:none;opacity:0;visibility:hidden}
+.lvlBanner.show{visibility:visible;animation:lvlBannerIn 2.4s ease both}
+@keyframes lvlBannerIn{0%{opacity:0;transform:translate(-50%,-10px) scale(.94)}12%{opacity:1;transform:translate(-50%,0) scale(1.02)}80%{opacity:1;transform:translate(-50%,0) scale(1)}100%{opacity:0;transform:translate(-50%,-8px) scale(1)}}
+.lvlBannerBadge{display:inline-flex;align-items:center;padding:3px 8px;border-radius:999px;background:var(--v-primary);color:var(--v-bg-deep);font-family:var(--v-font-head);font-size:12px;font-weight:900;white-space:nowrap;flex-shrink:0}
+.lvlBannerText{font-size:12px;font-weight:700;color:var(--v-text);line-height:1.3;overflow-wrap:anywhere}
+.lvlBannerText strong{color:var(--v-primary-bright)}
+@media (max-width:380px){
+  .profTitle,.achTitle{font-size:21px}
+  .profBalances,.achBalances{flex-basis:100%;justify-content:flex-start}
+  .profCard,.achSummary{padding:12px}
+  .profBadge{min-width:52px;min-height:52px;font-size:17px}
+  .profStatValue{font-size:18px}
+  .profName{font-size:19px}
+}
+@media (prefers-reduced-motion:reduce){.achBanner.show,.lvlBanner.show{animation:none!important;opacity:1;visibility:visible}.profLink:active,.homeLevelBadge:active{transform:none}}
+</style>
 <style id="vein2Expedition">
 /* VEIN 2.0 expedition: map, gameplay HUD, result and pause settings. Kit and tokens only. */
 body.expedition .hud,body.expedition .chainBarWrap,body.expedition #goalLine,body.expedition #legendRunBtn,body.expedition #beatTarget{display:none!important}
@@ -1100,7 +1199,7 @@ body.expedition .hud,body.expedition .chainBarWrap,body.expedition #goalLine,bod
         <div class="homeBrand">
           <svg class="homeLogoMark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 13 5.5 21.5a2.1 2.1 0 1 1-3-3L11 10"/><path d="m16 16 6-6"/><path d="m8 8 4-4"/><path d="m9 7 8 8"/><path d="m21 11-8-8"/></svg>
           <div class="logo">VE<span class="logoGem">I</span>N</div>
-          <span id="homeLevelBadge" class="homeLevelBadge">Lv 1</span>
+          <button id="homeLevelBadge" type="button" class="homeLevelBadge" aria-label="Open profile" title="Profile">Lv 1</button>
         </div>
         <div class="homeBalances">
           <span id="homeCoins" class="v-currency v-currency--coins homeBalance" role="status"><span class="v-currency__icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v10"/><path d="M9 9.5c.8-1 5-1.2 5 .8 0 2.2-5 1-5 3.2 0 2 4.2 1.8 5 .8"/></svg></span><span class="v-currency__value">0</span></span>
@@ -1205,6 +1304,11 @@ body.expedition .hud,body.expedition .chainBarWrap,body.expedition #goalLine,bod
           <span id="homeCollectionStatus" class="homeCollectionStatus">0 / 55 found</span>
           <span class="homeCollectionChevron" aria-hidden="true">›</span>
         </button>
+        <button id="homeAchievementsBtn" type="button" class="homeCollectionTap" aria-label="Open Achievements">
+          <span class="homeCollectionLeft"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="9" r="5"/><path d="M8 13l-2 8 6-3 6 3-2-8"/></svg>Achievements</span>
+          <span id="homeAchievementsStatus" class="homeCollectionStatus">0 / 34 unlocked</span>
+          <span class="homeCollectionChevron" aria-hidden="true">›</span>
+        </button>
       </section>
 
       <section class="homeSection homeMore" aria-label="More ways to play">
@@ -1229,6 +1333,12 @@ body.expedition .hud,body.expedition .chainBarWrap,body.expedition #goalLine,bod
 
   <!-- Competition: Daily and Weekly tabs (VEIN 2.0) -->
   <div id="competition" class="screen"></div>
+
+  <!-- Profile (VEIN 2.0) -->
+  <div id="profile" class="screen"></div>
+
+  <!-- Achievements (VEIN 2.0) -->
+  <div id="achievements" class="screen"></div>
 
   <!-- Settings (VEIN 2.0) -->
   <div id="settingsModal" class="v-modal" role="dialog" aria-modal="true" aria-label="Settings">
@@ -1421,6 +1531,8 @@ body.expedition .hud,body.expedition .chainBarWrap,body.expedition #goalLine,bod
 <div id="mpStatus" style="display:none;position:fixed;top:calc(env(safe-area-inset-top,0px)+10px);left:50%;transform:translateX(-50%);z-index:60;background:rgba(20,14,10,.92);color:var(--gold2);padding:10px 14px;border-radius:14px;font-weight:800;box-shadow:var(--shadow);max-width:90vw;text-align:center"></div>
 <div id="toast"></div>
 <div id="discoveryReveal" class="dcReveal" aria-live="polite"></div>
+<div id="achievementBanner" class="achBanner" aria-live="polite"></div>
+<div id="levelBanner" class="lvlBanner" aria-live="polite"></div>
 <div id="kitPreview" class="v-kit" hidden></div>
 <div id="hand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11V5a2 2 0 0 1 4 0v6"/><path d="M9 11v3"/><path d="M13 11V6a2 2 0 0 1 4 0v8c0 3-2 6-6 6-2.5 0-4.5-1.5-5.5-4L3 12a2 2 0 0 1 3-2.6L9 11"/></svg></div>
 <script type="module">import('./app.js').catch(e=>console.error('app load failed',e));</script>

@@ -5,6 +5,8 @@ import { sanitizeExpedition } from '../engine/expeditionState.js';
 import { sanitizeMissions } from '../engine/missions.js';
 import { defaultUpgrades, sanitizeUpgrades } from '../engine/upgrades.js';
 import { defaultDiscoveries, sanitizeDiscoveries } from '../engine/discoveries.js';
+import { defaultAchievements, sanitizeAchievements } from '../engine/achievements.js';
+import { sanitizePlayerName } from './profileStats.js';
 
 const KEY = 'vein:v1';
 const MAX_DAYS = 30;
@@ -55,6 +57,9 @@ function defaults() {
     upgrades: defaultUpgrades(),
     discoveries: defaultDiscoveries(),
     weekly: null,
+    name: null,
+    joined: null,
+    achievements: defaultAchievements(),
   };
 }
 
@@ -163,6 +168,13 @@ function sanitize(raw) {
   out.upgrades = sanitizeUpgrades(raw.upgrades);
   // VEIN 2.0 Collection: found finds, counters and the safe retro flag.
   out.discoveries = sanitizeDiscoveries(raw.discoveries);
+  // VEIN 2.0 profile: local player name (sanitised), join date and achievements.
+  if (typeof raw.name === 'string') {
+    const clean = sanitizePlayerName(raw.name);
+    if (clean) out.name = clean;
+  }
+  if (typeof raw.joined === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.joined)) out.joined = raw.joined;
+  out.achievements = sanitizeAchievements(raw.achievements);
   // VEIN 2.0 weekly challenge: last played period and local best for that period.
   if (raw.weekly && typeof raw.weekly === 'object') {
     const w = raw.weekly;
