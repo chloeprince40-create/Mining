@@ -4,6 +4,7 @@ import * as economy from './economy.js';
 import { sanitizeExpedition } from '../engine/expeditionState.js';
 import { sanitizeMissions } from '../engine/missions.js';
 import { defaultUpgrades, sanitizeUpgrades } from '../engine/upgrades.js';
+import { defaultDiscoveries, sanitizeDiscoveries } from '../engine/discoveries.js';
 
 const KEY = 'vein:v1';
 const MAX_DAYS = 30;
@@ -52,6 +53,7 @@ function defaults() {
     expedition: null,
     missions: null,
     upgrades: defaultUpgrades(),
+    discoveries: defaultDiscoveries(),
   };
 }
 
@@ -158,6 +160,8 @@ function sanitize(raw) {
   out.missions = sanitizeMissions(raw.missions);
   // VEIN 2.0 Workshop upgrades: six levels 0..5, missing or bad values become 0.
   out.upgrades = sanitizeUpgrades(raw.upgrades);
+  // VEIN 2.0 Collection: found finds, counters and the safe retro flag.
+  out.discoveries = sanitizeDiscoveries(raw.discoveries);
   if (raw.colors && typeof raw.colors === 'object') {
     const c = raw.colors;
     const hex = (v, fb) => (typeof v === 'string' && /^#[0-9a-f]{3,6}$/i.test(v)) ? v : fb;

@@ -177,7 +177,7 @@ function oneTile(state, dir, fast) {
       ? Math.max(0, Math.floor(Number(state.mods.deepRockPower))) : 0;
     const add = (fast ? 2 : 1) + deepPower;
     hits = Math.min(hp, hits + add);
-    events.push({ type: 'rockHit', hits, hp });
+    events.push({ type: 'rockHit', hits, hp, hard: tile === T.HARDROCK });
     if (hits < hp) {
       state.rockHits.set(key, hits);
       events.push({ type: 'blocked' });

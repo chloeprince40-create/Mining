@@ -15,6 +15,8 @@ import * as missions from '../engine/missions.js';
 import * as missionView from './missionView.js';
 import * as upgrades from '../engine/upgrades.js';
 import * as workshopView from './workshopView.js';
+import * as discoveries from '../engine/discoveries.js';
+import * as collectionView from './collectionView.js';
 import * as net from './net.js';
 import { addPending, flushPending as flushPendingQueue } from './pending.js';
 import * as p2p from './p2p.js';
@@ -69,6 +71,11 @@ let missionsPop = null;
 let missionsPopTimer = null;
 let upgradeBusy = false;
 let wsFloatTimer = null;
+// VEIN 2.0 Collection state (screen filter/panel and pending reveals).
+let collectionFilter = 'all';
+let collectionSelected = null;
+let pendingDiscoveryReveals = [];
+let discoveryStripTimer = null;
 
 function grantMissionReward(prefix, reward, reason) {
   const res = economy.grantReward(S, reward, reason, prefix);
@@ -95,6 +102,89 @@ function missionEvent(type, value = 1) {
       if (mode === 'missions') renderMissions();
       else if (mode === 'home') refreshHome();
     }
+  } catch {}
+}
+
+// VEIN 2.0 Collection: every discovery unlocks from a real event and pays
+// its reward once through the economy layer with the id discovery:<id>.
+function ensureDiscoveries() {
+  if (!S.discoveries || typeof S.discoveries !== 'object') S.discoveries = discoveries.defaultDiscoveries();
+  else if (!S.discoveries.found || typeof S.discoveries.found !== 'object' || !S.discoveries.stats || typeof S.discoveries.stats !== 'object') S.discoveries = discoveries.sanitizeDiscoveries(S.discoveries);
+  return S.discoveries;
+}
+
+function grantDiscoveryReward(prefix, reward, reason) {
+  const res = economy.grantReward(S, reward, reason, prefix);
+  if (res && res.ok) { try { economy.payLevelRewards(S); } catch {} }
+  return res;
+}
+
+const escCol = (v) => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+function showDiscoveryStrip(defs, batched) {
+  const el = $('discoveryReveal');
+  if (!el || !defs || !defs.length) return;
+  const rare = defs.some((d) => d.rarity === 'legendary') ? ' is-legendary' : defs.some((d) => d.rarity === 'rare') ? ' is-rare' : '';
+  const items = defs.slice(0, 3).map((d) => `<span class="dcRevealItem"><span class="dcRevealIcon">${ui.icon(d.icon, 16)}</span><span class="dcRevealName">${escCol(d.name)}</span></span>`).join('');
+  const more = defs.length > 3 ? `<span class="dcRevealMore">+${defs.length - 3}</span>` : '';
+  el.className = 'dcReveal';
+  el.innerHTML = `<span class="dcRevealLabel">${defs.length > 1 ? 'New finds' : 'New find'}</span><span class="dcRevealList">${items}${more}</span>`;
+  void el.offsetWidth;
+  el.className = 'dcReveal show' + rare;
+  if (discoveryStripTimer) clearTimeout(discoveryStripTimer);
+  discoveryStripTimer = setTimeout(() => { el.className = 'dcReveal'; el.innerHTML = ''; }, 1000);
+  try { if (!S.mute) audio.soundGem(0, 5); } catch {}
+  try { if (S.vibe !== false) haptic(haptics.chainPattern()); } catch {}
+  void batched;
+}
+
+function flushDiscoveryReveals() {
+  if (!pendingDiscoveryReveals.length) return;
+  const defs = pendingDiscoveryReveals.splice(0);
+  showDiscoveryStrip(defs, defs.length > 1);
+}
+
+function queueDiscoveryReveals(ids) {
+  const defs = (ids || []).map((id) => discoveries.DISCOVERY_BY_ID[id]).filter(Boolean);
+  if (!defs.length) return;
+  for (const d of defs) pendingDiscoveryReveals.push(d);
+  // A single new find during play gets one small, non-blocking strip at once.
+  // Several at once wait and show as one batch at the end of the run.
+  if (mode === 'play' && pendingDiscoveryReveals.length === 1) {
+    showDiscoveryStrip(pendingDiscoveryReveals.splice(0), false);
+  } else if (mode !== 'play') {
+    flushDiscoveryReveals();
+  }
+}
+
+function discoveryEvent(ev) {
+  try {
+    if (!ev || !ev.type) return null;
+    const disc = ensureDiscoveries();
+    const res = discoveries.applyDiscoveryEvent(disc, ev, todayUtc(), grantDiscoveryReward);
+    if (res && res.unlocked && res.unlocked.length) {
+      try { persist(); } catch {}
+      queueDiscoveryReveals(res.unlocked);
+      if (mode === 'collection') renderCollection();
+      else if (mode === 'home') refreshHome();
+    }
+    return res;
+  } catch { return null; }
+}
+
+function initDiscoveriesOnBoot() {
+  try {
+    const disc = ensureDiscoveries();
+    if (disc.retro) return;
+    // Safe retro-unlock on the first load of an old save: only what the save
+    // provably already did (stored best depth, or a stored best score > 0).
+    const proven = {
+      bestDepthM: Math.max(Number(S.record && S.record.bestDepth) || 0, Number(S.chaseRecord && S.chaseRecord.bestDepth) || 0),
+      hasRun: (Number(S.record && S.record.bestScore) || 0) > 0 || (Number(S.chaseRecord && S.chaseRecord.bestScore) || 0) > 0,
+    };
+    const res = discoveries.retroUnlock(disc, proven, todayUtc(), grantDiscoveryReward);
+    try { persist(); } catch {}
+    if (res && res.unlocked && res.unlocked.length) queueDiscoveryReveals(res.unlocked);
   } catch {}
 }
 
@@ -490,11 +580,13 @@ function startLoop() {
                 game.magnetPulls.push({ i: (game.moves || []).length, r: tg.r, c: tg.c });
                 for (const e of evs) {
                   if (e.type === 'magnetPull') {
+                    if (!game.tutorial) discoveryEvent({ type: 'magnet_pull' });
                     try { renderer.notifyScorePop(e.pts, e.row, e.col); } catch {}
                     try { renderer.notifyGem(e.row, e.col, st.chain.color, st.chain.len); } catch {}
                     try { audio.soundGem(st.chain.color, st.chain.len); } catch {}
                     try { haptics.magnetTickPattern(); } catch {}
                   }
+                  if (e.type === 'gem' && !game.tutorial) discoveryEvent({ type: 'gem', color: e.color, len: e.len, pts: e.pts });
                 }
               }
               if (snapBefore) { const snapAfter = boardSnapshot(); emitBoardDiff(snapBefore, snapAfter); }
@@ -556,6 +648,7 @@ function startLoop() {
               try { renderer.notifyFloat('+LIGHT', st.row, st.col, '#fff7c2', 900); } catch {}
               if (snapBefore) { const snapAfter = boardSnapshot(); emitBoardDiff(snapBefore, snapAfter); }
               try { audio.soundPickup(); } catch {}
+              if (!game.tutorial) discoveryEvent({ type: 'item', item: 'candle' });
               game.candlePull = null;
             }
           }
@@ -782,6 +875,7 @@ function goHome() {
   if (glh) glh.style.display = 'none';
   const lrb = $('legendRunBtn');
   if (lrb) lrb.style.display = 'none';
+  flushDiscoveryReveals();
   refreshHome();
   // retry pending
   flushPending();
@@ -1009,6 +1103,9 @@ function refreshHome() {
     const rw = economy.levelRewardFor(next);
     nextEl.innerHTML = `Next: <strong>Level ${next}</strong> · <strong>+${rw.coins} coins</strong>${rw.crystals ? ' + 1 crystal' : ''} · ${lvl.xpIntoLevel}/${lvl.xpToNextLevel} XP`;
   }
+  const dc = ensureDiscoveries();
+  const colStatus = $('homeCollectionStatus');
+  if (colStatus) colStatus.textContent = discoveries.foundCount(dc) + ' / ' + discoveries.DISCOVERY_TOTAL + ' found';
   updateCountdown();
   if (mode === 'home') showBottomNav('home');
 }
@@ -1209,6 +1306,63 @@ function handleWorkshopClick(e) {
       renderWorkshop();
     }
   }, 260);
+}
+
+// VEIN 2.0 Collection screen: a cabinet of finds driven by S.discoveries.
+function openCollection() {
+  mode = 'collection';
+  collectionFilter = 'all';
+  collectionSelected = null;
+  closeSettings();
+  hideExpeditionUi();
+  if (game) { stopRunTimers(); stopLoop(); game = null; }
+  const hudEl = document.querySelector('.hud'); if (hudEl) hudEl.style.display = 'none';
+  const chainEl = document.querySelector('.chainBarWrap'); if (chainEl) chainEl.style.display = 'none';
+  const lrb = $('legendRunBtn'); if (lrb) lrb.style.display = 'none';
+  renderCollection();
+  ui.showScreen('collection');
+  showBottomNav('collection');
+}
+
+function renderCollection() {
+  const el = $('collection');
+  if (!el) return;
+  const keep = el.scrollTop;
+  const disc = ensureDiscoveries();
+  if (collectionSelected && !discoveries.DISCOVERY_BY_ID[collectionSelected]) collectionSelected = null;
+  el.innerHTML = collectionView.collectionHtml({
+    found: disc.found,
+    filter: collectionFilter,
+    selected: collectionSelected,
+    coins: economy.getCoins(S),
+    crystals: economy.getCrystals(S),
+  });
+  try { el.scrollTop = keep; } catch {}
+}
+
+function handleCollectionClick(e) {
+  const t = e.target;
+  if (!t || !t.closest) return;
+  if (t.closest('#collectionBack')) { goHome(); return; }
+  const chip = t.closest('[data-col-filter]');
+  if (chip) {
+    collectionFilter = chip.getAttribute('data-col-filter') || 'all';
+    collectionSelected = null;
+    renderCollection();
+    const el = $('collection');
+    if (el) { try { el.scrollTop = 0; } catch {} }
+    return;
+  }
+  if (t.closest('[data-col-close]') || (t.matches && t.matches('[data-col-backdrop]'))) {
+    collectionSelected = null;
+    renderCollection();
+    return;
+  }
+  const tile = t.closest('[data-col-tile]');
+  if (tile) {
+    collectionSelected = tile.getAttribute('data-col-tile');
+    renderCollection();
+  }
 }
 
 // Upgrade (a): pay ore (coins) for each cracked rock in an Expedition.
@@ -1507,6 +1661,7 @@ function openExpeditionMap() {
   ui.setGoalLine('', 0);
   ui.showScreen('expedition');
   renderExpeditionMap();
+  flushDiscoveryReveals();
 }
 
 function renderExpeditionMap() {
@@ -1554,6 +1709,7 @@ function startExpeditionWithRoute(routeId) {
   const res = expState.chooseRoute(exp, routeId);
   if (!res.ok) { try { ui.toast('Cannot start this route now'); } catch {} ; return; }
   expNotice = null;
+  discoveryEvent({ type: 'exp_route', route: routeId });
   persist();
   closeExpeditionConfirm();
   startExpeditionLevel(false);
@@ -1696,12 +1852,15 @@ function finishExpeditionLevel(success) {
   hideExpeditionUi();
   // Any finished expedition level counts as a completed run.
   missionEvent('run', 1);
+  const lvlRoute = (exp.levels[idx] && exp.levels[idx].route) || 'safe';
   if (success) {
     expState.completeLevel(exp, result);
+    discoveryEvent({ type: 'exp_level', success: true, level: idx, route: lvlRoute });
     if (exp.status === 'complete') missionEvent('expedition', 1);
     const res = expRewards.grantLevelReward(exp, idx, grantExpeditionReward);
     expNotice = { index: idx, reward: res.reward || (exp.levels[idx] && exp.levels[idx].reward) };
     if (exp.status === 'complete') {
+      discoveryEvent({ type: 'exp_end', complete: true, failed: false });
       expRewards.grantFinalReward(exp, grantExpeditionReward);
       persist();
       showExpeditionResult();
@@ -1712,6 +1871,8 @@ function finishExpeditionLevel(success) {
     return;
   }
   expState.failLevel(exp, result);
+  discoveryEvent({ type: 'exp_level', success: false, level: idx, route: lvlRoute });
+  discoveryEvent({ type: 'exp_end', complete: false, failed: true });
   expRewards.grantFinalReward(exp, grantExpeditionReward);
   expNotice = null;
   persist();
@@ -1737,6 +1898,7 @@ function showExpeditionResult() {
     const home = el.querySelector('#expResultHomeBtn'); if (home) home.addEventListener('click', goHome);
   }
   ui.showScreen('expResult');
+  flushDiscoveryReveals();
   analytics.track('expedition_end', { failed: !!(exp && exp.failed), levels: exp ? exp.levels.filter((l) => l.completed).length : 0 });
 }
 
@@ -2237,7 +2399,7 @@ function useBombNow() {
   let noTarget = false;
   for (const e of ev) {
     if (e.type === 'bombNoTarget') { noTarget = true; try { renderer.notifyFloat('NEED ROCK', game.state.row, game.state.col, '#bfe7ff', 900); } catch {} }
-    if (e.type === 'bombClear') { if (!game.tutorial) missionEvent('rocks', e.count || 0); try { ui.toast(i18n.t('toast.bombCleared', { n: e.count })); } catch {} ; try { renderer.notifyBlast(game.state.row, game.state.col); } catch {} ; try { renderer.notifyFloat('BOOM', game.state.row, game.state.col, '#ff8a3a', 900); } catch {} }
+    if (e.type === 'bombClear') { if (!game.tutorial) missionEvent('rocks', e.count || 0); if (!game.tutorial) discoveryEvent({ type: 'bomb_clear', count: e.count || 0 }); try { ui.toast(i18n.t('toast.bombCleared', { n: e.count })); } catch {} ; try { renderer.notifyBlast(game.state.row, game.state.col); } catch {} ; try { renderer.notifyFloat('BOOM', game.state.row, game.state.col, '#ff8a3a', 900); } catch {} }
   }
   if (noTarget) {
     try { renderer.notifyFloat('NEED ROCK', game.state.row, game.state.col, '#bfe7ff', 1200); } catch {}
@@ -2461,6 +2623,20 @@ function applyMove(dir, auto = false) {
       if (e.type === 'geode') missionEvent('treasure', 1);
       if (e.type === 'rockHit' && e.hits >= (e.hp || 1)) missionEvent('rocks', 1);
       if (e.type === 'bombClear') missionEvent('rocks', e.count || 0);
+      // VEIN 2.0 Collection: real engine events unlock discoveries.
+      const _stepDepthM = (game.state.depth || 0) * CONFIG.metersPerRow;
+      if (e.type === 'gem') discoveryEvent({ type: 'gem', color: e.color, len: e.len, pts: e.pts });
+      else if (e.type === 'geode') discoveryEvent({ type: 'geode', depthM: _stepDepthM, expedition: !!game.expedition });
+      else if (e.type === 'rockHit' && e.hits >= (e.hp || 1)) {
+        let _rr = game.state.row;
+        if (dir === 2) _rr++;
+        discoveryEvent({ type: 'rock_break', hard: !!e.hard, depthRow: Math.max(game.state.depth || 0, _rr) });
+      }
+      else if (e.type === 'bombClear') discoveryEvent({ type: 'bomb_clear', count: e.count || 0 });
+      else if (e.type === 'shieldBlock') discoveryEvent({ type: 'shield_block' });
+      else if (e.type === 'doubled') discoveryEvent({ type: 'doubled' });
+      else if (e.type === 'shield' || e.type === 'battery' || e.type === 'candle' || e.type === 'speedPick' || e.type === 'ghost' || e.type === 'bomb') discoveryEvent({ type: 'item', item: e.type });
+      else if (e.type === 'rockfall') discoveryEvent({ type: 'rockfall_hit', survived: (game.state.energy || 0) > 0 && !game.state.over });
     }
     if (e.type === 'move') vibes.push(haptics.digPattern());
     if (e.type === 'move' && e.tile === 1) { try { audio.soundDirt(); } catch {} }
@@ -2586,6 +2762,7 @@ function applyMove(dir, auto = false) {
   if (!game.tutorial) {
     missionEvent('depth', (game.state.depth || 0) * CONFIG.metersPerRow);
     missionEvent('score', game.state.score || 0);
+    discoveryEvent({ type: 'depth', depthM: (game.state.depth || 0) * CONFIG.metersPerRow });
   }
   const ghostAfterMove = !!(game.state.ghostUntil && game.state.ghostUntil > game.state.moves.length);
   if (ghostBeforeMove && !ghostAfterMove) { try { haptics.vibrate([12]); } catch {} }
@@ -2595,6 +2772,7 @@ function applyMove(dir, auto = false) {
     if (done && !game.goal.awarded) {
       game.goal.awarded = true;
       economy.addCoins(S, game.goal.ore || goals.GOAL_REWARD, 'goal');
+      discoveryEvent({ type: 'goal_done' });
       persist();
       try { ui.toast('Goal complete! +' + (game.goal.ore || goals.GOAL_REWARD) + ' coins'); } catch {}
       try { renderer.notifyFloat('+' + (game.goal.ore || goals.GOAL_REWARD) + ' coins', game.state.row, game.state.col, '#f3c66a', 1200); } catch {}
@@ -2646,6 +2824,7 @@ function applyMove(dir, auto = false) {
         const _baseDur = darkmode.darkDurationMs(game.state.seed, depthM, game.moves.length);
         const dur = game.expedition ? upgrades.darkDurationFor(_baseDur, upgradeLevels().lamp) : _baseDur;
         game.darkUntil = now + dur;
+        if (!game.tutorial && !game.multiplayer) discoveryEvent({ type: 'blackout', depthM });
         try { renderer.notifyShake(); } catch {}
       }
     }
@@ -2806,10 +2985,12 @@ function scheduleRockfall(delay) {
         try { ui.toast(i18n.t('toast.shieldBlocked')); } catch {}
         try { renderer.notifyShieldPop(game.state.row, game.state.col); } catch {}
         try { renderer.notifyFloat('SHIELD', game.state.row, game.state.col, '#bfe7ff', 900); } catch {}
+        if (!game.tutorial) discoveryEvent({ type: 'shield_block' });
         updateItemStatus();
       } else if (hit) {
         game.state.energy = Math.max(0, game.state.energy - (CONFIG.cost.rockfall || 5));
         if (game.state.chain && game.state.chain.len > 0) closeChain(game.state, []);
+        if (!game.tutorial) discoveryEvent({ type: 'rockfall_hit', survived: (game.state.energy || 0) > 0 });
         try { audio.soundRockfall(); } catch {}
         try { renderer.notifyShake(); } catch {}
         haptic(40);
@@ -2877,6 +3058,7 @@ function onRunEnd() {
     if (done) {
       game.goal.awarded = true;
       economy.addCoins(S, game.goal.ore || goals.GOAL_REWARD, 'goal');
+      discoveryEvent({ type: 'goal_done' });
       persist();
       try { ui.toast('Goal complete! +' + (game.goal.ore || goals.GOAL_REWARD) + ' coins'); } catch {}
     }
@@ -2991,6 +3173,15 @@ function onRunEnd() {
       }
     }
   } catch {}
+  if (!game.multiplayer) {
+    discoveryEvent({
+      type: 'run_end',
+      mode: game.chase ? 'chase' : game.practice ? 'practice' : 'daily',
+      score: Number(game.state.score) || 0,
+      depthM: (Number(game.state.depth) || 0) * CONFIG.metersPerRow,
+      energy: Math.max(0, Math.floor(Number(game.state.energy) || 0)),
+    });
+  }
   try { economy.payLevelRewards(S); } catch {}
   persist();
   const showDead = () => {
@@ -3014,6 +3205,7 @@ function onRunEnd() {
     const flagEl = $('flag'); if (flagEl) flagEl.innerHTML = '';
     const rankEl = $('rank'); if (rankEl) rankEl.textContent = '';
     renderDeadCard();
+    flushDiscoveryReveals();
   };
   if (game.state.caveIn) {
     // Wait only for the remaining fall time plus a short impact pause, never a second full fall.
@@ -4552,6 +4744,12 @@ function boot() {
   }
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
+      if (mode === 'collection' && collectionSelected) {
+        e.preventDefault();
+        collectionSelected = null;
+        renderCollection();
+        return;
+      }
       const overlay = $('joinCodeOverlay');
       if (overlay && overlay.classList.contains('active')) {
         e.preventDefault();
@@ -4675,6 +4873,7 @@ function boot() {
       if (!b) return;
       const dest = b.getAttribute('data-nav');
       if (dest === 'workshop') { if (mode !== 'workshop') openWorkshop(); return; }
+      if (dest === 'collection') { if (mode !== 'collection') openCollection(); return; }
       if (dest === 'home' && mode !== 'home') goHome();
       else if (dest === 'home') { const h = $('home'); if (h) h.scrollTop = 0; }
     });
@@ -4683,7 +4882,10 @@ function boot() {
   if (missionsEl) missionsEl.addEventListener('click', handleMissionsClick);
   const workshopEl = $('workshop');
   if (workshopEl) workshopEl.addEventListener('click', handleWorkshopClick);
+  const collectionEl = $('collection');
+  if (collectionEl) collectionEl.addEventListener('click', handleCollectionClick);
   bindClick('homeWorkshopBtn', openWorkshop);
+  bindClick('homeCollectionBtn', openCollection);
   bindClick('expPauseBtn', () => { try { pauseGame(); } catch {} });
   bindClick('expLeft', () => { applyMove(0); });
   bindClick('expDown', () => { applyMove(2); });
@@ -4759,6 +4961,7 @@ function boot() {
     if (!S.dailyGoal || S.dailyGoal.date !== todayUtc()) S.dailyGoal = { items: 0, date: todayUtc() };
   }
 
+  initDiscoveriesOnBoot();
   // resume run
   resumeSavedRun();
   // Expedition has its own resume: same level, same moves, same rewards.

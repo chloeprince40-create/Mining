@@ -9,11 +9,11 @@ const esc = (v) => String(v == null ? '' : v)
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 // Bottom navigation destinations. Only destinations whose screen exists are
-// rendered. Workshop, Collection and Competition open in later pieces.
+// rendered. Competition opens in a later piece.
 export const NAV_DESTINATIONS = Object.freeze([
   { id: 'home', label: 'Home', icon: 'home', ready: true },
   { id: 'workshop', label: 'Workshop', icon: 'workshop', ready: true },
-  { id: 'collection', label: 'Collection', icon: 'collection', ready: false },
+  { id: 'collection', label: 'Collection', icon: 'collection', ready: true },
   { id: 'competition', label: 'Competition', icon: 'competition', ready: false },
 ]);
 
