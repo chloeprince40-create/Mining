@@ -7,6 +7,10 @@ import { COUNTRY_BY_CODE } from '../engine/countries.js';
 import * as store from './store.js';
 import * as economy from './economy.js';
 import * as components from './components.js';
+import * as expState from '../engine/expeditionState.js';
+import * as expRewards from '../engine/expeditionRewards.js';
+import { routeDef, tileAtForRoute } from '../engine/expeditionRoutes.js';
+import * as expView from './expeditionView.js';
 import * as net from './net.js';
 import { addPending, flushPending as flushPendingQueue } from './pending.js';
 import * as p2p from './p2p.js';
@@ -288,7 +292,18 @@ function pauseGame() {
   }
   try { audio.suspendAudio(); } catch {}
   const po = $('pauseOverlay');
-  if (po) po.classList.add('active');
+  if (po) {
+    const restart = $('pauseRestartBtn'); if (restart) restart.style.display = (game && game.expedition) ? '' : 'none';
+    const homeBtn = $('pauseHomeBtn'); if (homeBtn) homeBtn.textContent = (game && game.expedition) ? 'Exit expedition' : i18n.t('pause.home');
+    const settings = $('pauseSettings'); if (settings) settings.classList.remove('open');
+    updatePauseSettingsLabels();
+    po.classList.add('active');
+  }
+}
+
+function updatePauseSettingsLabels() {
+  const s = $('pauseSoundToggle'); if (s) s.textContent = 'Sound: ' + (S.mute ? 'Off' : 'On');
+  const v = $('pauseVibeToggle'); if (v) v.textContent = 'Vibration: ' + (S.vibe === false ? 'Off' : 'On');
 }
 
 function resumeGame() {
@@ -308,6 +323,25 @@ function resumeGame() {
 
 function homeFromPause() {
   if (!game) { goHome(); return; }
+  // Expedition: exiting keeps every completed level and saves the current level.
+  if (game.expedition) {
+    const exp = S.expedition;
+    if (exp && exp.activeLevel) {
+      expState.recordLevelProgress(exp, {
+        moves: encodeMoves(game.moves || []),
+        score: game.state.score,
+        depth: game.state.depth,
+        gems: game.gems || 0,
+        treasures: game.treasures || 0,
+      });
+      persist();
+    }
+    stopRunTimers();
+    try { audio.resumeAudio(); } catch {}
+    const po = $('pauseOverlay'); if (po) po.classList.remove('active');
+    openExpeditionMap();
+    return;
+  }
   // save current progress like applyMove does
   try {
     if (game.moves.length > 0 && !game.practice && !game.tutorial && game.attemptConsumed) {
@@ -628,6 +662,7 @@ function hideLegend() {
 }
 
 function goHome() {
+  hideExpeditionUi();
   if (game && game._rockTimers) {
     game._rockTimers.forEach((t) => clearTimeout(t));
     game._rockTimers = [];
@@ -708,7 +743,7 @@ function setBtn(id, iconName, text, size = 18) {
 function applyButtonLabels() {
   setBtn('legendBtn', 'globe', i18n.t('home.legend'));
   setBtn('minerBtn', 'pickaxe', i18n.t('miner.btn'));
-  setBtn('practiceBtn', 'practice', i18n.t('home.practice'));
+  setBtn('practiceBtn', 'pickaxe', i18n.t('home.expedition'));
   setBtn('howtoBtn', 'home', i18n.t('home.howto'));
   setBtn('flagBtn', 'flag', i18n.t('home.myCountry'));
   setBtn('countryBtn', 'globe', i18n.t('home.ranking'));
@@ -885,6 +920,7 @@ function resumeRunIfAny() {
 
 function startRun(practice) {
   ensureAudio();
+  hideExpeditionUi();
   const date = todayUtc();
   if (!practice) {
     const day = S.days[date] || { attempts: [], best: 0, salt: 0 };
@@ -1060,6 +1096,318 @@ function startChaseRun() {
   }, grace);
   game._lavaTimers.push(t);
   game.lavaNextAt = performance.now() + grace + interval;
+}
+
+// ---- VEIN 2.0 Expedition ----
+let expNotice = null;
+
+function hideExpeditionUi() {
+  try { document.body.classList.remove('expedition'); } catch {}
+  const t = $('expTop'); if (t) t.hidden = true;
+  const b = $('expBottom'); if (b) b.hidden = true;
+}
+
+function showExpeditionUi() {
+  try { document.body.classList.add('expedition'); } catch {}
+  const t = $('expTop'); if (t) t.hidden = false;
+  const b = $('expBottom'); if (b) b.hidden = false;
+  const hudEl = document.querySelector('.hud'); if (hudEl) hudEl.style.display = 'none';
+  const chainEl = document.querySelector('.chainBarWrap'); if (chainEl) chainEl.style.display = 'none';
+  const gl = $('goalLine'); if (gl) gl.style.display = 'none';
+  const lrb = $('legendRunBtn'); if (lrb) lrb.style.display = 'none';
+}
+
+function stopRunTimers() {
+  if (game && game._rockTimers) { game._rockTimers.forEach((t) => clearTimeout(t)); game._rockTimers = []; }
+  if (game) { game.rockWarnings = []; game.rockWarning = null; }
+  if (game && game._lavaTimers) { game._lavaTimers.forEach((t) => clearTimeout(t)); game._lavaTimers = []; }
+  moveQueue = [];
+}
+
+function newExpeditionSeed() {
+  const bytes = new Uint8Array(8);
+  try { crypto.getRandomValues(bytes); } catch { for (let i = 0; i < 8; i++) bytes[i] = Math.floor(Math.random() * 256); }
+  return 'exp-' + [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function grantExpeditionReward(prefix, reward, reason) {
+  return economy.grantReward(S, reward, reason, prefix);
+}
+
+function startNewExpedition() {
+  expNotice = null;
+  S.expedition = expState.createExpedition(newExpeditionSeed(), 'exp-' + makeRunId());
+  S.run = null;
+  persist();
+  analytics.track('expedition_start', {});
+  openExpeditionMap();
+}
+
+function handleExpedition() {
+  if (mode !== 'home' && mode !== 'expedition' && mode !== 'expResult') return;
+  if (!S.tutorialDone) { startTutorial(true); return; }
+  if (!S.expedition) { startNewExpedition(); return; }
+  if (S.expedition.status === 'active') {
+    if (S.expedition.activeLevel) { startExpeditionLevel(true); return; }
+    openExpeditionMap();
+    return;
+  }
+  openExpeditionMap();
+}
+
+function openExpeditionMap() {
+  stopRunTimers();
+  stopLoop();
+  if (renderer) {
+    renderer.game = null;
+    try { renderer.ctx.clearRect(0, 0, renderer.canvas.width, renderer.canvas.height); } catch {}
+  }
+  mode = 'expedition';
+  game = null;
+  hideExpeditionUi();
+  const po = $('pauseOverlay'); if (po) po.classList.remove('active');
+  const hudEl = document.querySelector('.hud'); if (hudEl) hudEl.style.display = 'none';
+  const chainEl = document.querySelector('.chainBarWrap'); if (chainEl) chainEl.style.display = 'none';
+  ui.setGoalLine('', 0);
+  ui.showScreen('expedition');
+  renderExpeditionMap();
+}
+
+function renderExpeditionMap() {
+  const exp = S.expedition;
+  const el = $('expedition');
+  if (!exp || !el) return;
+  el.innerHTML = expView.mapHtml(exp, {
+    coins: economy.getCoins(S),
+    crystals: economy.getCrystals(S),
+    notice: expNotice,
+    earned: expRewards.earnedRewards(exp),
+  });
+  const bind = (id, fn) => { const b = el.querySelector('#' + id); if (b) b.addEventListener('click', fn); };
+  bind('expBackBtn', goHome);
+  bind('expHomeBtn', goHome);
+  bind('expContinueBtn', () => { expNotice = null; startExpeditionLevel(true); });
+  bind('expPlayAgainBtn', startNewExpedition);
+  el.querySelectorAll('[data-route]').forEach((b) => b.addEventListener('click', () => openExpeditionConfirm(b.dataset.route)));
+}
+
+function openExpeditionConfirm(routeId) {
+  const exp = S.expedition;
+  const el = $('expedition');
+  if (!exp || !el) return;
+  const wrap = el.querySelector('#expConfirm');
+  if (!wrap) return;
+  wrap.innerHTML = expView.confirmHtml(routeId, expRewards.levelReward(exp.levelIndex, routeId));
+  wrap.classList.add('is-open');
+  const cancel = wrap.querySelector('#expCancelBtn');
+  if (cancel) cancel.addEventListener('click', closeExpeditionConfirm);
+  wrap.onclick = (e) => { if (e.target === wrap) closeExpeditionConfirm(); };
+  const start = wrap.querySelector('#expStartBtn');
+  if (start) start.addEventListener('click', () => startExpeditionWithRoute(start.dataset.confirmRoute));
+}
+
+function closeExpeditionConfirm() {
+  const wrap = document.querySelector('#expConfirm');
+  if (wrap) { wrap.classList.remove('is-open'); wrap.innerHTML = ''; }
+}
+
+function startExpeditionWithRoute(routeId) {
+  const exp = S.expedition;
+  if (!exp) return;
+  const res = expState.chooseRoute(exp, routeId);
+  if (!res.ok) { try { ui.toast('Cannot start this route now'); } catch {} ; return; }
+  expNotice = null;
+  persist();
+  closeExpeditionConfirm();
+  startExpeditionLevel(false);
+}
+
+function startExpeditionLevel(resume) {
+  const exp = S.expedition;
+  if (!exp || !exp.activeLevel) { openExpeditionMap(); return; }
+  const a = exp.activeLevel;
+  const lvl = exp.levels[a.index];
+  if (!lvl) { openExpeditionMap(); return; }
+  ensureAudio();
+  const state = createState(a.seed, tileAtForRoute(a.route));
+  game = {
+    state,
+    expedition: true,
+    expeditionLevel: a.index,
+    levelRoute: a.route,
+    levelTargetRows: lvl.targetRows,
+    practice: true,
+    date: null,
+    salt: 0,
+    moves: [],
+    prevTunnel: null,
+    tutorial: false,
+    started: true,
+    attemptConsumed: false,
+    maxTierThisRun: -1,
+    goal: null,
+    beatTarget: null,
+    beatRun: false,
+    chase: false,
+    gems: 0,
+    treasures: 0,
+    darkTriggerDepth: darkmode.darkTriggerDepth(a.seed),
+    darkNextDepthM: darkmode.darkTriggerDepth(a.seed),
+    darkDurationMs: darkmode.darkDurationMs(a.seed),
+    darkTriggered: false,
+    darkUntil: 0,
+    lightUntil: 0,
+  };
+  const moves = resume ? (decodeMoves(a.moves) || []) : [];
+  for (const m of moves) {
+    if (state.over) break;
+    const ev = step(state, m);
+    if (Array.isArray(ev)) for (const e of ev) { if (e.type === 'gem') game.gems++; if (e.type === 'geode') game.treasures++; }
+    game.moves.push(m);
+  }
+  if (resume) {
+    // Counters are saved after every move, so restore them exactly.
+    game.gems = a.gems || 0;
+    game.treasures = a.treasures || 0;
+    state.score = a.score || 0;
+  } else {
+    expState.recordLevelProgress(exp, { moves: '', score: 0, depth: 0, gems: 0, treasures: 0 });
+    persist();
+  }
+  latestSummary = null;
+  mode = 'play';
+  ui.showScreen('play');
+  showExpeditionUi();
+  moveQueue = [];
+  renderer.setGame(game);
+  renderer.lavaRow = null;
+  renderer.playerVisual.row = state.row;
+  renderer.playerVisual.col = state.col;
+  renderer.playerVisual.t = 1;
+  game.rockWarning = null;
+  game.rockWarnings = [];
+  game._rockTimers = [];
+  updateExpeditionHud();
+  if (state.depth >= game.levelTargetRows) { finishExpeditionLevel(true); return; }
+  if (state.over) { finishExpeditionLevel(false); return; }
+  startLoop();
+  scheduleRockfall(9000);
+  analytics.track('expedition_level_start', { level: a.index, route: a.route, resume: !!resume });
+}
+
+function updateExpeditionHud() {
+  if (!game || !game.expedition) return;
+  const st = game.state;
+  const exp = S.expedition;
+  const lvl = exp && exp.levels[game.expeditionLevel];
+  const depth = $('expDepth'); if (depth) depth.textContent = ((st.depth || 0) * CONFIG.metersPerRow) + ' m';
+  const score = $('expScore'); if (score) score.textContent = String(st.score || 0);
+  const bar = $('expEnergyBar');
+  const maxE = CONFIG.energyMax || 100;
+  if (bar) { bar.style.width = Math.max(0, Math.min(1, (st.energy || 0) / maxE)) * 100 + '%'; bar.classList.toggle('low', (st.energy || 0) <= 5); }
+  const en = $('expEnergyNum'); if (en) en.textContent = String(Math.max(0, Math.floor(st.energy || 0)));
+  const obj = $('expObjective');
+  if (obj) {
+    const route = routeDef(game.levelRoute);
+    const targetM = (lvl ? lvl.targetRows : game.levelTargetRows) * CONFIG.metersPerRow;
+    obj.textContent = 'Level ' + (game.expeditionLevel + 1) + '/' + expState.EXPEDITION_LEVELS + ' · Reach ' + targetM + ' m · ' + route.name + ' · Energy costs 1 per dig';
+  }
+  const bomb = $('expBombBtn');
+  if (bomb) {
+    const n = st.bombs || 0;
+    if (n > 0) { bomb.hidden = false; bomb.innerHTML = ui.icon('bomb', 18) + '<span class="v-btn__label">' + n + '</span>'; }
+    else { bomb.hidden = true; bomb.innerHTML = ''; }
+  }
+  const items = $('expItems');
+  if (items) {
+    const bits = [];
+    if ((st.shield || 0) > 0) bits.push('Shield ' + st.shield);
+    if ((st.doublerCharges || 0) > 0) bits.push('Doubler ' + st.doublerCharges);
+    if (st.fastUntil !== undefined && st.fastUntil > st.moves.length) bits.push('Speed ' + Math.floor((st.fastUntil - st.moves.length) / 2));
+    if (st.ghostUntil && st.ghostUntil > st.moves.length) bits.push('Ghost ' + Math.ceil((st.ghostUntil - st.moves.length) / 2));
+    if (st.magnet && st.magnet > 0) bits.push('Magnet ready');
+    items.textContent = bits.length ? bits.join(' · ') : 'No special items yet · swipe or tap the grid, or use the buttons below';
+  }
+}
+
+function finishExpeditionLevel(success) {
+  if (!game || !game.expedition) return;
+  const exp = S.expedition;
+  if (!exp || !exp.activeLevel) return;
+  const idx = exp.activeLevel.index;
+  const result = {
+    score: game.state.score || 0,
+    depthRows: game.state.depth || 0,
+    gems: game.gems || 0,
+    treasures: game.treasures || 0,
+    moves: encodeMoves(game.moves),
+  };
+  stopRunTimers();
+  stopLoop();
+  if (renderer) renderer.rockFalls = [];
+  hideExpeditionUi();
+  if (success) {
+    expState.completeLevel(exp, result);
+    const res = expRewards.grantLevelReward(exp, idx, grantExpeditionReward);
+    expNotice = { index: idx, reward: res.reward || (exp.levels[idx] && exp.levels[idx].reward) };
+    if (exp.status === 'complete') {
+      expRewards.grantFinalReward(exp, grantExpeditionReward);
+      persist();
+      showExpeditionResult();
+      return;
+    }
+    persist();
+    openExpeditionMap();
+    return;
+  }
+  expState.failLevel(exp, result);
+  expRewards.grantFinalReward(exp, grantExpeditionReward);
+  expNotice = null;
+  persist();
+  showExpeditionResult();
+}
+
+function showExpeditionResult() {
+  const exp = S.expedition;
+  stopRunTimers();
+  stopLoop();
+  if (renderer) renderer.game = null;
+  mode = 'expResult';
+  game = null;
+  hideExpeditionUi();
+  const hudEl = document.querySelector('.hud'); if (hudEl) hudEl.style.display = 'none';
+  const chainEl = document.querySelector('.chainBarWrap'); if (chainEl) chainEl.style.display = 'none';
+  ui.setGoalLine('', 0);
+  const el = $('expResult');
+  if (el && exp) {
+    el.innerHTML = expView.resultHtml(exp, expRewards.earnedRewards(exp));
+    const again = el.querySelector('#expPlayAgainBtn'); if (again) again.addEventListener('click', startNewExpedition);
+    const home = el.querySelector('#expResultHomeBtn'); if (home) home.addEventListener('click', goHome);
+  }
+  ui.showScreen('expResult');
+  analytics.track('expedition_end', { failed: !!(exp && exp.failed), levels: exp ? exp.levels.filter((l) => l.completed).length : 0 });
+}
+
+function restartExpeditionLevel() {
+  const exp = S.expedition;
+  if (!exp || !exp.activeLevel) return;
+  exp.activeLevel.moves = '';
+  exp.activeLevel.score = 0;
+  exp.activeLevel.depth = 0;
+  exp.activeLevel.gems = 0;
+  exp.activeLevel.treasures = 0;
+  persist();
+  expNotice = null;
+  const po = $('pauseOverlay'); if (po) po.classList.remove('active');
+  startExpeditionLevel(false);
+}
+
+function resumeExpeditionOnBoot() {
+  const exp = S.expedition;
+  if (!exp || exp.status !== 'active') return false;
+  if (exp.activeLevel) { startExpeditionLevel(true); return true; }
+  if (mode === 'home') { openExpeditionMap(); return true; }
+  return false;
 }
 
 function makeRunId() {
@@ -1551,6 +1899,7 @@ function useBombNow() {
   updateItemStatus();
   try { updateBeatTarget(); } catch {}
   updateBombButton();
+  updateExpeditionHud();
 }
 
 function boardSnapshot() {
@@ -1721,6 +2070,7 @@ function applyMove(dir, auto = false) {
       game.state.over = true;
       game.state.caveIn = false;
     }
+    if (game.expedition) { finishExpeditionLevel(false); return; }
     onRunEnd();
     return;
   }
@@ -1749,6 +2099,10 @@ function applyMove(dir, auto = false) {
   let shook = false;
   const vibes = [];
   for (const e of ev) {
+    if (game.expedition) {
+      if (e.type === 'gem') game.gems = (game.gems || 0) + 1;
+      if (e.type === 'geode') game.treasures = (game.treasures || 0) + 1;
+    }
     if (e.type === 'move') vibes.push(haptics.digPattern());
     if (e.type === 'move' && e.tile === 1) { try { audio.soundDirt(); } catch {} }
     if (e.type === 'move' && (e.tile === 2 || e.tile === 7)) { try { audio.soundRock(); } catch {} }
@@ -1988,15 +2342,36 @@ function applyMove(dir, auto = false) {
       }
     }
   }
-  S.run = {
-    date: game.practice ? 'practice' : game.date,
-    salt: game.practice ? 0 : game.salt,
-    practice: game.practice,
-    moves: encodeMoves(game.moves),
-    seed: game.state.seed,
-    magnetPulls: Array.isArray(game.magnetPulls) ? game.magnetPulls : [],
-  };
-  persist();
+  if (!game.expedition) {
+    S.run = {
+      date: game.practice ? 'practice' : game.date,
+      salt: game.practice ? 0 : game.salt,
+      practice: game.practice,
+      moves: encodeMoves(game.moves),
+      seed: game.state.seed,
+      magnetPulls: Array.isArray(game.magnetPulls) ? game.magnetPulls : [],
+    };
+    persist();
+  } else {
+    const exp = S.expedition;
+    if (exp && exp.activeLevel) {
+      expState.recordLevelProgress(exp, {
+        moves: encodeMoves(game.moves),
+        score: game.state.score,
+        depth: game.state.depth,
+        gems: game.gems || 0,
+        treasures: game.treasures || 0,
+      });
+      persist();
+    }
+    updateExpeditionHud();
+    // Level complete when the miner reaches the level target depth.
+    if (!game.state.over && game.state.depth >= game.levelTargetRows) {
+      if (game.state.chain.len > 0) closeChain(game.state, []);
+      finishExpeditionLevel(true);
+      return;
+    }
+  }
   // check end: energy depleted OR no legal move remains
   if (!game.state.over && !hasLegalMove(game.state)) {
     if (game.state.chain.len > 0) closeChain(game.state, []);
@@ -2006,7 +2381,8 @@ function applyMove(dir, auto = false) {
     game.state.caveIn = false;
   }
   if (game.state.over) {
-    onRunEnd();
+    if (game.expedition) finishExpeditionLevel(false);
+    else onRunEnd();
   }
 }
 
@@ -2126,6 +2502,7 @@ function scheduleLava(delay) {
 }
 
 function onRunEnd() {
+  if (game && game.expedition) { finishExpeditionLevel(false); return; }
   try { haptic(haptics.runEndPattern()); } catch {}
   if (game && game.goal && !game.goal.awarded) {
     const done = goals.updateGoalProgress(game.goal, game, []);
@@ -3844,6 +4221,10 @@ function boot() {
     pauseBtn.innerHTML = ui.icon('pause', 16);
     pauseBtn.addEventListener('click', () => { try { pauseGame(); } catch {} });
   }
+  const expPauseBtn = $('expPauseBtn'); if (expPauseBtn) expPauseBtn.innerHTML = ui.icon('pause', 22);
+  const expLeft = $('expLeft'); if (expLeft) expLeft.innerHTML = ui.icon('arrowLeft', 22);
+  const expDown = $('expDown'); if (expDown) expDown.innerHTML = ui.icon('arrowDown', 22);
+  const expRight = $('expRight'); if (expRight) expRight.innerHTML = ui.icon('arrowRight', 22);
   const soundBtn = $('soundBtn');
   if (soundBtn) {
     soundBtn.addEventListener('click', () => {
@@ -3876,7 +4257,24 @@ function boot() {
     const el = $(id);
     if (el) el.addEventListener('click', fn);
   };
-  bindClick('practiceBtn', handlePractice);
+  bindClick('practiceBtn', handleExpedition);
+  bindClick('expPauseBtn', () => { try { pauseGame(); } catch {} });
+  bindClick('expLeft', () => { applyMove(0); });
+  bindClick('expDown', () => { applyMove(2); });
+  bindClick('expRight', () => { applyMove(1); });
+  bindClick('expBombBtn', useBombNow);
+  bindClick('pauseRestartBtn', restartExpeditionLevel);
+  bindClick('pauseSettingsBtn', () => { const s = $('pauseSettings'); if (s) s.classList.toggle('open'); });
+  bindClick('pauseSoundToggle', () => {
+    S.mute = !S.mute; audio.setMuted(S.mute);
+    const sb = $('soundBtn'); if (sb) sb.innerHTML = S.mute ? ui.icon('soundOff', 16) : ui.icon('sound', 16);
+    updatePauseSettingsLabels(); persist();
+  });
+  bindClick('pauseVibeToggle', () => {
+    S.vibe = !(S.vibe !== false);
+    const vb = $('vibeBtn'); if (vb) vb.innerHTML = (S.vibe !== false) ? ui.icon('vibe', 16) : ui.icon('vibeOff', 16);
+    updatePauseSettingsLabels(); persist();
+  });
   bindClick('flagBtn', openPicker);
   bindClick('countryBtn', openCountry);
   bindClick('howtoBtn', () => { ui.showScreen('howto'); });
@@ -3937,6 +4335,8 @@ function boot() {
 
   // resume run
   resumeSavedRun();
+  // Expedition has its own resume: same level, same moves, same rewards.
+  try { resumeExpeditionOnBoot(); } catch {}
 
   if (!S.tutorialDone && mode === 'home') {
     // show home; tutorial starts on first play

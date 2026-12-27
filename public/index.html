@@ -613,6 +613,103 @@ html,body{background:var(--v-bg);color:var(--v-text);font-family:var(--v-font-bo
   .v-screen,.v-reveal,.v-modal__panel{transform:none!important}
 }
 </style>
+<style id="vein2Expedition">
+/* VEIN 2.0 expedition: map, gameplay HUD, result and pause settings. Kit and tokens only. */
+body.expedition .hud,body.expedition .chainBarWrap,body.expedition #goalLine,body.expedition #legendRunBtn,body.expedition #beatTarget{display:none!important}
+.expTop{position:fixed;top:0;left:0;right:0;z-index:8;padding:calc(env(safe-area-inset-top,0px) + 8px) 12px 10px;background:linear-gradient(180deg,rgba(9,12,11,.96),rgba(9,12,11,.72) 75%,transparent);pointer-events:none}
+.expTopRow{max-width:480px;margin:0 auto;display:flex;align-items:center;gap:8px;pointer-events:auto}
+.expTopRow .v-btn{pointer-events:auto;flex-shrink:0}
+.expStat{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:52px;flex:1 1 0;padding:4px 6px;border-radius:12px;background:var(--v-surface);border:1px solid var(--v-border)}
+.expStatLabel{font-size:11px;font-weight:700;color:var(--v-text-2);text-transform:uppercase;letter-spacing:.4px}
+.expStatValue{font-family:var(--v-font-head);font-size:18px;font-weight:800;color:var(--v-text);font-variant-numeric:tabular-nums;line-height:1.1;white-space:nowrap}
+.expEnergyGroup{display:flex;align-items:center;gap:6px;flex:1.4 1 0;min-width:104px;padding:4px 8px;border-radius:12px;background:var(--v-surface);border:1px solid var(--v-border)}
+.expEnergyTrack{flex:1;height:12px;border-radius:999px;background:var(--v-bg-deep);border:1px solid var(--v-border);overflow:hidden}
+.expEnergyFill{height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,var(--v-primary),var(--v-primary-bright));transition:width var(--v-motion-fast) linear}
+.expEnergyFill.low{background:var(--v-danger)}
+.expEnergyNum{font-size:14px;font-weight:800;color:var(--v-text);font-variant-numeric:tabular-nums;min-width:22px;text-align:right}
+.expBottom{position:fixed;left:0;right:0;bottom:0;z-index:8;padding:8px 12px calc(env(safe-area-inset-bottom,0px) + 10px);background:linear-gradient(0deg,rgba(9,12,11,.97),rgba(9,12,11,.8) 75%,transparent);pointer-events:none}
+.expBottomInner{max-width:480px;margin:0 auto;display:flex;flex-direction:column;gap:6px;pointer-events:auto}
+.expObjective{font-size:12px;font-weight:800;color:var(--v-text-2);text-align:center;line-height:1.25}
+.expControls{display:flex;align-items:center;justify-content:center;gap:8px}
+.expMove{flex:1 1 0;max-width:124px;height:52px;min-height:52px;padding:0}
+.expBombBtn{min-height:52px;padding:0 12px}
+.expItems{font-size:11px;font-weight:800;color:var(--v-text-2);text-align:center;min-height:14px;overflow-wrap:anywhere}
+#expedition,#expResult{background:radial-gradient(120% 70% at 50% 0%,var(--v-surface) 0%,var(--v-bg) 48%,var(--v-bg-deep) 100%);justify-content:flex-start;align-items:stretch;padding:0;overflow-y:auto;overflow-x:hidden;z-index:25}
+#expedition.active,#expResult.active{display:flex}
+.expWrap{width:100%;max-width:480px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 12px) var(--v-margin) calc(env(safe-area-inset-bottom,0px) + 24px);display:flex;flex-direction:column;gap:var(--v-space-4);min-height:100%;min-width:0}
+.expHead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0}
+.expHeadText{flex:1 1 120px;min-width:0}
+.expTitle{font-family:var(--v-font-head);font-size:28px;font-weight:800;letter-spacing:.4px;color:var(--v-text);line-height:1.05}
+.expSub{font-size:12px;color:var(--v-text-2);font-weight:700;margin-top:3px}
+.expCurrencies{display:flex;gap:6px;flex-wrap:wrap}
+.expCurrencies .v-currency{min-height:32px;padding:4px 10px;font-size:13px}
+.expCurrencies .v-currency__label{display:none}
+.expMap{position:relative;display:flex;flex-direction:column;gap:12px;padding:6px 0 6px 0}
+.expPath{position:absolute;left:27px;top:26px;bottom:26px;width:3px;border-radius:999px;background:linear-gradient(180deg,var(--v-primary) 0%,var(--v-border) 55%,var(--v-border) 100%);opacity:.75}
+.expNode{position:relative;z-index:1;display:flex;align-items:center;gap:12px;background:linear-gradient(180deg,var(--v-surface-raised),var(--v-surface));border:1px solid var(--v-border);border-radius:var(--v-radius-card);padding:10px 12px;min-width:0}
+.expNodeDot{width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;background:var(--v-bg-deep);border:2px solid var(--v-border);color:var(--v-text-off)}
+.expNode--done .expNodeDot{border-color:var(--v-primary);color:var(--v-bg-deep);background:var(--v-primary)}
+.expNode--current{border-color:var(--v-gold);box-shadow:0 0 0 1px rgba(243,198,106,.28),var(--shadow)}
+.expNode--current .expNodeDot{border-color:var(--v-gold);color:var(--v-gold);background:var(--v-bg-deep)}
+.expNode--upcoming{opacity:.72}
+.expNodeBody{flex:1;min-width:0}
+.expNodeTitle{font-family:var(--v-font-head);font-size:16px;font-weight:800;color:var(--v-text);display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.expNodeDepth{font-size:12px;font-weight:800;color:var(--v-gold);font-variant-numeric:tabular-nums}
+.expNodeMeta{font-size:12px;color:var(--v-text-2);font-weight:700;margin-top:2px;overflow-wrap:anywhere}
+.expNodeCheck{color:var(--v-primary-bright);display:inline-flex;flex-shrink:0}
+.expJunction{display:flex;flex-direction:column;gap:2px}
+.expRoutes{display:flex;flex-direction:column;gap:10px}
+.expRoute{--route-accent:var(--v-primary);display:flex;flex-direction:column;gap:6px;align-items:stretch;text-align:left;width:100%;padding:12px 14px;border-radius:var(--v-radius-card);border:1px solid var(--route-accent);background:linear-gradient(180deg,var(--v-surface-raised),var(--v-surface));color:var(--v-text);font-family:var(--v-font-body);cursor:pointer;min-height:var(--v-touch);box-shadow:inset 4px 0 0 var(--route-accent),var(--shadow);transition:transform var(--v-motion-fast) ease,filter var(--v-motion-fast) ease}
+.expRoute:active{transform:scale(.98)}
+.expRoute:focus-visible{outline:3px solid var(--v-primary-bright);outline-offset:2px}
+.expRoute--safe{--route-accent:var(--v-primary)}
+.expRoute--treasure{--route-accent:var(--v-gold)}
+.expRoute--challenge{--route-accent:var(--v-epic)}
+.expRouteTop{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.expRouteIcon{display:inline-flex;color:var(--route-accent)}
+.expRouteName{font-family:var(--v-font-head);font-size:16px;font-weight:800;color:var(--v-text);flex:1;min-width:0}
+.expRouteMeta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;font-weight:800;color:var(--v-text-2)}
+.expRouteDifficulty{display:inline-flex;align-items:center;gap:5px}
+.expPips{display:inline-flex;gap:3px}
+.expPip{width:8px;height:8px;border-radius:50%;background:var(--v-bg-deep);border:1px solid var(--v-border)}
+.expPip.is-on{background:var(--route-accent,var(--v-primary));border-color:var(--route-accent,var(--v-primary))}
+.expRouteCategory{color:var(--route-accent)}
+.expTreasure{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:800;color:var(--v-gold)}
+.expRouteRisk{font-size:12px;color:var(--v-text-2);line-height:1.3}
+.expRouteReward,.expTotalRow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.expRewardBit{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:800;color:var(--v-text);font-variant-numeric:tabular-nums}
+.expRewardBit svg{color:var(--v-gold)}
+.expRewardBit--crystal svg{color:var(--v-crystal)}
+.expNotice{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:var(--v-radius-card);background:var(--v-surface);border:1px solid var(--v-primary);box-shadow:inset 4px 0 0 var(--v-primary),var(--shadow)}
+.expNoticeIcon{display:inline-flex;color:var(--v-gold);flex-shrink:0}
+.expNoticeTitle{font-family:var(--v-font-head);font-size:16px;font-weight:800;color:var(--v-text)}
+.expNoticeSub{font-size:12px;font-weight:700;color:var(--v-text-2);margin-top:3px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.expConfirmPanel{--route-accent:var(--v-primary);border-color:var(--route-accent)!important;box-shadow:inset 4px 0 0 var(--route-accent),var(--shadow)!important}
+.expConfirmPanel.expRoute--treasure{--route-accent:var(--v-gold)}
+.expConfirmPanel.expRoute--challenge{--route-accent:var(--v-epic)}
+.expConfirmBlock{display:flex;flex-direction:column;gap:4px}
+.expConfirmLabel{font-size:11px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:var(--route-accent)}
+.expConfirmReward{display:flex;gap:10px;flex-wrap:wrap}
+.expMapFoot{display:flex;flex-direction:column;gap:8px;margin-top:auto}
+.expResultWrap{gap:var(--v-space-3);justify-content:flex-start}
+.expResultHero{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;padding-top:var(--v-space-2)}
+.expResultBadge{display:inline-flex;align-items:center;justify-content:center;width:64px;height:64px;border-radius:50%;background:var(--v-surface);border:2px solid var(--v-gold);color:var(--v-gold);margin-bottom:4px}
+.expResultScore{display:flex;flex-direction:column;align-items:center;padding:10px 14px;border-radius:var(--v-radius-card);background:linear-gradient(180deg,var(--v-surface-raised),var(--v-surface));border:1px solid var(--v-border);box-shadow:var(--shadow)}
+.expScoreLabel{font-size:11px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:var(--v-text-2)}
+.expScoreValue{font-family:var(--v-font-head);font-size:36px;font-weight:800;line-height:1.05;color:var(--v-gold);font-variant-numeric:tabular-nums}
+.expStatsGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.expStatCard{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 6px;border-radius:var(--v-radius-sm);background:var(--v-surface);border:1px solid var(--v-border);text-align:center;min-width:0}
+.expStatIcon{display:inline-flex;color:var(--v-primary-bright)}
+.expStatValue{font-family:var(--v-font-head);font-size:18px;font-weight:800;color:var(--v-text);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.expStatLabel{font-size:11px;font-weight:700;color:var(--v-text-2);line-height:1.2}
+.expActions{display:flex;flex-direction:column;gap:8px;margin-top:auto}
+#pauseOverlay .card{max-width:320px;width:100%}
+#pauseOverlay .btn{width:100%;justify-content:center}
+#pauseSettings{display:none;width:100%;flex-direction:column;gap:8px}
+#pauseSettings.open{display:flex}
+@media (max-width:380px){.expTitle{font-size:26px}.expStatValue{font-size:16px}}
+@media (prefers-reduced-motion:reduce){.expRoute,.expEnergyFill,.expWrap{transition:none!important;animation:none!important}}
+</style>
 </head>
 <body>
 <div id="app">
@@ -649,6 +746,27 @@ html,body{background:var(--v-bg);color:var(--v-text);font-family:var(--v-font-bo
     </div>
   </div>
   <div id="goalLine"><span id="goalText"></span><div class="goalBar"><div id="goalFill" class="goalFill"></div></div></div>
+  <!-- Expedition gameplay HUD (top) and controls (bottom) -->
+  <div id="expTop" class="expTop" hidden>
+    <div class="expTopRow">
+      <button type="button" id="expPauseBtn" class="v-btn v-btn--icon" aria-label="Pause"></button>
+      <div class="expStat"><span class="expStatLabel">Depth</span><span id="expDepth" class="expStatValue">0 m</span></div>
+      <div class="expStat"><span class="expStatLabel">Score</span><span id="expScore" class="expStatValue">0</span></div>
+      <div class="expEnergyGroup"><div class="expEnergyTrack"><div id="expEnergyBar" class="expEnergyFill"></div></div><span id="expEnergyNum" class="expEnergyNum">0</span></div>
+    </div>
+  </div>
+  <div id="expBottom" class="expBottom" hidden>
+    <div class="expBottomInner">
+      <div id="expObjective" class="expObjective"></div>
+      <div class="expControls">
+        <button type="button" id="expLeft" class="v-btn v-btn--secondary expMove" aria-label="Dig left"></button>
+        <button type="button" id="expDown" class="v-btn v-btn--primary expMove" aria-label="Dig down"></button>
+        <button type="button" id="expRight" class="v-btn v-btn--secondary expMove" aria-label="Dig right"></button>
+        <button type="button" id="expBombBtn" class="v-btn v-btn--reward expBombBtn" aria-label="Use bomb" hidden></button>
+      </div>
+      <div id="expItems" class="expItems"></div>
+    </div>
+  </div>
   <div id="beatTarget" style="position:fixed;top:68px;left:50%;transform:translateX(-50%);z-index:5;font-size:12px;font-weight:700;color:#bfe7ff;pointer-events:none;text-shadow:0 1px 2px #000;display:none"></div>
   <div id="roomStrip"></div>
   <button id="tutorialSkip" class="btn" data-i18n="home.skip" style="position:fixed;top:10px;right:12px;z-index:7;display:none;font-size:16px;padding:8px 12px">Skip</button>
@@ -882,10 +1000,20 @@ html,body{background:var(--v-bg);color:var(--v-text);font-family:var(--v-font-bo
     <button id="updateReloadBtn" class="btn btnBig" data-i18n="update.btn" style="font-size:18px;padding:12px 24px">Refresh</button>
   </div>
 </div>
+<!-- Expedition map -->
+<div id="expedition" class="screen"></div>
+<!-- Expedition result -->
+<div id="expResult" class="screen"></div>
 <div id="pauseOverlay" class="overlayNotice" role="dialog" aria-modal="true">
   <div class="card" style="max-width:320px;align-items:center;text-align:center;gap:12px">
     <div style="font-size:20px;font-weight:700" data-i18n="pause.title">Paused</div>
     <button id="resumeBtn" class="btn btnPrimary" style="font-size:18px;padding:12px 24px" data-i18n="pause.resume">Resume</button>
+    <button id="pauseRestartBtn" class="btn" style="display:none">Restart level</button>
+    <button id="pauseSettingsBtn" class="btn">Settings</button>
+    <div id="pauseSettings">
+      <button id="pauseSoundToggle" class="btn" type="button">Sound: On</button>
+      <button id="pauseVibeToggle" class="btn" type="button">Vibration: On</button>
+    </div>
     <button id="pauseHomeBtn" class="btn" style="font-size:18px;padding:12px 24px" data-i18n="pause.home">Home</button>
   </div>
 </div>

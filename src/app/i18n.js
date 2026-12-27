@@ -39,6 +39,7 @@ const STRINGS = {
   'home.play': { en: 'Play today’s mine', es: 'Jugar la mina de hoy', pt: 'Jogar a mina de hoje', fr: 'Jouer la mine du jour' },
   'home.done': { en: 'Done for today', es: 'Listo por hoy', pt: 'Feito por hoje', fr: 'Fini pour aujourd’hui' },
   'home.practice': { en: 'Practice', es: 'Práctica', pt: 'Treino', fr: 'Entraînement' },
+  'home.expedition': { en: 'Expedition', es: 'Expedición', pt: 'Expedição', fr: 'Expédition' },
   'home.ranking': { en: 'Ranking', es: 'Ranking', pt: 'Ranking', fr: 'Classement' },
   'home.howto': { en: 'How to play', es: 'Cómo jugar', pt: 'Como jogar', fr: 'Comment jouer' },
   'home.legend': { en: 'Legend', es: 'Leyenda', pt: 'Legenda', fr: 'Légende' },

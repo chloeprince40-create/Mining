@@ -218,7 +218,10 @@ export function grantReward(state, reward, reason = 'reward', idPrefix) {
     if (amount <= 0) continue;
     const res = change(state, key, amount, reason, `${prefix}:${key}`);
     out.results.push(res);
-    if (!res.ok) out.ok = false;
+    if (!res.ok) {
+      out.ok = false;
+      if (!out.error) out.error = res.error || 'failed';
+    }
   }
   return out;
 }

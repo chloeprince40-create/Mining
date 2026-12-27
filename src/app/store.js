@@ -1,6 +1,7 @@
 // Local storage. One key: vein:v1. Always safe on empty or corrupt data.
 // Save version 2 adds the VEIN 2.0 economy block; old saves keep all data.
 import * as economy from './economy.js';
+import { sanitizeExpedition } from '../engine/expeditionState.js';
 
 const KEY = 'vein:v1';
 const MAX_DAYS = 30;
@@ -46,6 +47,7 @@ function defaults() {
     colors: { skin: '#f2d6b3', suit: '#4a74b8', suitDark: '#24457a', helmet: '#ffe06a', helmetDark: '#e0a800', lamp: '#fff9d6', lampCore: '#ffde5c', hatStyle: 'hardhat', pickaxe: 'iron' },
     ore: 0,
     economy: economy.defaultEconomy(),
+    expedition: null,
   };
 }
 
@@ -146,6 +148,8 @@ function sanitize(raw) {
   out.saveVersion = economy.SAVE_VERSION;
   out.economy = economy.migrateEconomy(raw);
   out.ore = out.economy.coins;
+  // VEIN 2.0 expedition progress: kept across reloads so the run resumes in place.
+  out.expedition = sanitizeExpedition(raw.expedition);
   if (raw.colors && typeof raw.colors === 'object') {
     const c = raw.colors;
     const hex = (v, fb) => (typeof v === 'string' && /^#[0-9a-f]{3,6}$/i.test(v)) ? v : fb;

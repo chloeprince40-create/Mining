@@ -52,6 +52,9 @@ const BASE_ICONS = {
   gem: '<polygon points="12,3 20,12 12,21 4,12"/>',
   star: '<path d="M12 3l2.7 5.6 6.1.8-4.5 4.3 1.1 6.1L12 16.9 6.6 19.8l1.1-6.1L3.2 9.4l6.1-.8L12 3z"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  arrowLeft: '<path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/>',
+  arrowDown: '<path d="M12 5v14"/><path d="M6 13l6 6 6-6"/>',
+  arrowRight: '<path d="M5 12h14"/><path d="M13 6l6 6-6 6"/>',
 };
 
 // Short names used in the 2.0 spec.
