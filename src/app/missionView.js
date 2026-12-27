@@ -9,12 +9,12 @@ const esc = (v) => String(v == null ? '' : v)
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 // Bottom navigation destinations. Only destinations whose screen exists are
-// rendered. Competition opens in a later piece.
+// rendered. All four destinations are available in VEIN 2.0.
 export const NAV_DESTINATIONS = Object.freeze([
   { id: 'home', label: 'Home', icon: 'home', ready: true },
   { id: 'workshop', label: 'Workshop', icon: 'workshop', ready: true },
   { id: 'collection', label: 'Collection', icon: 'collection', ready: true },
-  { id: 'competition', label: 'Competition', icon: 'competition', ready: false },
+  { id: 'competition', label: 'Competition', icon: 'competition', ready: true },
 ]);
 
 export function navItems() {

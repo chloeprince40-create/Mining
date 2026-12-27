@@ -17,6 +17,9 @@ import * as upgrades from '../engine/upgrades.js';
 import * as workshopView from './workshopView.js';
 import * as discoveries from '../engine/discoveries.js';
 import * as collectionView from './collectionView.js';
+import * as competitionView from './competitionView.js';
+import * as weeklyRewards from './weeklyRewards.js';
+import * as weekly from '../engine/weekly.js';
 import * as net from './net.js';
 import { addPending, flushPending as flushPendingQueue } from './pending.js';
 import * as p2p from './p2p.js';
@@ -76,6 +79,14 @@ let collectionFilter = 'all';
 let collectionSelected = null;
 let pendingDiscoveryReveals = [];
 let discoveryStripTimer = null;
+// VEIN 2.0 Competition state: Daily and Weekly tabs. Data comes from the server
+// or the local save only; nothing is invented.
+const compState = {
+  tab: 'daily',
+  daily: { status: 'idle', date: null, countries: [], winsByCountry: {}, totalPlayers: 0 },
+  weekly: { status: 'idle', period: null, seed: '', offset: 0, end: 0, entries: [], me: null, total: 0 },
+};
+let competitionSeq = 0;
 
 function grantMissionReward(prefix, reward, reason) {
   const res = economy.grantReward(S, reward, reason, prefix);
@@ -496,15 +507,18 @@ function homeFromPause() {
         day.best = Math.max(day.best || 0, game.state.score);
       }
     }
-    S.run = {
-      date: game.practice ? 'practice' : game.date,
-      salt: game.practice ? 0 : game.salt,
-      practice: game.practice,
-      moves: encodeMoves(game.moves),
-      seed: game.state.seed,
-      magnetPulls: Array.isArray(game.magnetPulls) ? game.magnetPulls : [],
-    };
-    persist();
+    // A weekly run is its own mode: it never overwrites the saved daily run.
+    if (!game.weekly) {
+      S.run = {
+        date: game.practice ? 'practice' : game.date,
+        salt: game.practice ? 0 : game.salt,
+        practice: game.practice,
+        moves: encodeMoves(game.moves),
+        seed: game.state.seed,
+        magnetPulls: Array.isArray(game.magnetPulls) ? game.magnetPulls : [],
+      };
+      persist();
+    }
   } catch {}
   // stop timers/warnings/sounds
   try { pauseGame(); } catch {}
@@ -1367,6 +1381,177 @@ function handleCollectionClick(e) {
 
 // Upgrade (a): pay ore (coins) for each cracked rock in an Expedition.
 // The stable transaction id stops a second payment on replay or resume.
+// VEIN 2.0 Competition screen: Daily tab (daily mine board + local Chase board)
+// and Weekly tab (weekly challenge board, countdown and Play this week).
+function localWeeklyInfo(period) {
+  const w = S.weekly;
+  if (w && w.period === period) {
+    return { period, best: Number(w.best) || 0, depth: Number(w.depth) || 0, longest: Number(w.longest) || 0, rank: w.rank || null };
+  }
+  return { period, best: 0, depth: 0, longest: 0, rank: null };
+}
+
+function localDailyBest(date) {
+  const day = S.days && S.days[date];
+  if (!day) return 0;
+  let best = Number(day.best) || 0;
+  for (const a of day.attempts || []) best = Math.max(best, Number(a && a.score) || 0);
+  return best;
+}
+
+function openCompetition() {
+  mode = 'competition';
+  closeSettings();
+  hideExpeditionUi();
+  if (game) { stopRunTimers(); stopLoop(); game = null; }
+  const hudEl = document.querySelector('.hud'); if (hudEl) hudEl.style.display = 'none';
+  const chainEl = document.querySelector('.chainBarWrap'); if (chainEl) chainEl.style.display = 'none';
+  const lrb = $('legendRunBtn'); if (lrb) lrb.style.display = 'none';
+  if (compState.tab !== 'weekly') compState.tab = 'daily';
+  if (compState.tab === 'weekly') compState.weekly.status = 'loading';
+  else compState.daily.status = 'loading';
+  renderCompetition();
+  ui.showScreen('competition');
+  showBottomNav('competition');
+  refreshCompetition();
+}
+
+function renderCompetition() {
+  const el = $('competition');
+  if (!el) return;
+  const keep = el.scrollTop;
+  const today = todayUtc();
+  const localPeriod = weekly.weeklyPeriodKey(Date.now());
+  const w = compState.weekly;
+  const ready = w.status === 'ready' && w.period;
+  const period = ready ? w.period : localPeriod;
+  const bounds = weekly.weeklyPeriodBounds(period);
+  const end = ready && w.end ? w.end : bounds.end;
+  const offset = ready && Number.isFinite(w.offset) ? w.offset : 0;
+  const remainingMs = Math.max(0, end - (Date.now() + offset));
+  el.innerHTML = competitionView.competitionHtml({
+    tab: compState.tab,
+    coins: economy.getCoins(S),
+    crystals: economy.getCrystals(S),
+    country: S.country,
+    pid: S.pid,
+    winsNote: i18n.t('country.winsNote'),
+    daily: { ...compState.daily, localBest: localDailyBest(today) },
+    chase: S.chaseRecord || { bestScore: 0, bestDepth: 0 },
+    weekly: {
+      ...w,
+      period,
+      seed: ready && w.seed ? w.seed : weekly.weeklySeed(localPeriod),
+      remainingMs,
+      local: localWeeklyInfo(localPeriod),
+    },
+  });
+  try { el.scrollTop = keep; } catch {}
+}
+
+async function refreshCompetition() {
+  const seq = ++competitionSeq;
+  const tab = compState.tab;
+  if (tab === 'daily') {
+    compState.daily.status = 'loading';
+    renderCompetition();
+    const date = todayUtc();
+    if (net.isOfflineNow() || !net.hasBackend()) {
+      compState.daily = { status: 'offline', date, countries: [], winsByCountry: {}, totalPlayers: 0 };
+      if (seq === competitionSeq) renderCompetition();
+      return;
+    }
+    try {
+      const data = await net.fetchDaily(date);
+      if (seq !== competitionSeq) return;
+      if (!data) {
+        compState.daily = { status: 'offline', date, countries: [], winsByCountry: {}, totalPlayers: 0 };
+        renderCompetition();
+        return;
+      }
+      const countries = (Array.isArray(data.countries) ? data.countries.slice() : [])
+        .map((c) => ({ c: c.c, n: Number(c.n) || 0, avg: Number(c.avg) || 0 }))
+        .sort((a, b) => (b.avg - a.avg) || (b.n - a.n) || String(a.c).localeCompare(String(b.c)));
+      const totalPlayers = Number((data.global && data.global.n) || 0) || countries.reduce((a, c) => a + c.n, 0);
+      const mpData = await net.mpRanking().catch(() => null);
+      if (seq !== competitionSeq) return;
+      const winsByCountry = {};
+      if (mpData && Array.isArray(mpData.countries)) {
+        for (const c of mpData.countries) winsByCountry[c.c] = c.wins || 0;
+      }
+      compState.daily = { status: 'ready', date, countries, winsByCountry, totalPlayers };
+    } catch (e) {
+      if (seq !== competitionSeq) return;
+      compState.daily = { status: 'offline', date, countries: [], winsByCountry: {}, totalPlayers: 0 };
+    }
+    if (seq === competitionSeq) renderCompetition();
+  } else {
+    compState.weekly.status = 'loading';
+    renderCompetition();
+    if (net.isOfflineNow() || !net.hasBackend()) {
+      compState.weekly = { ...compState.weekly, status: 'offline', entries: [], me: null, total: 0 };
+      if (seq === competitionSeq) renderCompetition();
+      return;
+    }
+    try {
+      const data = await net.fetchWeekly(S.pid);
+      if (seq !== competitionSeq) return;
+      if (!data || !data.period) {
+        compState.weekly = { ...compState.weekly, status: 'offline', entries: [], me: null, total: 0 };
+        renderCompetition();
+        return;
+      }
+      const bounds = weekly.weeklyPeriodBounds(data.period);
+      compState.weekly = {
+        status: 'ready',
+        period: data.period,
+        seed: data.seed || weekly.weeklySeed(data.period),
+        offset: Number(data.serverTime) - Date.now(),
+        end: Number(data.periodEnd) || bounds.end,
+        entries: Array.isArray(data.entries) ? data.entries : [],
+        me: data.me || null,
+        total: Number(data.total) || 0,
+      };
+    } catch (e) {
+      if (seq !== competitionSeq) return;
+      compState.weekly = { ...compState.weekly, status: 'offline', entries: [], me: null, total: 0 };
+    }
+    if (seq === competitionSeq) renderCompetition();
+  }
+}
+
+function updateCompetitionCountdown() {
+  if (mode !== 'competition') return;
+  const el = document.querySelector('[data-comp-countdown]');
+  if (!el) return;
+  const w = compState.weekly;
+  const ready = w.status === 'ready' && w.period;
+  const period = ready ? w.period : weekly.weeklyPeriodKey(Date.now());
+  const end = ready && w.end ? w.end : weekly.weeklyPeriodBounds(period).end;
+  const offset = ready && Number.isFinite(w.offset) ? w.offset : 0;
+  el.textContent = competitionView.countdownText(Math.max(0, end - (Date.now() + offset)));
+}
+
+function handleCompetitionClick(e) {
+  const t = e.target;
+  if (!t || !t.closest) return;
+  if (t.closest('#competitionBack')) { goHome(); return; }
+  const tabBtn = t.closest('[data-comp-tab]');
+  if (tabBtn) {
+    const tab = tabBtn.getAttribute('data-comp-tab') === 'weekly' ? 'weekly' : 'daily';
+    if (tab !== compState.tab) {
+      compState.tab = tab;
+      const el = $('competition');
+      if (el) { try { el.scrollTop = 0; } catch {} }
+      refreshCompetition();
+    }
+    return;
+  }
+  if (t.closest('[data-comp-action="play-weekly"]')) {
+    startWeeklyRun();
+  }
+}
+
 function grantExpeditionOre(exp, levelIndex, e) {
   if (!exp || !e || !(e.amount > 0)) return;
   const txId = `exp:ore:${exp.id}:${levelIndex}:${e.key}`;
@@ -1545,6 +1730,76 @@ function startRun(practice) {
   }
 }
 
+
+// VEIN 2.0 weekly run: its own honest mode. Same deterministic generator as the
+// daily mine, but with the weekly seed; it uses no daily attempts or daily goal,
+// never touches S.record, and feeds one verified score to /api/weekly/submit.
+function startWeeklyRun() {
+  ensureAudio();
+  hideExpeditionUi();
+  hideBottomNav();
+  const period = weekly.weeklyPeriodKey(Date.now());
+  const seed = weekly.weeklySeed(period);
+  game = {
+    state: createState(seed),
+    practice: true,
+    weekly: true,
+    weeklyPeriod: period,
+    weeklyRunId: makeRunId(),
+    weeklyStatus: '',
+    weeklyResult: null,
+    date: null,
+    salt: 0,
+    moves: [],
+    prevTunnel: null,
+    tutorial: false,
+    started: false,
+    attemptConsumed: false,
+    maxTierThisRun: -1,
+    goal: null,
+    beatTarget: null,
+    beatRun: false,
+  };
+  latestSummary = null;
+  game.darkTriggerDepth = darkmode.darkTriggerDepth(seed);
+  game.darkNextDepthM = game.darkTriggerDepth;
+  game.darkDurationMs = darkmode.darkDurationMs(seed);
+  game.darkTriggered = false;
+  game.darkUntil = 0;
+  game.lightUntil = 0;
+  analytics.track('run_start', { mode: 'weekly' });
+  mode = 'play';
+  ui.showScreen('play');
+  const hudEl = document.querySelector('.hud'); if (hudEl) hudEl.style.display = '';
+  const chainEl = document.querySelector('.chainBarWrap'); if (chainEl) chainEl.style.display = '';
+  const gl = $('goalLine'); if (gl) { gl.style.display = 'none'; }
+  ui.setGoalLine('', 0);
+  const lrb = $('legendRunBtn'); if (lrb) lrb.style.display = 'none';
+  const tp = $('tutorialPrompt'); if (tp) tp.style.display = 'none';
+  const ts = $('tutorialSkip'); if (ts) ts.style.display = 'none';
+  renderer.setGame(game);
+  renderer.playerVisual.row = game.state.row;
+  renderer.playerVisual.col = game.state.col;
+  renderer.playerVisual.t = 1;
+  ui.setHud({
+    score: game.state.score,
+    energy: game.state.energy,
+    maxEnergy: CONFIG.energyMax,
+    flag: S.country || '',
+    rank: null,
+    chainLen: game.state.chain.len,
+    chainColor: game.state.chain.color,
+    depth: game.state.depth * CONFIG.metersPerRow,
+  });
+  moveQueue = [];
+  ui.setAttemptDots(0);
+  game.rockWarning = null;
+  game.rockWarnings = [];
+  game._rockTimers = [];
+  startLoop();
+  scheduleRockfall(9000);
+  try { updateItemStatus(); } catch {}
+}
 
 function chaseInterval(rowsDug) {
   const cfg = CONFIG.chase || {};
@@ -2831,7 +3086,7 @@ function applyMove(dir, auto = false) {
   } catch {}
   // Tier check: reaching a new depth tier is a win moment.
   try {
-    if (game && game.state && !game.state.over) {
+    if (game && game.state && !game.state.over && !game.weekly) {
       const before = game.maxTierThisRun;
       const awarded = awardTiers(game, S, CONFIG);
       for (const i of awarded) {
@@ -2889,7 +3144,7 @@ function applyMove(dir, auto = false) {
       }
     }
   }
-  if (!game.expedition) {
+  if (!game.expedition && !game.weekly) {
     S.run = {
       date: game.practice ? 'practice' : game.date,
       salt: game.practice ? 0 : game.salt,
@@ -2899,7 +3154,7 @@ function applyMove(dir, auto = false) {
       magnetPulls: Array.isArray(game.magnetPulls) ? game.magnetPulls : [],
     };
     persist();
-  } else {
+  } else if (game.expedition) {
     const exp = S.expedition;
     if (exp && exp.activeLevel) {
       expState.recordLevelProgress(exp, {
@@ -3099,8 +3354,11 @@ function onRunEnd() {
   missionEvent('run', 1);
   mode = 'dead';
   // A finished run must not be resumed from storage on reload.
-  S.run = null;
-  persist();
+  // A weekly run keeps the saved daily run untouched.
+  if (!game.weekly) {
+    S.run = null;
+    persist();
+  }
   // Clear any pending cave-in and stop the falling-rock pose once the run is over.
   if (game && game.state) {
     game.state.pendingCaveIns = [];
@@ -3141,7 +3399,7 @@ function onRunEnd() {
   }
   // update player record
   if (!S.record) S.record = { bestScore: 0, bestDepth: 0, bestChain: 0, vsWins: 0, vsLosses: 0 };
-  if (!game.chase && !game.beatRun) {
+  if (!game.chase && !game.beatRun && !game.weekly) {
     S.record.bestScore = Math.max(S.record.bestScore || 0, game.state.score || 0);
     S.record.bestDepth = Math.max(S.record.bestDepth || 0, (game.state.depth || 0) * CONFIG.metersPerRow);
     S.record.bestChain = Math.max(S.record.bestChain || 0, game.state.longest || 0);
@@ -3153,6 +3411,17 @@ function onRunEnd() {
     S.chaseRecord.bestScore = Math.max(prevBest, game.state.score || 0);
     S.chaseRecord.bestDepth = Math.max(S.chaseRecord.bestDepth || 0, (game.state.depth || 0) * CONFIG.metersPerRow);
     S.chaseRecord.bestChain = Math.max(S.chaseRecord.bestChain || 0, game.state.longest || 0);
+  }
+  if (game.weekly) {
+    // Weekly local best for this period, then one verified submission.
+    if (!S.weekly || S.weekly.period !== game.weeklyPeriod) {
+      S.weekly = { period: game.weeklyPeriod, best: 0, depth: 0, longest: 0, rank: null };
+    }
+    S.weekly.best = Math.max(Number(S.weekly.best) || 0, Number(game.state.score) || 0);
+    S.weekly.depth = Math.max(Number(S.weekly.depth) || 0, (Number(game.state.depth) || 0) * CONFIG.metersPerRow);
+    S.weekly.longest = Math.max(Number(S.weekly.longest) || 0, Number(game.state.longest) || 0);
+    persist();
+    submitWeeklyRun(game);
   }
   if (game && game.beatRun) {
     S.beatTarget = null;
@@ -3176,7 +3445,7 @@ function onRunEnd() {
   if (!game.multiplayer) {
     discoveryEvent({
       type: 'run_end',
-      mode: game.chase ? 'chase' : game.practice ? 'practice' : 'daily',
+      mode: game.chase ? 'chase' : game.weekly ? 'weekly' : game.practice ? 'practice' : 'daily',
       score: Number(game.state.score) || 0,
       depthM: (Number(game.state.depth) || 0) * CONFIG.metersPerRow,
       energy: Math.max(0, Math.floor(Number(game.state.energy) || 0)),
@@ -3431,7 +3700,7 @@ function renderDeadCard() {
   if (dep) dep.textContent = i18n.t('dead.depth', { depth: game.state.depth * CONFIG.metersPerRow });
   const tierEl = $('deadTier');
   if (tierEl) {
-    if (game.chase) { tierEl.style.display = 'none'; tierEl.textContent = ''; }
+    if (game.chase || game.weekly) { tierEl.style.display = 'none'; tierEl.textContent = ''; }
     else {
       const ti = (game && Number.isFinite(game.maxTierThisRun)) ? game.maxTierThisRun : ((S.bestTier || 0) - 1);
       const tiers = CONFIG.tiers || [];
@@ -3462,14 +3731,15 @@ function renderDeadCard() {
     }
   }
   if (rewardsEl) {
-    const hasReward = !game.chase && ((tierEl && tierEl.style.display !== 'none' && tierEl.textContent) || (goalEl && goalEl.style.display !== 'none') || (oreEl && oreEl.style.display !== 'none'));
+    const hasReward = !game.chase && !game.weekly && ((tierEl && tierEl.style.display !== 'none' && tierEl.textContent) || (goalEl && goalEl.style.display !== 'none') || (oreEl && oreEl.style.display !== 'none'));
     rewardsEl.style.display = hasReward ? 'flex' : 'none';
   }
   const deadRoot = $('dead');
   if (deadRoot) deadRoot.classList.toggle('chaseEnd', !!game.chase);
   const beatEl = $('deadBeat');
   if (beatEl) {
-    if (game.chase) { beatEl.style.display = 'none'; beatEl.textContent = ''; }
+    if (game.weekly) { beatEl.textContent = 'Weekly challenge · one best score per week'; beatEl.style.display = ''; }
+    else if (game.chase) { beatEl.style.display = 'none'; beatEl.textContent = ''; }
     else {
       const ti = (game && Number.isFinite(game.maxTierThisRun)) ? game.maxTierThisRun : ((S.bestTier || 0) - 1);
       const tiers = CONFIG.tiers || [];
@@ -3482,7 +3752,12 @@ function renderDeadCard() {
   if (lng) lng.textContent = i18n.t('dead.longest', { n: game.state.longest || 0 });
   const bd = $('deadBreakdown');
   if (bd) {
-    if (game.chase) {
+    if (game.weekly) {
+      const w = S.weekly && S.weekly.period === game.weeklyPeriod ? S.weekly : { best: 0 };
+      let line = 'Weekly best: ' + (w.best || 0);
+      if ((w.best || 0) > 0 && (game.state.score || 0) >= (w.best || 0)) line += ' · New best!';
+      bd.textContent = line;
+    } else if (game.chase) {
       const cr = S.chaseRecord || { bestScore: 0 };
       const best = cr.bestScore || 0;
       let line = 'Chase best: ' + best;
@@ -3507,6 +3782,9 @@ function renderDeadCard() {
     if (game.chase) {
       triesEl.style.display = 'none';
       triesEl.textContent = '';
+    } else if (game.weekly) {
+      triesEl.style.display = 'none';
+      triesEl.textContent = '';
     } else if (game.tutorial) {
       triesEl.textContent = '';
     } else if (game.multiplayer) {
@@ -3522,7 +3800,7 @@ function renderDeadCard() {
     }
   }
   const dr = $('deadRank');
-  if (dr && game && game.chase) {
+  if (dr && game && (game.chase || game.weekly)) {
     dr.style.display = 'none';
     dr.innerHTML = '';
   } else if (dr && game && game.multiplayer) {
@@ -3581,9 +3859,9 @@ function renderDeadCard() {
   const beatRunBtn = $('beatRunBtn');
   if (beatRunBtn) beatRunBtn.style.display = (game.chase || game.practice) ? 'none' : '';
   const cardBtn = $('cardBtn');
-  if (cardBtn) cardBtn.style.display = game.chase ? 'none' : '';
+  if (cardBtn) cardBtn.style.display = (game.chase || game.weekly) ? 'none' : '';
   const countriesBtn = $('countriesBtn');
-  if (countriesBtn) countriesBtn.style.display = game.chase ? 'none' : '';
+  if (countriesBtn) countriesBtn.style.display = (game.chase || game.weekly) ? 'none' : '';
   const mpAgain = $('mpAgainBtn');
   if (mpAgain) mpAgain.style.display = (game.chase || !game.multiplayer) ? 'none' : '';
   const deadBeatTarget = $('deadBeatTarget');
@@ -3598,6 +3876,56 @@ function renderDeadCard() {
       deadBeatTarget.textContent = '';
     }
   }
+  renderDeadWeekly();
+}
+
+function renderDeadWeekly() {
+  const el = $('deadWeekly');
+  if (!el) return;
+  if (!game || !game.weekly) { el.style.display = 'none'; el.textContent = ''; return; }
+  el.style.display = '';
+  el.textContent = game.weeklyStatus || 'Submitting weekly run...';
+}
+
+async function submitWeeklyRun(g) {
+  if (!g || !g.weekly) return;
+  const payload = {
+    pid: S.pid,
+    country: S.country,
+    runId: g.weeklyRunId,
+    moves: encodeMoves(g.moves || []),
+    pulls: Array.isArray(g.magnetPulls) ? g.magnetPulls : [],
+    ruleVersion: CONFIG.ruleVersion,
+  };
+  g.weeklyStatus = 'Submitting weekly run...';
+  if (mode === 'dead' && game === g) renderDeadWeekly();
+  try {
+    const res = await net.submitWeekly(payload);
+    if (res && res.ok) {
+      const period = res.period || g.weeklyPeriod;
+      if (!S.weekly || S.weekly.period !== period) S.weekly = { period, best: 0, depth: 0, longest: 0, rank: null };
+      S.weekly.best = Math.max(Number(S.weekly.best) || 0, Number(res.best) || 0);
+      S.weekly.depth = Math.max(Number(S.weekly.depth) || 0, Number(res.bestDepth != null ? res.bestDepth : res.depth) || 0);
+      S.weekly.longest = Math.max(Number(S.weekly.longest) || 0, Number(res.bestLongest != null ? res.bestLongest : res.longest) || 0);
+      if (Number.isInteger(res.rank) && res.rank > 0) S.weekly.rank = res.rank;
+      // Rewards paid through the economy layer with stable per-period tx ids.
+      const rw = weeklyRewards.claimWeeklyRewards(S, period, res.rank);
+      try { economy.payLevelRewards(S); } catch {}
+      persist();
+      g.weeklyResult = res;
+      const bits = ['Verified: ' + (Number(res.score) || 0)];
+      if (res.improved === false && (Number(res.best) || 0) > 0) bits.push('best ' + res.best);
+      if (res.rank) bits.push('rank ' + res.rank);
+      if (rw.claimed) bits.push('weekly rewards claimed');
+      g.weeklyStatus = bits.join(' · ');
+      analytics.track('weekly_submit_ok', { score: Number(res.score) || 0, duplicate: !!res.duplicate });
+    } else {
+      g.weeklyStatus = "Submitted? No — can't reach the board now. Your run is saved on this device.";
+    }
+  } catch (e) {
+    g.weeklyStatus = "Can't reach the board now. Your run is saved on this device.";
+  }
+  if (mode === 'dead' && game === g) renderDeadWeekly();
 }
 
 function updateStreak(date) {
@@ -4315,6 +4643,10 @@ function handleChase() {
 }
 
 function handleAgain() {
+  if (game && game.weekly) {
+    startWeeklyRun();
+    return;
+  }
   if (game && game.chase) {
     startChaseRun();
     return;
@@ -4874,6 +5206,7 @@ function boot() {
       const dest = b.getAttribute('data-nav');
       if (dest === 'workshop') { if (mode !== 'workshop') openWorkshop(); return; }
       if (dest === 'collection') { if (mode !== 'collection') openCollection(); return; }
+      if (dest === 'competition') { if (mode !== 'competition') openCompetition(); return; }
       if (dest === 'home' && mode !== 'home') goHome();
       else if (dest === 'home') { const h = $('home'); if (h) h.scrollTop = 0; }
     });
@@ -4884,6 +5217,8 @@ function boot() {
   if (workshopEl) workshopEl.addEventListener('click', handleWorkshopClick);
   const collectionEl = $('collection');
   if (collectionEl) collectionEl.addEventListener('click', handleCollectionClick);
+  const competitionEl = $('competition');
+  if (competitionEl) competitionEl.addEventListener('click', handleCompetitionClick);
   bindClick('homeWorkshopBtn', openWorkshop);
   bindClick('homeCollectionBtn', openCollection);
   bindClick('expPauseBtn', () => { try { pauseGame(); } catch {} });
@@ -5014,6 +5349,8 @@ function boot() {
 
   // periodic countdown
   setInterval(updateCountdown, 30000);
+  // Competition weekly countdown ticks every second while the screen is open.
+  setInterval(() => { try { updateCompetitionCountdown(); } catch {} }, 1000);
 }
 
 // expose CONFIG.tutorialSeed? not needed
@@ -5035,12 +5372,14 @@ window.addEventListener('online', async () => {
   if (mode === 'home') refreshHome();
   const cs = $('country');
   if (cs && cs.classList.contains('active')) loadCountry();
+  if (mode === 'competition') refreshCompetition();
 });
 
 window.addEventListener('offline', () => {
   if (mode === 'home') refreshHome();
   const cs = $('country');
   if (cs && cs.classList.contains('active')) loadCountry();
+  if (mode === 'competition') refreshCompetition();
 });
 
 

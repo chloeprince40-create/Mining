@@ -93,9 +93,10 @@ npx wrangler d1 create vein-db
 
 ```sh
 npx wrangler d1 execute vein-db --remote --file=migrations/0001_phase6_backend.sql
+npx wrangler d1 execute vein-db --remote --file=migrations/0002_weekly.sql
 ```
 
-The same file is in `migrations/0001_phase6_backend.sql`.
+The migration files are `migrations/0001_phase6_backend.sql` and `migrations/0002_weekly.sql`. `0002_weekly.sql` adds the `weekly_scores` table and its indexes for `/api/weekly` and `/api/weekly/submit`; the Worker also creates them on the first weekly request.
 
 4. Build and deploy:
 

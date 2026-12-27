@@ -54,6 +54,7 @@ function defaults() {
     missions: null,
     upgrades: defaultUpgrades(),
     discoveries: defaultDiscoveries(),
+    weekly: null,
   };
 }
 
@@ -162,6 +163,20 @@ function sanitize(raw) {
   out.upgrades = sanitizeUpgrades(raw.upgrades);
   // VEIN 2.0 Collection: found finds, counters and the safe retro flag.
   out.discoveries = sanitizeDiscoveries(raw.discoveries);
+  // VEIN 2.0 weekly challenge: last played period and local best for that period.
+  if (raw.weekly && typeof raw.weekly === 'object') {
+    const w = raw.weekly;
+    const period = typeof w.period === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(w.period) ? w.period : null;
+    if (period) {
+      out.weekly = {
+        period,
+        best: Math.max(0, Math.floor(Number(w.best) || 0)),
+        depth: Math.max(0, Math.floor(Number(w.depth) || 0)),
+        longest: Math.max(0, Math.floor(Number(w.longest) || 0)),
+        rank: Number.isInteger(w.rank) && w.rank > 0 ? w.rank : null,
+      };
+    }
+  }
   if (raw.colors && typeof raw.colors === 'object') {
     const c = raw.colors;
     const hex = (v, fb) => (typeof v === 'string' && /^#[0-9a-f]{3,6}$/i.test(v)) ? v : fb;

@@ -4,6 +4,8 @@ import * as p2p from './p2p.js';
 export const API = {
   score: '/api/score',
   daily: '/api/daily',
+  weekly: '/api/weekly',
+  weeklySubmit: '/api/weekly/submit',
   config: '/api/config',
   event: '/api/event',
   mpJoin: '/api/mp/join',
@@ -142,6 +144,27 @@ export async function fetchDaily(date) {
   if (data && data.offline) { backend = false; return null; }
   if (!res.ok) throw new Error(`HTTP_${res.status}`);
   return data;
+}
+
+export async function fetchWeekly(pid) {
+  if (!backend || isOffline()) return null;
+  const q = pid ? `?pid=${encodeURIComponent(pid)}` : '';
+  const res = await fetch(`${API.weekly}${q}`, { cache: 'no-store' });
+  let data = null;
+  try { data = await res.json(); } catch {}
+  if (data && data.offline) { backend = false; return null; }
+  if (!res.ok) throw new Error(`HTTP_${res.status}`);
+  return data;
+}
+
+export async function submitWeekly(payload) {
+  if (!backend || isOffline()) return { ok: false, offline: true };
+  try {
+    return await postJson(API.weeklySubmit, payload);
+  } catch (e) {
+    if (e && e.data && e.data.offline) { backend = false; return { ok: false, offline: true }; }
+    throw e;
+  }
 }
 
 export async function sendEvents(events, pid) {

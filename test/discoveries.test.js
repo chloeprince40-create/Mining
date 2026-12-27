@@ -349,12 +349,12 @@ test('discoveries: old-save migration, bad data cleanup and nav state', () => {
   } finally {
     globalThis.localStorage = prev;
   }
-  // Bottom nav: Collection is ready, Competition stays hidden.
+  // Bottom nav: Collection is ready and Competition is ready (Piece 6), so all four tabs show.
   const colNav = missionView.NAV_DESTINATIONS.find((d) => d.id === 'collection');
   const compNav = missionView.NAV_DESTINATIONS.find((d) => d.id === 'competition');
   assert.equal(colNav.ready, true);
-  assert.equal(compNav.ready, false);
+  assert.equal(compNav.ready, true);
   const items = missionView.navItems().map((i) => i.id);
-  assert.deepEqual(items, ['home', 'workshop', 'collection']);
-  assert.equal(missionView.navItems().some((i) => i.id === 'competition'), false);
+  assert.deepEqual(items, ['home', 'workshop', 'collection', 'competition']);
+  assert.equal(missionView.navItems().some((i) => i.id === 'competition'), true);
 });

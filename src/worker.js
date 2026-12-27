@@ -1,6 +1,7 @@
 // build f9de02376e
 import { CONFIG } from './engine/config.js';
 import { dailySalt, dailySeed } from './engine/daily.js';
+import { weeklyPeriodKey, weeklyPeriodBounds, weeklySeed } from './engine/weekly.js';
 import { simulate } from './engine/engine.js';
 import { COUNTRY_CODES } from './engine/countries.js';
 
@@ -214,6 +215,20 @@ async function migrate(db) {
       props TEXT,
       country TEXT
     )`,
+    `CREATE TABLE IF NOT EXISTS weekly_scores (
+      period TEXT NOT NULL,
+      pid TEXT NOT NULL,
+      country TEXT,
+      moves TEXT NOT NULL,
+      pulls TEXT,
+      score INTEGER NOT NULL,
+      depth INTEGER NOT NULL,
+      longest INTEGER NOT NULL,
+      submitted_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL,
+      run_id TEXT,
+      PRIMARY KEY (period, pid)
+    )`,
   ];
   for (const sql of creates) await db.prepare(sql).run();
 
@@ -240,6 +255,8 @@ async function migrate(db) {
     'CREATE INDEX IF NOT EXISTS idx_rate_window ON rate(window)',
     'CREATE INDEX IF NOT EXISTS idx_events_day ON events(day)',
     'CREATE INDEX IF NOT EXISTS idx_mp_country_stats_rank ON mp_country_stats(score_sum DESC, wins DESC)',
+    'CREATE INDEX IF NOT EXISTS idx_weekly_period_rank ON weekly_scores(period, score DESC, submitted_at ASC, pid ASC)',
+    'CREATE UNIQUE INDEX IF NOT EXISTS idx_weekly_run_unique ON weekly_scores(run_id) WHERE run_id IS NOT NULL',
   ];
   for (const sql of indexes) await db.prepare(sql).run();
 }
@@ -590,6 +607,171 @@ async function handleDaily(request, env) {
   };
   cache.set(date, { data, exp: Date.now() + 60000 });
   return json(data);
+}
+
+// VEIN 2.0 weekly challenge: one deterministic mine per UTC week, one best
+// verified score per player per period. Period comes from server time only.
+const WEEKLY_TOP_LIMIT = 50;
+
+async function weeklyRankFor(db, period, pid, row) {
+  const ahead = await db.prepare(
+    `SELECT COUNT(*) AS c FROM weekly_scores WHERE period = ? AND (
+       score > ? OR (score = ? AND (submitted_at < ? OR (submitted_at = ? AND pid < ?)))
+     )`,
+  ).bind(period, row.score, row.score, row.submitted_at, row.submitted_at, pid).first();
+  return (Number(ahead && ahead.c) || 0) + 1;
+}
+
+async function handleWeekly(request, env) {
+  const url = new URL(request.url);
+  const pidRaw = url.searchParams.get('pid');
+  if (pidRaw !== null && pidRaw !== '' && !PID_RE.test(pidRaw)) return err('BAD_PID', 400);
+  const pid = pidRaw ? pidRaw.toLowerCase() : null;
+  const db = env.DB;
+  await ensureSchema(db);
+  const now = Date.now();
+  const period = weeklyPeriodKey(now);
+  const bounds = weeklyPeriodBounds(period);
+  const seed = weeklySeed(period);
+  const rows = await db.prepare(
+    `SELECT pid, country, score, depth, longest, submitted_at FROM weekly_scores
+     WHERE period = ? ORDER BY score DESC, submitted_at ASC, pid ASC LIMIT ?`,
+  ).bind(period, WEEKLY_TOP_LIMIT).all();
+  const entries = (rows.results || []).map((r, i) => ({
+    rank: i + 1,
+    pid: r.pid,
+    country: r.country || null,
+    score: Number(r.score) || 0,
+    depth: Number(r.depth) || 0,
+    longest: Number(r.longest) || 0,
+  }));
+  const totalRow = await db.prepare('SELECT COUNT(*) AS c FROM weekly_scores WHERE period = ?').bind(period).first();
+  const total = Number(totalRow && totalRow.c) || 0;
+  let me = null;
+  if (pid) {
+    const mine = await db.prepare(
+      'SELECT pid, country, score, depth, longest, submitted_at FROM weekly_scores WHERE period = ? AND pid = ?',
+    ).bind(period, pid).first();
+    if (mine) {
+      const rank = await weeklyRankFor(db, period, pid, mine);
+      me = {
+        rank,
+        pid,
+        country: mine.country || null,
+        score: Number(mine.score) || 0,
+        best: Number(mine.score) || 0,
+        depth: Number(mine.depth) || 0,
+        longest: Number(mine.longest) || 0,
+      };
+    }
+  }
+  return json({ ok: true, period, seed, serverTime: now, periodStart: bounds.start, periodEnd: bounds.end, total, entries, me });
+}
+
+async function handleWeeklySubmit(request, env) {
+  const fail = async (code, status, extra) => {
+    await monitor(env, 'weekly_fail', code);
+    return err(code, status, extra);
+  };
+  if (!originOk(request)) return fail('BAD_ORIGIN', 403);
+  const parsed = await readJsonBody(request, 4096);
+  if (parsed.errorCode) return fail(parsed.errorCode, parsed.errorStatus);
+  const body = parsed.body;
+  const { moves, pulls, country: clientCountry, runId: clientRunId } = body;
+  if (typeof body.pid !== 'string' || !PID_RE.test(body.pid)) return fail('BAD_PID', 400);
+  if (typeof moves !== 'string' || moves.length === 0 || moves.length > 2048) return fail('BAD_MOVES', 400);
+  let pullList = [];
+  if (pulls !== undefined) {
+    if (!Array.isArray(pulls) || pulls.length > 500 || !pulls.every(validPull)) return fail('BAD_PULLS', 400);
+    pullList = pulls;
+  }
+  const cc = countryInput(clientCountry);
+  if (!cc.ok) return fail('BAD_COUNTRY', 400);
+  if (clientRunId !== undefined && (typeof clientRunId !== 'string' || !RUN_ID_RE.test(clientRunId))) return fail('BAD_RUN_ID', 400);
+  if (body.ruleVersion !== undefined && !Number.isInteger(body.ruleVersion)) return fail('BAD_RULE_VERSION', 400);
+  for (const field of ['score', 'clientScore', 'depth', 'longest']) {
+    const v = body[field];
+    if (v !== undefined && (!Number.isInteger(v) || v < 0)) return fail('BAD_SCORE', 400);
+  }
+  const pid = body.pid.toLowerCase();
+  const db = env.DB;
+  await ensureSchema(db);
+  const countryClean = countryFromRequest(request) || cc.value;
+  const window = Math.floor(Date.now() / RATE_WINDOW_MS);
+  if ((await bumpRate(db, 'w:' + pid, window)) > RATE_LIMITS.pid) return fail('RATE_LIMITED', 429);
+  const netKey = await networkRateKey(request, window);
+  if (netKey && (await bumpRate(db, netKey, window)) > RATE_LIMITS.network) return fail('RATE_LIMITED', 429);
+  if (countryClean && (await bumpRate(db, 'c:' + countryClean, window)) > RATE_LIMITS.country) return fail('RATE_LIMITED', 429);
+
+  // The server decides the period from its own clock, never from the client.
+  const now = Date.now();
+  const period = weeklyPeriodKey(now);
+  const seed = weeklySeed(period);
+  const res = simulate(seed, moves, pullList);
+  if (!res.valid) return fail('INVALID_MOVES', 400);
+  for (const [field, actual] of [['score', res.score], ['clientScore', res.score], ['depth', res.depth], ['longest', res.longest]]) {
+    if (body[field] !== undefined && body[field] !== actual) return fail('SCORE_MISMATCH', 400, { field });
+  }
+
+  const runId = clientRunId || await legacyRunId('weekly|' + period, pid, moves, pullList);
+  const respond = async (duplicate, didImprove) => {
+    const bestRow = await db.prepare(
+      'SELECT pid, country, score, depth, longest, submitted_at FROM weekly_scores WHERE period = ? AND pid = ?',
+    ).bind(period, pid).first();
+    const rank = await weeklyRankFor(db, period, pid, bestRow);
+    const totalRow = await db.prepare('SELECT COUNT(*) AS c FROM weekly_scores WHERE period = ?').bind(period).first();
+    return json({
+      ok: true,
+      period,
+      seed,
+      serverTime: now,
+      score: res.score,
+      depth: res.depth,
+      longest: res.longest,
+      best: Number(bestRow.score) || 0,
+      bestDepth: Number(bestRow.depth) || 0,
+      bestLongest: Number(bestRow.longest) || 0,
+      rank,
+      total: Number(totalRow && totalRow.c) || 0,
+      improved: !!didImprove,
+      ...(duplicate ? { duplicate: true } : {}),
+    });
+  };
+
+  const dupRow = await db.prepare('SELECT period, pid FROM weekly_scores WHERE run_id = ?').bind(runId).first();
+  if (dupRow) {
+    if (dupRow.period !== period || dupRow.pid !== pid) return fail('RUN_ID_CONFLICT', 409);
+    return respond(true, false);
+  }
+  const prev = await db.prepare('SELECT score FROM weekly_scores WHERE period = ? AND pid = ?').bind(period, pid).first();
+  const improved = !prev || res.score > (Number(prev.score) || 0);
+  try {
+    // One best row per player per period: a higher verified score replaces it,
+    // an equal or lower score keeps the earlier row and its earlier submission time.
+    await db.prepare(
+      `INSERT INTO weekly_scores (period, pid, country, moves, pulls, score, depth, longest, submitted_at, updated_at, run_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(period, pid) DO UPDATE SET
+         country = excluded.country,
+         moves = excluded.moves,
+         pulls = excluded.pulls,
+         score = excluded.score,
+         depth = excluded.depth,
+         longest = excluded.longest,
+         submitted_at = excluded.submitted_at,
+         updated_at = excluded.updated_at,
+         run_id = excluded.run_id
+       WHERE excluded.score > weekly_scores.score`,
+    ).bind(period, pid, countryClean, moves, JSON.stringify(pullList), res.score, res.depth, res.longest, now, now, runId).run();
+  } catch (e) {
+    const raced = await db.prepare('SELECT period, pid FROM weekly_scores WHERE run_id = ?').bind(runId).first();
+    if (raced) {
+      if (raced.period !== period || raced.pid !== pid) return fail('RUN_ID_CONFLICT', 409);
+      return respond(true, false);
+    }
+    throw e;
+  }
+  return respond(false, improved);
 }
 
 function handleConfig(request, env) {
@@ -1055,6 +1237,8 @@ async function handleAdminCleanup(request, env) {
 const ROUTES = {
   '/api/score': { POST: handleScore },
   '/api/daily': { GET: handleDaily },
+  '/api/weekly': { GET: handleWeekly },
+  '/api/weekly/submit': { POST: handleWeeklySubmit },
   '/api/config': { GET: handleConfig },
   '/api/event': { POST: handleEvent },
   '/api/health': { GET: handleHealth },

@@ -874,6 +874,57 @@ html,body{background:var(--v-bg);color:var(--v-text);font-family:var(--v-font-bo
 }
 @media (prefers-reduced-motion:reduce){.dcReveal.show{animation:none!important;opacity:1}.colTile:active,.colChip:active,.homeCollectionTap:active{transform:none}}
 </style>
+<style id="vein2Competition">
+/* VEIN 2.0 Competition (3.15): Daily and Weekly tabs. Own rows are green, never yellow. */
+#competition{background:radial-gradient(120% 80% at 50% 0%,var(--v-surface) 0%,var(--v-bg) 55%,var(--v-bg-deep) 100%);justify-content:flex-start;align-items:stretch;padding:0;overflow-y:auto;overflow-x:hidden;z-index:24}
+#competition.active{display:flex}
+.cmpWrap{width:100%;max-width:var(--v-max);margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 12px) var(--v-margin) calc(env(safe-area-inset-bottom,0px) + 88px);display:flex;flex-direction:column;gap:var(--v-space-3);min-width:0}
+.cmpHead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0}
+.cmpHeadText{flex:1 1 100px;min-width:0}
+.cmpTitle{font-family:var(--v-font-head);font-size:26px;font-weight:900;letter-spacing:.6px;color:var(--v-text);line-height:1.05}
+.cmpSub{font-size:12px;font-weight:700;color:var(--v-text-2);margin-top:3px}
+.cmpBalances{display:flex;gap:6px;flex-wrap:wrap;min-width:0}
+.cmpBalances .v-currency{min-height:34px;padding:4px 10px;font-size:13px;gap:4px}
+.cmpTabs{display:flex;gap:8px;min-width:0}
+.cmpTab{flex:1 1 0;min-width:0;min-height:48px;padding:8px 10px;border-radius:var(--v-radius-sm);border:1px solid var(--v-border);background:var(--v-surface);color:var(--v-text-2);font-family:var(--v-font-body);font-size:14px;font-weight:900;letter-spacing:.4px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.cmpTab.is-active{border-color:var(--v-primary);background:linear-gradient(180deg,rgba(140,203,118,.18),var(--v-surface));color:var(--v-primary-bright)}
+.cmpTab:active{transform:scale(.97)}
+.cmpTab:focus-visible{outline:3px solid var(--v-primary-bright);outline-offset:2px}
+.cmpPanel{display:flex;flex-direction:column;gap:var(--v-space-3);min-width:0}
+.cmpCard{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:var(--v-radius-card);background:linear-gradient(180deg,var(--v-surface-raised),var(--v-surface));border:1px solid var(--v-border);box-shadow:var(--shadow);min-width:0}
+.cmpCardHead{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;min-width:0}
+.cmpCardTitle{font-family:var(--v-font-head);font-size:18px;font-weight:900;color:var(--v-text);line-height:1.1}
+.cmpCardMeta{font-size:11px;font-weight:800;color:var(--v-text-2);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;min-width:0}
+.cmpNote{font-size:11px;font-weight:700;color:var(--v-text-2);line-height:1.35;overflow-wrap:anywhere}
+.cmpSeed{font-size:11px;font-weight:700;color:var(--v-text-2);overflow-wrap:anywhere;word-break:break-all;font-variant-numeric:tabular-nums}
+.cmpCountRow{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.cmpCountLabel{font-size:11px;font-weight:900;letter-spacing:.4px;text-transform:uppercase;color:var(--v-text-2)}
+.cmpCountVal{font-family:var(--v-font-head);font-size:20px;font-weight:900;color:var(--v-primary-bright);font-variant-numeric:tabular-nums}
+.cmpRows{display:flex;flex-direction:column;gap:4px;min-width:0}
+.cmpRow{display:grid;grid-template-columns:30px minmax(0,1fr) 44px 64px;align-items:center;gap:6px;padding:7px 8px;min-height:42px;border-radius:10px;background:rgba(0,0,0,.18);border-left:3px solid transparent;font-size:13px;min-width:0}
+.cmpRow.is-head{background:transparent;border-left-color:transparent;color:var(--v-text-2);font-size:9px;text-transform:uppercase;letter-spacing:.4px;font-weight:900;min-height:22px;padding:2px 8px}
+.cmpRow.is-me{background:rgba(140,203,118,.14);border-left-color:var(--v-primary)}
+.cmpPos{text-align:center;font-size:11px;font-weight:800;color:var(--v-text-2);font-variant-numeric:tabular-nums}
+.cmpRow.is-me .cmpPos{color:var(--v-primary-bright)}
+.cmpWho{display:flex;align-items:center;gap:6px;min-width:0}
+.cmpWho img{width:22px;height:15px;border-radius:2px;object-fit:cover;flex-shrink:0}
+.cmpNoFlag{display:inline-flex;align-items:center;justify-content:center;width:22px;flex-shrink:0;color:var(--v-text-2)}
+.cmpWhoName{font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.cmpRow.is-me .cmpWhoName{color:var(--v-primary-bright)}
+.cmpNum{text-align:right;font-weight:800;font-variant-numeric:tabular-nums;color:var(--v-text);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cmpRow.is-me .cmpNum{color:var(--v-primary-bright)}
+.cmpState{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 10px 4px;text-align:center;min-width:0}
+.cmpStateLine{font-size:12px;font-weight:800;color:var(--v-text-2);overflow-wrap:anywhere}
+.cmpPlayBtn{min-height:48px;width:100%}
+#deadWeekly{font-size:11px;font-weight:800;line-height:1.25;color:var(--v-primary-bright);overflow-wrap:anywhere}
+#deadWeekly:empty{display:none}
+@media (max-width:380px){
+  .cmpTitle{font-size:24px}
+  .cmpBalances{flex-basis:100%;justify-content:flex-start}
+  .cmpRow{grid-template-columns:26px minmax(0,1fr) 38px 54px;gap:4px;padding:6px}
+}
+@media (prefers-reduced-motion:reduce){.cmpTab:active{transform:none}}
+</style>
 <style id="vein2Expedition">
 /* VEIN 2.0 expedition: map, gameplay HUD, result and pause settings. Kit and tokens only. */
 body.expedition .hud,body.expedition .chainBarWrap,body.expedition #goalLine,body.expedition #legendRunBtn,body.expedition #beatTarget{display:none!important}
@@ -1176,6 +1227,9 @@ body.expedition .hud,body.expedition .chainBarWrap,body.expedition #goalLine,bod
   <!-- Collection (VEIN 2.0) -->
   <div id="collection" class="screen"></div>
 
+  <!-- Competition: Daily and Weekly tabs (VEIN 2.0) -->
+  <div id="competition" class="screen"></div>
+
   <!-- Settings (VEIN 2.0) -->
   <div id="settingsModal" class="v-modal" role="dialog" aria-modal="true" aria-label="Settings">
     <div class="v-modal__panel">
@@ -1263,6 +1317,7 @@ body.expedition .hud,body.expedition .chainBarWrap,body.expedition #goalLine,bod
         <div id="deadBeatTarget"></div>
         <div id="deadChainStrip"></div>
         <div id="deadRank"></div>
+        <div id="deadWeekly"></div>
         <div id="deadTries"></div>
       </div>
       <div class="deadButtons">
