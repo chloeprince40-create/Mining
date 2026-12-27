@@ -11,6 +11,8 @@ import * as expState from '../engine/expeditionState.js';
 import * as expRewards from '../engine/expeditionRewards.js';
 import { routeDef, tileAtForRoute } from '../engine/expeditionRoutes.js';
 import * as expView from './expeditionView.js';
+import * as missions from '../engine/missions.js';
+import * as missionView from './missionView.js';
 import * as net from './net.js';
 import { addPending, flushPending as flushPendingQueue } from './pending.js';
 import * as p2p from './p2p.js';
@@ -58,6 +60,50 @@ let renderErrorCount = 0;
 
 function todayUtc() {
   return new Date().toISOString().slice(0, 10);
+}
+
+// VEIN 2.0 daily missions: state lives in S.missions, reset at UTC midnight.
+let missionsPop = null;
+let missionsPopTimer = null;
+
+function grantMissionReward(prefix, reward, reason) {
+  const res = economy.grantReward(S, reward, reason, prefix);
+  if (res && res.ok) { try { economy.payLevelRewards(S); } catch {} }
+  return res;
+}
+
+function syncMissions() {
+  if (!S.pid) { S.pid = store.newPid(); }
+  const day = todayUtc();
+  const prev = S.missions;
+  const ms = missions.ensureMissions(prev, day, S.pid);
+  if (ms !== prev) { S.missions = ms; try { persist(); } catch {} }
+  missions.calendarInfo(ms, day); // resets the calendar cycle if a new week started
+  return ms;
+}
+
+// Real gameplay events feed today's missions. Events for kinds not in today's
+// three missions are ignored by applyMissionEvent.
+function missionEvent(type, value = 1) {
+  try {
+    const ms = syncMissions();
+    if (missions.applyMissionEvent(ms, type, value)) {
+      if (mode === 'missions') renderMissions();
+      else if (mode === 'home') refreshHome();
+    }
+  } catch {}
+}
+
+function hideBottomNav() {
+  const n = $('bottomNav');
+  if (n) { n.hidden = true; n.innerHTML = ''; }
+}
+
+function showBottomNav(active) {
+  const n = $('bottomNav');
+  if (!n) return;
+  n.innerHTML = missionView.navHtml(active);
+  n.hidden = false;
 }
 
 function isoWeek(dateStr) {
@@ -663,6 +709,7 @@ function hideLegend() {
 
 function goHome() {
   hideExpeditionUi();
+  closeSettings();
   if (game && game._rockTimers) {
     game._rockTimers.forEach((t) => clearTimeout(t));
     game._rockTimers = [];
@@ -706,6 +753,8 @@ function goHome() {
     } catch {}
   }
   ui.showScreen('home');
+  const homeEl = $('home');
+  if (homeEl) { try { homeEl.scrollTop = 0; } catch {} }
   const rec = S.record || { bestScore: 0, bestDepth: 0, bestChain: 0 };
   const recEl = $('record');
   if (recEl) {
@@ -744,6 +793,7 @@ function applyButtonLabels() {
   setBtn('legendBtn', 'globe', i18n.t('home.legend'));
   setBtn('minerBtn', 'pickaxe', i18n.t('miner.btn'));
   setBtn('practiceBtn', 'pickaxe', i18n.t('home.expedition'));
+  setBtn('startExpeditionBtn', 'pickaxe', 'START EXPEDITION');
   setBtn('howtoBtn', 'home', i18n.t('home.howto'));
   setBtn('flagBtn', 'flag', i18n.t('home.myCountry'));
   setBtn('countryBtn', 'globe', i18n.t('home.ranking'));
@@ -771,7 +821,7 @@ function switchLanguage() {
   try { ui.toast(i18n.langLabel(i18n.getLang())); } catch {}
 }
 
-function refreshHome() {
+function refreshHomeLegacy() {
   const date = todayUtc();
   const day = S.days[date] || { attempts: [], best: 0, salt: 0, submitted: false };
   const used = day.attempts.length;
@@ -896,6 +946,171 @@ function refreshHome() {
   else setTimeout(later, 0);
 }
 
+// VEIN 2.0 home renderer. Updates the static home markup in index.html.
+function refreshHome() {
+  const date = todayUtc();
+  const day = S.days[date] || { attempts: [], best: 0, salt: 0, submitted: false };
+  const used = (day.attempts || []).length;
+  const left = Math.max(0, CONFIG.maxAttempts - used);
+  ui.setAttemptDots(used);
+  ui.setBest(day.best || 0);
+  ui.setStreak((S.streak && S.streak.n) || 0);
+  const coins = economy.getCoins(S);
+  const crystals = economy.getCrystals(S);
+  const lvl = economy.getLevelInfo(S);
+  // Top header
+  const coinsEl = $('homeCoins');
+  if (coinsEl) { const v = coinsEl.querySelector('.v-currency__value'); if (v) v.textContent = String(coins); }
+  const cryEl = $('homeCrystals');
+  if (cryEl) { const v = cryEl.querySelector('.v-currency__value'); if (v) v.textContent = String(crystals); }
+  const badge = $('homeLevelBadge');
+  if (badge) badge.textContent = 'Lv ' + lvl.level;
+  // Hero progress line
+  const hp = $('heroProgress');
+  if (hp) {
+    const exp = S.expedition;
+    if (exp && exp.status === 'active') {
+      const lv = exp.activeLevel ? exp.activeLevel.index + 1 : Math.min((exp.levelIndex || 0) + 1, expState.EXPEDITION_LEVELS);
+      hp.textContent = exp.activeLevel
+        ? `Level ${lv} of ${expState.EXPEDITION_LEVELS} · in progress`
+        : `Level ${lv} of ${expState.EXPEDITION_LEVELS} · choose a route`;
+    } else if (exp && exp.status === 'complete') {
+      hp.textContent = exp.failed ? 'Expedition ended · play again' : 'Expedition complete · play again';
+    } else {
+      hp.textContent = 'No expedition yet · unlimited digs';
+    }
+  }
+  // Daily activity cards
+  const playBtn = $('playBtn');
+  const mineStatus = $('dailyMineStatus');
+  if (mineStatus) mineStatus.textContent = left > 0 ? `${left} of ${CONFIG.maxAttempts} tries left` : 'No tries left today';
+  if (playBtn) playBtn.disabled = left <= 0;
+  const ms = syncMissions();
+  const done = ms.list.filter((m) => m.completed).length;
+  const ready = ms.list.some((m) => m.completed && !m.claimed);
+  const msStatus = $('dailyMissionsStatus');
+  if (msStatus) msStatus.textContent = `${done}/3 complete${ready ? ' · reward ready' : ''}`;
+  const cal = missions.calendarInfo(ms, date);
+  const today = cal.days[cal.todayIndex] || cal.days[0];
+  const rwStatus = $('dailyRewardStatus');
+  if (rwStatus) rwStatus.textContent = today ? `Day ${today.index + 1} · ${today.claimed ? 'Claimed today' : 'Available now'}` : 'Daily reward';
+  // Progression
+  const lvlText = $('homeLevelText');
+  if (lvlText) lvlText.textContent = 'Level ' + lvl.level;
+  const xpBar = $('homeXpBar');
+  if (xpBar) xpBar.innerHTML = components.progressBar({ value: lvl.progress || 0, showValue: false, label: 'Level progress' });
+  const nextEl = $('homeNextReward');
+  if (nextEl) {
+    const next = lvl.level + 1;
+    const rw = economy.levelRewardFor(next);
+    nextEl.innerHTML = `Next: <strong>Level ${next}</strong> · <strong>+${rw.coins} coins</strong>${rw.crystals ? ' + 1 crystal' : ''} · ${lvl.xpIntoLevel}/${lvl.xpToNextLevel} XP`;
+  }
+  updateCountdown();
+  if (mode === 'home') showBottomNav('home');
+}
+
+function renderMissions() {
+  const el = $('missions');
+  if (!el) return;
+  const day = todayUtc();
+  const ms = syncMissions();
+  const cal = missions.calendarInfo(ms, day);
+  el.innerHTML = missionView.missionsHtml({
+    day,
+    list: ms.list,
+    calendar: cal,
+    coins: economy.getCoins(S),
+    crystals: economy.getCrystals(S),
+    pop: missionsPop,
+  });
+}
+
+function showMissionsPop(text) {
+  missionsPop = text;
+  if (missionsPopTimer) clearTimeout(missionsPopTimer);
+  missionsPopTimer = setTimeout(() => { missionsPop = null; if (mode === 'missions') renderMissions(); }, 1600);
+}
+
+function openMissions(scrollToCalendar) {
+  mode = 'missions';
+  missionsPop = null;
+  closeSettings();
+  hideExpeditionUi();
+  if (game) { stopRunTimers(); stopLoop(); game = null; }
+  const hudEl = document.querySelector('.hud'); if (hudEl) hudEl.style.display = 'none';
+  const chainEl = document.querySelector('.chainBarWrap'); if (chainEl) chainEl.style.display = 'none';
+  const lrb = $('legendRunBtn'); if (lrb) lrb.style.display = 'none';
+  renderMissions();
+  ui.showScreen('missions');
+  showBottomNav('missions');
+  if (scrollToCalendar) {
+    setTimeout(() => {
+      const c = document.querySelector('#missions .msCalendar');
+      if (c && c.scrollIntoView) c.scrollIntoView({ block: 'start' });
+    }, 60);
+  }
+}
+
+function rewardPopText(rw) {
+  const r = rw || {};
+  const bits = [];
+  if (r.coins) bits.push('+' + r.coins + ' coins');
+  if (r.xp) bits.push('+' + r.xp + ' XP');
+  if (r.crystals) bits.push('+' + r.crystals + ' crystal');
+  return bits.join(' · ') || 'Reward claimed';
+}
+
+function claimMissionById(id) {
+  const ms = syncMissions();
+  const res = missions.claimMission(ms, id, grantMissionReward);
+  if (res.ok) {
+    persist();
+    showMissionsPop(rewardPopText(res.reward));
+    renderMissions();
+    try { ui.toast('Reward claimed'); } catch {}
+  } else if (res.error === 'already-claimed') {
+    renderMissions();
+  }
+}
+
+function claimTodayCalendar() {
+  const day = todayUtc();
+  const ms = syncMissions();
+  const res = missions.claimCalendarDay(ms, day, grantMissionReward);
+  if (res.ok) {
+    persist();
+    showMissionsPop(rewardPopText(res.reward));
+    renderMissions();
+    try { ui.toast('Daily reward claimed'); } catch {}
+  } else if (res.error === 'already-claimed') {
+    renderMissions();
+  }
+}
+
+function handleMissionsClick(e) {
+  const t = e.target;
+  if (!t || !t.closest) return;
+  if (t.closest('#missionsBack')) { goHome(); return; }
+  const m = t.closest('[data-claim-mission]');
+  if (m) { claimMissionById(m.getAttribute('data-claim-mission')); return; }
+  if (t.closest('[data-claim-day]') || t.closest('#msCalClaimBtn')) { claimTodayCalendar(); }
+}
+
+function openSettings() {
+  updateSettingsLabels();
+  const el = $('settingsModal');
+  if (el) el.classList.add('is-open');
+}
+function closeSettings() {
+  const el = $('settingsModal');
+  if (el) el.classList.remove('is-open');
+}
+function updateSettingsLabels() {
+  const soundVal = $('settingsSoundVal'); if (soundVal) soundVal.textContent = S.mute ? 'Off' : 'On';
+  const vibeVal = $('settingsVibeVal'); if (vibeVal) vibeVal.textContent = (S.vibe !== false) ? 'On' : 'Off';
+  const langVal = $('settingsLangVal'); if (langVal) langVal.textContent = i18n.langLabel(i18n.getLang());
+}
+
 function updateCountdown() {
   const date = todayUtc();
   const day = S.days[date] || { attempts: [] };
@@ -905,6 +1120,11 @@ function updateCountdown() {
   const m = Math.floor((ms % 3600000) / 60000);
   const t = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
   ui.setCountdown(t);
+  const timer = $('dailyMineTimer');
+  if (timer) {
+    const left = Math.max(0, CONFIG.maxAttempts - ((day.attempts || []).length));
+    timer.textContent = left > 0 ? '' : 'New mine in ' + t;
+  }
 }
 
 function resumeRunIfAny() {
@@ -921,6 +1141,7 @@ function resumeRunIfAny() {
 function startRun(practice) {
   ensureAudio();
   hideExpeditionUi();
+  hideBottomNav();
   const date = todayUtc();
   if (!practice) {
     const day = S.days[date] || { attempts: [], best: 0, salt: 0 };
@@ -1071,6 +1292,7 @@ function chaseInterval(rowsDug) {
 }
 
 function startChaseRun() {
+  hideBottomNav();
   startRun(true);
   if (!game) return;
   game.chase = true;
@@ -1131,7 +1353,9 @@ function newExpeditionSeed() {
 }
 
 function grantExpeditionReward(prefix, reward, reason) {
-  return economy.grantReward(S, reward, reason, prefix);
+  const res = economy.grantReward(S, reward, reason, prefix);
+  if (res && res.ok) { try { economy.payLevelRewards(S); } catch {} }
+  return res;
 }
 
 function startNewExpedition() {
@@ -1156,6 +1380,7 @@ function handleExpedition() {
 }
 
 function openExpeditionMap() {
+  hideBottomNav();
   stopRunTimers();
   stopLoop();
   if (renderer) {
@@ -1183,6 +1408,7 @@ function renderExpeditionMap() {
     notice: expNotice,
     earned: expRewards.earnedRewards(exp),
   });
+  try { el.scrollTop = 0; } catch {}
   const bind = (id, fn) => { const b = el.querySelector('#' + id); if (b) b.addEventListener('click', fn); };
   bind('expBackBtn', goHome);
   bind('expHomeBtn', goHome);
@@ -1229,6 +1455,7 @@ function startExpeditionLevel(resume) {
   const lvl = exp.levels[a.index];
   if (!lvl) { openExpeditionMap(); return; }
   ensureAudio();
+  hideBottomNav();
   const state = createState(a.seed, tileAtForRoute(a.route));
   game = {
     state,
@@ -1346,8 +1573,11 @@ function finishExpeditionLevel(success) {
   stopLoop();
   if (renderer) renderer.rockFalls = [];
   hideExpeditionUi();
+  // Any finished expedition level counts as a completed run.
+  missionEvent('run', 1);
   if (success) {
     expState.completeLevel(exp, result);
+    if (exp.status === 'complete') missionEvent('expedition', 1);
     const res = expRewards.grantLevelReward(exp, idx, grantExpeditionReward);
     expNotice = { index: idx, reward: res.reward || (exp.levels[idx] && exp.levels[idx].reward) };
     if (exp.status === 'complete') {
@@ -1372,6 +1602,7 @@ function showExpeditionResult() {
   stopRunTimers();
   stopLoop();
   if (renderer) renderer.game = null;
+  hideBottomNav();
   mode = 'expResult';
   game = null;
   hideExpeditionUi();
@@ -1885,7 +2116,7 @@ function useBombNow() {
   let noTarget = false;
   for (const e of ev) {
     if (e.type === 'bombNoTarget') { noTarget = true; try { renderer.notifyFloat('NEED ROCK', game.state.row, game.state.col, '#bfe7ff', 900); } catch {} }
-    if (e.type === 'bombClear') { try { ui.toast(i18n.t('toast.bombCleared', { n: e.count })); } catch {} ; try { renderer.notifyBlast(game.state.row, game.state.col); } catch {} ; try { renderer.notifyFloat('BOOM', game.state.row, game.state.col, '#ff8a3a', 900); } catch {} }
+    if (e.type === 'bombClear') { if (!game.tutorial) missionEvent('rocks', e.count || 0); try { ui.toast(i18n.t('toast.bombCleared', { n: e.count })); } catch {} ; try { renderer.notifyBlast(game.state.row, game.state.col); } catch {} ; try { renderer.notifyFloat('BOOM', game.state.row, game.state.col, '#ff8a3a', 900); } catch {} }
   }
   if (noTarget) {
     try { renderer.notifyFloat('NEED ROCK', game.state.row, game.state.col, '#bfe7ff', 1200); } catch {}
@@ -2103,6 +2334,13 @@ function applyMove(dir, auto = false) {
       if (e.type === 'gem') game.gems = (game.gems || 0) + 1;
       if (e.type === 'geode') game.treasures = (game.treasures || 0) + 1;
     }
+    // Daily missions progress from real engine events.
+    if (!game.tutorial) {
+      if (e.type === 'gem') missionEvent('gems', 1);
+      if (e.type === 'geode') missionEvent('treasure', 1);
+      if (e.type === 'rockHit' && e.hits >= (e.hp || 1)) missionEvent('rocks', 1);
+      if (e.type === 'bombClear') missionEvent('rocks', e.count || 0);
+    }
     if (e.type === 'move') vibes.push(haptics.digPattern());
     if (e.type === 'move' && e.tile === 1) { try { audio.soundDirt(); } catch {} }
     if (e.type === 'move' && (e.tile === 2 || e.tile === 7)) { try { audio.soundRock(); } catch {} }
@@ -2219,6 +2457,10 @@ function applyMove(dir, auto = false) {
   }
   if (ev.some((e) => e.type === 'blocked')) {
     // shake small
+  }
+  if (!game.tutorial) {
+    missionEvent('depth', (game.state.depth || 0) * CONFIG.metersPerRow);
+    missionEvent('score', game.state.score || 0);
   }
   const ghostAfterMove = !!(game.state.ghostUntil && game.state.ghostUntil > game.state.moves.length);
   if (ghostBeforeMove && !ghostAfterMove) { try { haptics.vibrate([12]); } catch {} }
@@ -2545,6 +2787,8 @@ function onRunEnd() {
   if (ts) ts.style.display = 'none';
   audio.soundRunEnd();
   haptic(60);
+  hideBottomNav();
+  missionEvent('run', 1);
   mode = 'dead';
   // A finished run must not be resumed from storage on reload.
   S.run = null;
@@ -2621,6 +2865,7 @@ function onRunEnd() {
       }
     }
   } catch {}
+  try { economy.payLevelRewards(S); } catch {}
   persist();
   const showDead = () => {
     stopLoop();
@@ -3153,6 +3398,7 @@ function updateTutorialHand() {
 }
 
 function startTutorial(practice) {
+  hideBottomNav();
   practice = !!practice;
   ensureAudio();
   analytics.track('tutorial_start');
@@ -4124,7 +4370,7 @@ function boot() {
 
   // wire buttons
   const playBtn = $('playBtn');
-  if (playBtn) { playBtn.innerHTML = ui.icon('play', 28) + ' ' + i18n.t('home.play'); playBtn.addEventListener('click', handlePlay); }
+  if (playBtn) playBtn.addEventListener('click', handlePlay);
   const chaseBtn = $('chaseBtn');
   if (chaseBtn) chaseBtn.addEventListener('click', handleChase);
   const mpBtn = $('mpBtn');
@@ -4258,6 +4504,56 @@ function boot() {
     if (el) el.addEventListener('click', fn);
   };
   bindClick('practiceBtn', handleExpedition);
+  bindClick('startExpeditionBtn', handleExpedition);
+  bindClick('missionsCardBtn', () => openMissions(false));
+  bindClick('dailyRewardCardBtn', () => openMissions(true));
+  // Settings opened from the home header icon
+  const settingsBtn = $('settingsBtn');
+  if (settingsBtn) {
+    settingsBtn.innerHTML = ui.icon('settings', 22);
+    settingsBtn.addEventListener('click', openSettings);
+  }
+  bindClick('settingsCloseBtn', closeSettings);
+  const settingsModal = $('settingsModal');
+  if (settingsModal) settingsModal.addEventListener('click', (e) => { if (e.target === settingsModal) closeSettings(); });
+  bindClick('settingsSoundBtn', () => {
+    S.mute = !S.mute; audio.setMuted(S.mute);
+    const sb = $('soundBtn'); if (sb) sb.innerHTML = S.mute ? ui.icon('soundOff', 16) : ui.icon('sound', 16);
+    applyButtonLabels(); updateSettingsLabels(); persist();
+  });
+  bindClick('settingsVibeBtn', () => {
+    S.vibe = !(S.vibe !== false);
+    const vb = $('vibeBtn'); if (vb) vb.innerHTML = (S.vibe !== false) ? ui.icon('vibe', 16) : ui.icon('vibeOff', 16);
+    applyButtonLabels(); updateSettingsLabels(); persist();
+  });
+  bindClick('settingsLangBtn', () => { switchLanguage(); updateSettingsLabels(); });
+  bindClick('settingsMinerBtn', () => { closeSettings(); openMinerPicker(); });
+  bindClick('settingsRankBtn', () => { closeSettings(); hideBottomNav(); openCountry(); });
+  bindClick('settingsHowBtn', () => { closeSettings(); hideBottomNav(); ui.showScreen('howto'); });
+  bindClick('settingsLegendBtn', () => { closeSettings(); showLegend(); });
+  const setSettingsIcon = (id, iconName) => { const el = $(id); if (!el) return; const s = el.querySelector('.settingsRowIcon'); if (s) s.innerHTML = ui.icon(iconName, 20); };
+  setSettingsIcon('settingsSoundBtn', 'sound');
+  setSettingsIcon('settingsVibeBtn', 'vibe');
+  setSettingsIcon('settingsLangBtn', 'globe');
+  setSettingsIcon('settingsMinerBtn', 'pickaxe');
+  setSettingsIcon('settingsRankBtn', 'globe');
+  setSettingsIcon('settingsHowBtn', 'home');
+  setSettingsIcon('settingsLegendBtn', 'globe');
+  const privacyIcon = document.querySelector('#settingsModal a.settingsRow .settingsRowIcon');
+  if (privacyIcon) privacyIcon.innerHTML = ui.icon('flag', 20);
+  // Bottom navigation and Daily Missions screen (delegated clicks survive re-renders)
+  const bottomNavEl = $('bottomNav');
+  if (bottomNavEl) {
+    bottomNavEl.addEventListener('click', (e) => {
+      const b = e.target && e.target.closest ? e.target.closest('[data-nav]') : null;
+      if (!b) return;
+      const dest = b.getAttribute('data-nav');
+      if (dest === 'home' && mode !== 'home') goHome();
+      else if (dest === 'home') { const h = $('home'); if (h) h.scrollTop = 0; }
+    });
+  }
+  const missionsEl = $('missions');
+  if (missionsEl) missionsEl.addEventListener('click', handleMissionsClick);
   bindClick('expPauseBtn', () => { try { pauseGame(); } catch {} });
   bindClick('expLeft', () => { applyMove(0); });
   bindClick('expDown', () => { applyMove(2); });

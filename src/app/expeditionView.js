@@ -121,7 +121,14 @@ export function mapHtml(exp, opts = {}) {
     </section>`;
   }
 
-  return `<div class="expWrap v-screen">
+  // When a level is in progress, the CONTINUE block goes above the map and
+  // the layout is compact, so CONTINUE is reachable without scrolling at 412 wide.
+  const inProgress = status === 'active' && !!exp.activeLevel;
+  const mapBlock = `<div class="expMap" aria-label="Expedition map">
+      <div class="expPath" aria-hidden="true"></div>
+      ${nodes}
+    </div>`;
+  return `<div class="expWrap v-screen${inProgress ? ' expCompact' : ''}">
     <div class="expHead">
       <button type="button" id="expBackBtn" class="v-btn v-btn--icon" aria-label="Home">${icon('home', 22)}</button>
       <div class="expHeadText">
@@ -134,11 +141,8 @@ export function mapHtml(exp, opts = {}) {
       </div>
     </div>
     ${noticeHtml(opts.notice)}
-    <div class="expMap" aria-label="Expedition map">
-      <div class="expPath" aria-hidden="true"></div>
-      ${nodes}
-    </div>
-    ${junction}
+    ${inProgress ? junction : mapBlock}
+    ${inProgress ? mapBlock : junction}
     <div class="expMapFoot">
       <button type="button" id="expHomeBtn" class="v-btn v-btn--secondary v-btn--block">${icon('home', 18)}<span class="v-btn__label">HOME</span></button>
     </div>

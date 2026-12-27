@@ -613,6 +613,128 @@ html,body{background:var(--v-bg);color:var(--v-text);font-family:var(--v-font-bo
   .v-screen,.v-reveal,.v-modal__panel{transform:none!important}
 }
 </style>
+<style id="vein2Home">
+/* VEIN 2.0 home, daily missions, calendar, settings and bottom navigation. */
+#home.home{flex-direction:column!important;justify-content:flex-start!important;align-items:stretch!important;gap:0!important;padding:0!important;overflow-y:auto!important;overflow-x:hidden!important;-webkit-overflow-scrolling:touch}
+.homeScroll{width:100%;max-width:var(--v-max);margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 12px) var(--v-margin) calc(env(safe-area-inset-bottom,0px) + 88px);display:flex;flex-direction:column;gap:var(--v-space-4);min-width:0}
+.homeHeader{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:nowrap;min-width:0}
+.homeBrand{display:flex;align-items:center;gap:8px;min-width:0;flex-shrink:0}
+.homeLogoMark{width:24px;height:24px;color:var(--v-primary-bright);flex-shrink:0}
+#home .homeBrand .logo{font-size:24px;letter-spacing:2px;line-height:1;white-space:nowrap;color:var(--v-text);text-shadow:0 2px 0 rgba(0,0,0,.45)}
+.homeLevelBadge{display:inline-flex;align-items:center;min-height:24px;padding:2px 8px;border-radius:999px;background:var(--v-surface);border:1px solid var(--v-border);color:var(--v-gold);font-size:11px;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
+.homeBalances{display:flex;align-items:center;gap:4px;min-width:0}
+.homeBalance{min-height:40px!important;padding:4px 8px!important;gap:4px!important;font-size:13px!important}
+.homeBalance .v-currency__icon svg{width:16px;height:16px}
+.homeBalances #settingsBtn{width:48px;height:48px;min-width:48px;min-height:48px;flex-shrink:0}
+.homeHero{position:relative;overflow:hidden;border-radius:var(--v-radius-card);border:1px solid var(--v-border);box-shadow:var(--shadow);min-height:340px;display:flex;align-items:flex-end;background:var(--v-bg-deep)}
+.homeCave{position:absolute;inset:0;width:100%;height:100%;display:block}
+.homeGem{animation:homeGemGlow 3.6s ease-in-out infinite}
+.homeGem--crystal{animation-delay:.8s}.homeGem--green{animation-delay:1.6s}.homeGem--epic{animation-delay:2.4s}
+@keyframes homeGemGlow{0%,100%{opacity:.75}50%{opacity:1}}
+.homeHero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(9,12,11,.1) 0%,rgba(9,12,11,.25) 45%,rgba(9,12,11,.94) 100%);pointer-events:none}
+.homeHeroInner{position:relative;z-index:1;width:100%;padding:var(--v-space-4);display:flex;flex-direction:column;gap:var(--v-space-2);min-width:0}
+.homeHeroTitle{font-family:var(--v-font-head);font-size:30px;font-weight:900;letter-spacing:1px;line-height:1.02;color:var(--v-text);text-shadow:0 3px 0 rgba(0,0,0,.55);margin:0;overflow-wrap:anywhere}
+.homeHeroSub{font-size:14px;font-weight:600;color:var(--v-text-2);margin:0}
+.homeStartBtn{min-height:56px!important;font-size:17px!important;letter-spacing:.6px;margin-top:4px}
+.homeHeroProgress{font-size:12px;font-weight:800;color:var(--v-gold);font-variant-numeric:tabular-nums;min-height:16px;text-align:center}
+.homeSection{display:flex;flex-direction:column;gap:var(--v-space-2);min-width:0}
+.homeSectionHead{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.homeSectionTitle{font-family:var(--v-font-head);font-size:18px;font-weight:800;color:var(--v-text);margin:0;letter-spacing:.3px}
+.homeProgressLevel{font-size:13px;font-weight:800;color:var(--v-primary-bright);font-variant-numeric:tabular-nums}
+.homeDaily{display:flex;flex-direction:column;gap:var(--v-space-2)}
+.homeDailyCard{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:8px 12px;border-radius:var(--v-radius-card);background:linear-gradient(180deg,var(--v-surface-raised),var(--v-surface));border:1px solid var(--v-border);color:var(--v-text);font-family:var(--v-font-body);text-align:left;cursor:pointer;box-shadow:var(--shadow);min-width:0;transition:transform var(--v-motion-fast) ease,filter var(--v-motion-fast) ease;-webkit-tap-highlight-color:transparent}
+.homeDailyCard:active{transform:scale(.98)}
+.homeDailyCard:focus-visible{outline:3px solid var(--v-primary-bright);outline-offset:2px}
+.homeDailyCard:disabled{opacity:.6;cursor:default}
+.homeDailyIcon{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;flex-shrink:0;border-radius:var(--v-radius-sm);background:var(--v-bg-deep);border:1px solid var(--v-border);color:var(--v-gold)}
+.homeDailyCard:first-child .homeDailyIcon{color:var(--v-primary-bright)}
+.homeDailyText{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.homeDailyTitle{font-family:var(--v-font-head);font-size:16px;font-weight:800;color:var(--v-text);line-height:1.1}
+.homeDailySub{font-size:12px;font-weight:700;color:var(--v-text-2);overflow-wrap:anywhere;display:flex;flex-wrap:wrap;gap:4px 8px;font-variant-numeric:tabular-nums}
+.homeDailyTimer{color:var(--v-gold)}
+.homeDailyChevron{font-size:22px;font-weight:800;color:var(--v-text-2);flex-shrink:0;line-height:1}
+.homeProgressSection{padding:12px;border-radius:var(--v-radius-card);background:linear-gradient(180deg,var(--v-surface-raised),var(--v-surface));border:1px solid var(--v-border);box-shadow:var(--shadow)}
+.homeNextReward{font-size:12px;font-weight:700;color:var(--v-text-2);overflow-wrap:anywhere}
+.homeNextReward strong{color:var(--v-gold);font-weight:800}
+.homeMore{flex-direction:row;flex-wrap:wrap;gap:var(--v-space-2)}
+.homeMoreBtn{flex:1 1 140px;min-height:48px}
+.home2Footer{display:flex;justify-content:center;padding:4px 0 8px}
+.home2Footer .privacyLink{font-size:12px;color:var(--v-text-2);text-decoration:underline;min-height:44px;display:inline-flex;align-items:center;padding:0 12px}
+/* bottom nav sits under overlays, above normal screens; JS shows it only on home + missions */
+.v-nav{z-index:18!important}
+#bottomNav[hidden]{display:none!important}
+/* Daily Missions screen */
+#missions{background:radial-gradient(120% 80% at 50% 0%,var(--v-surface) 0%,var(--v-bg) 55%,var(--v-bg-deep) 100%);justify-content:flex-start;align-items:stretch;padding:0;overflow-y:auto;overflow-x:hidden;z-index:24}
+#missions.active{display:flex}
+.msWrap{width:100%;max-width:var(--v-max);margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 12px) var(--v-margin) calc(env(safe-area-inset-bottom,0px) + 88px);display:flex;flex-direction:column;gap:var(--v-space-3);min-width:0;position:relative}
+.msHead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0}
+.msHeadText{flex:1 1 120px;min-width:0}
+.msTitle{font-family:var(--v-font-head);font-size:26px;font-weight:900;letter-spacing:.6px;color:var(--v-text);line-height:1.05}
+.msDate{font-size:12px;font-weight:700;color:var(--v-gold);margin-top:3px}
+.msBalances{display:flex;gap:6px;flex-wrap:wrap}
+.msBalances .v-currency{min-height:34px;padding:4px 10px;font-size:13px;gap:4px}
+.msRewardFloat{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 76px);transform:translateX(-50%);z-index:26;display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:999px;background:var(--v-bg-deep);border:1px solid var(--v-gold);color:var(--v-gold);font-size:15px;font-weight:900;box-shadow:var(--shadow);pointer-events:none;animation:msFloat 1.6s ease both}
+@keyframes msFloat{0%{opacity:0;transform:translate(-50%,12px) scale(.9)}15%{opacity:1;transform:translate(-50%,0) scale(1.06)}70%{opacity:1;transform:translate(-50%,-6px) scale(1)}100%{opacity:0;transform:translate(-50%,-22px) scale(1)}}
+.msList{display:flex;flex-direction:column;gap:10px}
+.msCard{position:relative;display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:var(--v-radius-card);background:linear-gradient(180deg,var(--v-surface-raised),var(--v-surface));border:1px solid var(--v-border);box-shadow:var(--shadow);min-width:0}
+.msCard.is-done{border-color:var(--v-primary)}
+.msCard.is-claimable{border-color:var(--v-gold);box-shadow:inset 4px 0 0 var(--v-gold),0 0 0 1px rgba(243,198,106,.35),var(--shadow);background:linear-gradient(180deg,rgba(243,198,106,.12),var(--v-surface) 55%)}
+.msCard.is-claimable::after{content:"";position:absolute;inset:-1px;border-radius:var(--v-radius-card);pointer-events:none;animation:msReadyPulse 1.8s ease-in-out infinite}
+@keyframes msReadyPulse{0%,100%{box-shadow:0 0 0 0 rgba(243,198,106,.35)}50%{box-shadow:0 0 0 5px rgba(243,198,106,0)}}
+.msCard.is-claimed{opacity:.82}
+.msCardHead{display:flex;align-items:center;gap:10px;min-width:0}
+.msCardIcon{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;flex-shrink:0;border-radius:var(--v-radius-sm);background:var(--v-bg-deep);border:1px solid var(--v-border);color:var(--v-gold)}
+.msCard.is-claimable .msCardIcon{color:var(--v-gold);border-color:var(--v-gold)}
+.msCardText{flex:1;min-width:0}
+.msCardName{font-family:var(--v-font-head);font-size:16px;font-weight:800;color:var(--v-text);line-height:1.15;overflow-wrap:anywhere}
+.msCardReward{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:3px}
+.msCardReward .expRewardBit{font-size:12px}
+.msCardFoot{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:40px}
+.msStatus{font-size:12px;font-weight:800;color:var(--v-text-2);font-variant-numeric:tabular-nums}
+.msDoneText{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:800;color:var(--v-primary-bright)}
+.msClaimBtn{min-height:44px!important;padding:8px 14px!important;font-size:14px!important;margin-left:auto}
+.msCalendar{display:flex;flex-direction:column;gap:8px;margin-top:4px;padding:12px;border-radius:var(--v-radius-card);background:linear-gradient(180deg,var(--v-surface-raised),var(--v-surface));border:1px solid var(--v-border);box-shadow:var(--shadow);min-width:0}
+.msCalendar .v-section{padding:0 0 2px}
+.msCalendar .v-section__title{font-size:18px}
+.msCalGrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;width:100%}
+.msCalDay{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0;min-height:70px;padding:6px 2px;border-radius:var(--v-radius-sm);background:var(--v-bg-deep);border:1px solid var(--v-border);color:var(--v-text-2);font-family:var(--v-font-body);cursor:default;-webkit-tap-highlight-color:transparent}
+.msCalNum{font-size:10px;font-weight:800;letter-spacing:.2px;white-space:nowrap}
+.msCalIcon{display:inline-flex;color:var(--v-text-off)}
+.msCalReward{font-size:11px;font-weight:800;color:var(--v-text);font-variant-numeric:tabular-nums;line-height:1}
+.msCalCrystal{display:inline-flex;color:var(--v-crystal);margin-top:-1px}
+.msCalDay.is-current{border-color:var(--v-gold);background:linear-gradient(180deg,rgba(243,198,106,.16),var(--v-bg-deep));color:var(--v-gold)}
+.msCalDay.is-current .msCalIcon{color:var(--v-gold)}
+.msCalDay.is-claimable{cursor:pointer;box-shadow:0 0 0 1px var(--v-gold)}
+.msCalDay.is-claimable:active{transform:scale(.96)}
+.msCalDay.is-claimed{border-color:var(--v-primary);background:linear-gradient(180deg,rgba(140,203,118,.16),var(--v-bg-deep));color:var(--v-primary-bright)}
+.msCalDay.is-claimed .msCalIcon{color:var(--v-primary-bright)}
+.msCalDay:disabled{opacity:.86}
+.msCalendar .v-btn--primary{min-height:48px}
+/* Settings modal */
+.settingsList{display:flex;flex-direction:column;gap:6px}
+.settingsRow{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:8px 10px;border-radius:var(--v-radius-sm);background:var(--v-bg-deep);border:1px solid var(--v-border);color:var(--v-text);font-family:var(--v-font-body);font-size:15px;font-weight:800;text-align:left;text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.settingsRow:active{transform:scale(.98)}
+.settingsRow:focus-visible{outline:3px solid var(--v-primary-bright);outline-offset:2px}
+.settingsRowIcon{display:inline-flex;color:var(--v-primary-bright);flex-shrink:0}
+.settingsRowLabel{flex:1;min-width:0}
+.settingsVal{font-size:12px;font-weight:800;color:var(--v-text-2);white-space:nowrap}
+@media (max-width:380px){
+  .homeHeader{gap:4px;flex-wrap:nowrap}
+  .homeBrand{gap:4px;min-width:0;flex-shrink:1;overflow:hidden}
+  .homeLogoMark{width:20px;height:20px}
+  #home .homeBrand .logo{font-size:20px;letter-spacing:1px}
+  .homeLevelBadge{padding:2px 6px;font-size:10px;min-height:22px}
+  .homeBalance{padding:4px 5px!important;font-size:12px!important;min-height:40px!important;gap:3px!important}
+  .homeBalance .v-currency__icon svg{width:14px;height:14px}
+  .homeBalances{gap:2px;flex-shrink:0}
+  .homeHeroTitle{font-size:26px}
+  .msTitle{font-size:24px}
+  .msCalDay{min-height:64px;padding:5px 1px}
+  .msCalNum{font-size:9px}
+  .msCalReward{font-size:10px}
+}
+@media (prefers-reduced-motion:reduce){.homeGem,.msCard.is-claimable::after,.msRewardFloat{animation:none!important}}
+</style>
 <style id="vein2Expedition">
 /* VEIN 2.0 expedition: map, gameplay HUD, result and pause settings. Kit and tokens only. */
 body.expedition .hud,body.expedition .chainBarWrap,body.expedition #goalLine,body.expedition #legendRunBtn,body.expedition #beatTarget{display:none!important}
@@ -691,6 +813,16 @@ body.expedition .hud,body.expedition .chainBarWrap,body.expedition #goalLine,bod
 .expConfirmLabel{font-size:11px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:var(--route-accent)}
 .expConfirmReward{display:flex;gap:10px;flex-wrap:wrap}
 .expMapFoot{display:flex;flex-direction:column;gap:8px;margin-top:auto}
+/* Compact map: when a level is in progress the CONTINUE block sits above the
+   map and the map nodes are tighter, so CONTINUE is reachable without scroll. */
+.expMap{scroll-margin-top:8px}
+.expWrap.expCompact{gap:10px;padding-top:calc(env(safe-area-inset-top,0px) + 8px)}
+.expWrap.expCompact .expJunction{gap:0}
+.expWrap.expCompact .expJunction .v-section{padding:0 0 4px}
+.expWrap.expCompact .expMap{gap:8px;padding:2px 0}
+.expWrap.expCompact .expNode{padding:7px 10px;gap:10px}
+.expWrap.expCompact .expNodeDot{width:36px;height:36px}
+.expWrap.expCompact .expMapFoot{margin-top:4px}
 .expResultWrap{gap:var(--v-space-3);justify-content:flex-start}
 .expResultHero{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;padding-top:var(--v-space-2)}
 .expResultBadge{display:inline-flex;align-items:center;justify-content:center;width:64px;height:64px;border-radius:50%;background:var(--v-surface);border:2px solid var(--v-gold);color:var(--v-gold);margin-bottom:4px}
@@ -771,85 +903,149 @@ body.expedition .hud,body.expedition .chainBarWrap,body.expedition #goalLine,bod
   <div id="roomStrip"></div>
   <button id="tutorialSkip" class="btn" data-i18n="home.skip" style="position:fixed;top:10px;right:12px;z-index:7;display:none;font-size:16px;padding:8px 12px">Skip</button>
 
-  <!-- Home -->
+  <!-- Home (VEIN 2.0) -->
   <div id="home" class="screen home active">
-    <div class="hero">
-      <div class="logoLockup">
-        <svg class="logoMark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 13 5.5 21.5a2.1 2.1 0 1 1-3-3L11 10"/><path d="m16 16 6-6"/><path d="m8 8 4-4"/><path d="m9 7 8 8"/><path d="m21 11-8-8"/></svg>
-        <div class="logo">VE<span class="logoGem">I</span>N</div>
-      </div>
-      <div class="logoRule"></div>
-    </div>
-
-    <div class="homeStats">
-      <div class="statTile">
-        <div class="statTileLabel" data-i18n="home.statRank">Rank</div>
-        <div class="statTileFlag" id="homeStatFlag"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></div>
-        <div class="statTileNum" id="homeStatRank">—</div>
-      </div>
-      <div class="statTile">
-        <div class="statTileLabel" data-i18n="home.statToday">Today</div>
-        <div class="statTileNum" id="homeStatBest">0</div>
-        <div class="statTileBadge" id="homeStatStreak"></div>
-      </div>
-      <div class="statTile">
-        <div class="statTileLabel" data-i18n="home.statRecord">Record</div>
-        <div class="statTileNum" id="homeStatRecord">0</div>
-        <div class="statTileBadges">
-          <span class="statBadge"><span class="statBadgeIcon">↓</span><span id="homeStatDepth">0m</span></span>
-          <span class="statBadge"><span class="statBadgeIcon">×</span><span id="homeStatChain">x0</span></span>
+    <div class="homeScroll">
+      <header class="homeHeader">
+        <div class="homeBrand">
+          <svg class="homeLogoMark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 13 5.5 21.5a2.1 2.1 0 1 1-3-3L11 10"/><path d="m16 16 6-6"/><path d="m8 8 4-4"/><path d="m9 7 8 8"/><path d="m21 11-8-8"/></svg>
+          <div class="logo">VE<span class="logoGem">I</span>N</div>
+          <span id="homeLevelBadge" class="homeLevelBadge">Lv 1</span>
         </div>
-      </div>
-    </div>
-
-    <div class="homeMid">
-      <div class="homeModes">
-        <button id="playBtn" class="btn btnBig btnPrimary"></button>
-        <button id="chaseBtn" class="btn btnBig btnChase"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-4 0-7 1-9z"/></svg><span>Chase (lava)</span></button>
-      </div>
-      <div id="homeOreRow">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 8v8l8 5 8-5V8l-8-5z"/><path d="m4 8 8 5 8-5M12 13v8"/></svg>
-        <span id="homeOre">Ore: 0</span>
-      </div>
-      <div class="homeTriesBlock">
-        <div id="attempts" class="triesIcons"></div>
-        <div class="triesCountWrap">
-          <span id="triesCount" class="triesCount">3/3</span>
-          <span class="triesWord" data-i18n="home.triesWord">tries</span>
+        <div class="homeBalances">
+          <span id="homeCoins" class="v-currency v-currency--coins homeBalance" role="status"><span class="v-currency__icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v10"/><path d="M9 9.5c.8-1 5-1.2 5 .8 0 2.2-5 1-5 3.2 0 2 4.2 1.8 5 .8"/></svg></span><span class="v-currency__value">0</span></span>
+          <span id="homeCrystals" class="v-currency v-currency--crystals homeBalance" role="status"><span class="v-currency__icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l5 6-5 14L7 8l5-6z"/><path d="M7 8h10"/><path d="M12 2v20"/></svg></span><span class="v-currency__value">0</span></span>
+          <button id="settingsBtn" type="button" class="v-btn v-btn--icon" aria-label="Settings" title="Settings"></button>
         </div>
-        <div id="noTriesMsg" class="noTriesMsg" style="display:none" data-i18n="home.noTries">No tries left today</div>
-        <div class="homeCountdown">
-          <div class="clockRing">
-            <svg viewBox="0 0 72 72" width="72" height="72">
-              <circle cx="36" cy="36" r="27" class="clockTrack"/>
-              <circle cx="36" cy="36" r="27" class="clockArc"/>
-            </svg>
-            <span id="countdown" class="clockTime">00:00</span>
-          </div>
-          <span class="clockLabel" data-i18n="home.newMineLabel">New mine in</span>
-        </div>
-      </div>
-    </div>
+      </header>
 
-    <div id="eventCard" class="card" style="max-width:360px;width:min(360px,100%);padding:10px 14px;gap:4px;display:none"></div>
-    <div class="row">
-      <button id="legendBtn" class="btn"></button>
-      <button id="minerBtn" class="btn">Miner</button>
-      <button id="practiceBtn" class="btn"></button>
-      <button id="howtoBtn" class="btn"></button>
-      <button id="flagBtn" class="btn"></button>
-      <button id="countryBtn" class="btn"></button>
-      <button id="homeSoundBtn" class="btn"></button>
-      <button id="langBtn" class="btn btnLang"></button>
-    </div>
-    <div class="row" id="mpRow">
-      <button id="mpBtn" class="btn" style="display:none">Play with others</button>
-      <button id="mpJoinCodeBtn" class="btn" style="display:none">Join with code</button>
-    </div>
-    <div class="homeFooter">
-      <a href="./privacy.html" class="privacyLink" data-i18n="home.privacy">Privacy</a>
+      <section class="homeHero" aria-label="The deep is waiting">
+        <svg class="homeCave" viewBox="0 0 412 330" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <defs>
+            <radialGradient id="caveGlow" cx="50%" cy="30%" r="62%"><stop offset="0%" stop-color="#B6E58E" stop-opacity=".22"/><stop offset="42%" stop-color="#75C8E8" stop-opacity=".08"/><stop offset="100%" stop-color="#090C0B" stop-opacity="0"/></radialGradient>
+            <linearGradient id="caveWallL" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#252D27"/><stop offset="100%" stop-color="#101311"/></linearGradient>
+            <linearGradient id="caveWallR" x1="1" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1B211D"/><stop offset="100%" stop-color="#090C0B"/></linearGradient>
+            <linearGradient id="caveFloor" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#354238"/><stop offset="60%" stop-color="#1B211D"/><stop offset="100%" stop-color="#090C0B"/></linearGradient>
+            <linearGradient id="lampCone" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#F3C66A" stop-opacity=".5"/><stop offset="100%" stop-color="#F3C66A" stop-opacity="0"/></linearGradient>
+          </defs>
+          <rect width="412" height="330" fill="#090C0B"/>
+          <rect width="412" height="330" fill="url(#caveGlow)"/>
+          <!-- far tunnel arch -->
+          <path d="M118 250V138c0-52 38-92 88-92s88 40 88 92v112z" fill="#101311"/>
+          <path d="M136 250V142c0-43 31-76 70-76s70 33 70 76v108z" fill="#090C0B"/>
+          <path d="M158 250V148c0-32 23-58 48-58s48 26 48 58v102z" fill="#1B211D" opacity=".55"/>
+          <!-- rock strata inside tunnel -->
+          <path d="M158 176c30 10 66-8 96 4v14c-34-10-64 8-96-2z" fill="#252D27" opacity=".7"/>
+          <path d="M156 208c36 8 62-10 100 2v12c-38-10-66 8-100 0z" fill="#252D27" opacity=".55"/>
+          <!-- left cave wall -->
+          <path d="M0 0h112c8 26-6 44-24 56 18 18 26 38 14 66 20 16 30 40 20 70 16 20 22 40 20 58H0z" fill="url(#caveWallL)"/>
+          <path d="M0 60c22 8 40-2 54-18 6 22-4 42-22 52 20 16 24 36 12 58 24 22 32 48 26 72H0z" fill="#1B211D" opacity=".7"/>
+          <path d="M18 30l14 22-10 26 16 20-8 30" fill="none" stroke="#354238" stroke-width="2" opacity=".55"/>
+          <!-- right cave wall -->
+          <path d="M412 0H318c-6 24 8 42 26 54-16 18-22 40-8 66-20 16-30 42-20 70-16 20-20 40-16 60h112z" fill="url(#caveWallR)"/>
+          <path d="M412 76c-24 8-42-2-56-18-4 22 8 40 26 50-18 16-22 38-8 58-22 24-30 48-24 74h62z" fill="#101311" opacity=".85"/>
+          <path d="M392 34l-12 24 10 24-18 22 8 28" fill="none" stroke="#354238" stroke-width="2" opacity=".5"/>
+          <!-- stalactites -->
+          <path d="M0 0h412v34c-16 6-22 22-32 40-8-18-12-34-28-38-10 22-18 40-24 62-12-22-22-44-30-66-10 26-16 46-26 66-10-20-24-34-42-38-12 26-22 44-30 58-10-20-16-42-24-58-14 20-24 40-34 60-10-22-16-42-26-60-10 22-22 36-34 44-10-16-18-32-30-38-12 16-24 26-42 28z" fill="#101311"/>
+          <path d="M0 0h412v20c-26 6-40 20-52 34-10-16-22-26-40-28-14 16-24 34-34 50-8-18-22-34-40-38-16 16-30 30-44 44-12-18-28-32-50-36-18 14-38 24-62 26-20-12-44-18-72-14z" fill="#1B211D" opacity=".8"/>
+          <!-- hanging roots / rope -->
+          <path d="M64 40c6 18 2 34-6 48M348 42c-4 18 2 32 10 44M206 30c2 14-2 26-8 36" fill="none" stroke="#354238" stroke-width="2" stroke-linecap="round" opacity=".7"/>
+          <!-- glowing gems in the walls -->
+          <g class="homeGem homeGem--gold"><path d="M92 168l10 8-10 16-10-16z" fill="#F3C66A"/><circle cx="92" cy="176" r="18" fill="#F3C66A" opacity=".14"/></g>
+          <g class="homeGem homeGem--crystal"><path d="M318 196l9 7-9 15-9-15z" fill="#75C8E8"/><circle cx="318" cy="203" r="18" fill="#75C8E8" opacity=".14"/></g>
+          <g class="homeGem homeGem--green"><path d="M352 132l8 6-8 13-8-13z" fill="#B6E58E"/><circle cx="352" cy="138" r="16" fill="#B6E58E" opacity=".13"/></g>
+          <g class="homeGem homeGem--epic"><path d="M56 236l8 6-8 14-8-14z" fill="#B69AE8"/><circle cx="56" cy="242" r="16" fill="#B69AE8" opacity=".14"/></g>
+          <!-- floor and rocks -->
+          <path d="M0 286c46-18 84-10 120-2 46 10 84-6 128-4 48 2 86 18 164 6v44H0z" fill="url(#caveFloor)"/>
+          <path d="M0 300c40-10 72-4 104 4 30 6 58 2 84-2l-8 28H0z" fill="#101311"/>
+          <path d="M412 310c-44-12-86-4-124 4-24 4-44 2-60 0l6 16h178z" fill="#090C0B"/>
+          <!-- rail and mine cart silhouette -->
+          <path d="M0 314h412" stroke="#354238" stroke-width="3" opacity=".8"/>
+          <path d="M30 314v-10M72 314v-10M114 314v-10M156 314v-10M240 314v-10M282 314v-10M324 314v-10M366 314v-10" stroke="#252D27" stroke-width="2"/>
+          <!-- miner silhouette with lamp -->
+          <g class="homeMiner">
+            <path d="M188 286c0-16 8-28 22-32l6-12h10l2 10c8 4 12 12 12 22v12z" fill="#090C0B"/>
+            <circle cx="213" cy="232" r="11" fill="#090C0B"/>
+            <path d="M200 228c2-12 24-14 28-2l4 2-32 2z" fill="#F3C66A"/>
+            <circle cx="228" cy="228" r="4" fill="#B6E58E"/>
+            <circle cx="228" cy="228" r="12" fill="#F3C66A" opacity=".2"/>
+            <path d="M230 232l44 44-10 10-40-40z" fill="#B6E58E" opacity=".9"/>
+            <path d="M256 236c10 2 18 8 22 16" fill="none" stroke="#8CCB76" stroke-width="4" stroke-linecap="round"/>
+            <path d="M252 262l28 18" fill="none" stroke="#354238" stroke-width="3" stroke-linecap="round"/>
+          </g>
+          <path d="M230 232L268 290H196z" fill="url(#lampCone)" opacity=".5"/>
+          <!-- dust motes -->
+          <g fill="#B6E58E" opacity=".5"><circle cx="168" cy="120" r="1.6"/><circle cx="238" cy="96" r="1.4"/><circle cx="262" cy="150" r="1.8"/><circle cx="142" cy="186" r="1.3"/><circle cx="204" cy="170" r="1.2"/></g>
+        </svg>
+        <div class="homeHeroInner">
+          <h1 class="homeHeroTitle">THE DEEP IS WAITING</h1>
+          <p class="homeHeroSub">Dig deeper. Find the vein.</p>
+          <button id="startExpeditionBtn" type="button" class="v-btn v-btn--primary v-btn--block homeStartBtn"></button>
+          <div id="heroProgress" class="homeHeroProgress"></div>
+        </div>
+      </section>
+
+      <section class="homeSection" aria-label="Daily activity">
+        <div class="homeSectionHead"><h2 class="homeSectionTitle">Daily</h2></div>
+        <div class="homeDaily">
+          <button id="playBtn" type="button" class="homeDailyCard">
+            <span class="homeDailyIcon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19l7-7"/><path d="M4 10c4-4 10-5 15-3"/><path d="M10 4c4-2 8-1 11 1"/><path d="M14 12l6 6"/></svg></span>
+            <span class="homeDailyText"><span class="homeDailyTitle">Daily Mine</span><span class="homeDailySub"><span id="dailyMineStatus">3 tries left</span><span id="dailyMineTimer" class="homeDailyTimer"></span></span></span>
+            <span class="homeDailyChevron" aria-hidden="true">›</span>
+          </button>
+          <button id="missionsCardBtn" type="button" class="homeDailyCard">
+            <span class="homeDailyIcon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3z"/><path d="M9 8h6M9 12h6"/></svg></span>
+            <span class="homeDailyText"><span class="homeDailyTitle">Daily Missions</span><span id="dailyMissionsStatus" class="homeDailySub">0/3 complete</span></span>
+            <span class="homeDailyChevron" aria-hidden="true">›</span>
+          </button>
+          <button id="dailyRewardCardBtn" type="button" class="homeDailyCard">
+            <span class="homeDailyIcon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h16v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-9z"/><path d="M4 10l2-5h12l2 5"/><path d="M4 13h16"/><rect x="10" y="11" width="4" height="4" rx="1"/></svg></span>
+            <span class="homeDailyText"><span class="homeDailyTitle">Daily Reward</span><span id="dailyRewardStatus" class="homeDailySub">Available</span></span>
+            <span class="homeDailyChevron" aria-hidden="true">›</span>
+          </button>
+        </div>
+      </section>
+
+      <section class="homeSection homeProgressSection" aria-label="Progression">
+        <div class="homeSectionHead"><h2 class="homeSectionTitle">Progression</h2><span id="homeLevelText" class="homeProgressLevel">Level 1</span></div>
+        <div id="homeXpBar"></div>
+        <div id="homeNextReward" class="homeNextReward"></div>
+      </section>
+
+      <section class="homeSection homeMore" aria-label="More ways to play">
+        <button id="chaseBtn" type="button" class="v-btn v-btn--secondary homeMoreBtn"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-4 0-7 1-9z"/></svg><span class="v-btn__label">Chase (lava)</span></button>
+        <button id="mpBtn" type="button" class="v-btn v-btn--secondary homeMoreBtn" style="display:none">Play with others</button>
+        <button id="mpJoinCodeBtn" type="button" class="v-btn v-btn--secondary homeMoreBtn" style="display:none">Join with code</button>
+      </section>
+      <div class="home2Footer">
+        <a href="./privacy.html" class="privacyLink" data-i18n="home.privacy">Privacy</a>
+      </div>
     </div>
   </div>
+
+  <!-- Daily Missions + 7-day calendar (VEIN 2.0) -->
+  <div id="missions" class="screen"></div>
+
+  <!-- Settings (VEIN 2.0) -->
+  <div id="settingsModal" class="v-modal" role="dialog" aria-modal="true" aria-label="Settings">
+    <div class="v-modal__panel">
+      <div class="v-modal__head">
+        <div class="v-modal__title">Settings</div>
+        <button id="settingsCloseBtn" type="button" class="v-btn v-btn--icon" aria-label="Close"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+      <div class="settingsList">
+        <button id="settingsSoundBtn" type="button" class="settingsRow"><span class="settingsRowIcon"></span><span class="settingsRowLabel">Sound</span><span id="settingsSoundVal" class="settingsVal">On</span></button>
+        <button id="settingsVibeBtn" type="button" class="settingsRow"><span class="settingsRowIcon"></span><span class="settingsRowLabel">Vibration</span><span id="settingsVibeVal" class="settingsVal">On</span></button>
+        <button id="settingsLangBtn" type="button" class="settingsRow"><span class="settingsRowIcon"></span><span class="settingsRowLabel">Language</span><span id="settingsLangVal" class="settingsVal">EN</span></button>
+        <button id="settingsMinerBtn" type="button" class="settingsRow"><span class="settingsRowIcon"></span><span class="settingsRowLabel">Miner look</span><span class="settingsVal" aria-hidden="true">›</span></button>
+        <button id="settingsRankBtn" type="button" class="settingsRow"><span class="settingsRowIcon"></span><span class="settingsRowLabel">Ranking</span><span class="settingsVal" aria-hidden="true">›</span></button>
+        <button id="settingsHowBtn" type="button" class="settingsRow"><span class="settingsRowIcon"></span><span class="settingsRowLabel">How to play</span><span class="settingsVal" aria-hidden="true">›</span></button>
+        <button id="settingsLegendBtn" type="button" class="settingsRow"><span class="settingsRowIcon"></span><span class="settingsRowLabel">Legend</span><span class="settingsVal" aria-hidden="true">›</span></button>
+        <a href="./privacy.html" class="settingsRow"><span class="settingsRowIcon"></span><span class="settingsRowLabel">Privacy</span><span class="settingsVal" aria-hidden="true">›</span></a>
+      </div>
+    </div>
+  </div>
+  <div id="bottomNav" hidden></div>
 
   <!-- How to play (full screen) -->
   <div id="howto" class="screen howto">

@@ -2,6 +2,7 @@
 // Save version 2 adds the VEIN 2.0 economy block; old saves keep all data.
 import * as economy from './economy.js';
 import { sanitizeExpedition } from '../engine/expeditionState.js';
+import { sanitizeMissions } from '../engine/missions.js';
 
 const KEY = 'vein:v1';
 const MAX_DAYS = 30;
@@ -48,6 +49,7 @@ function defaults() {
     ore: 0,
     economy: economy.defaultEconomy(),
     expedition: null,
+    missions: null,
   };
 }
 
@@ -150,6 +152,8 @@ function sanitize(raw) {
   out.ore = out.economy.coins;
   // VEIN 2.0 expedition progress: kept across reloads so the run resumes in place.
   out.expedition = sanitizeExpedition(raw.expedition);
+  // VEIN 2.0 daily missions + 7-day calendar. A new UTC day resets progress in missions.js.
+  out.missions = sanitizeMissions(raw.missions);
   if (raw.colors && typeof raw.colors === 'object') {
     const c = raw.colors;
     const hex = (v, fb) => (typeof v === 'string' && /^#[0-9a-f]{3,6}$/i.test(v)) ? v : fb;

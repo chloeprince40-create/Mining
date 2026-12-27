@@ -11,6 +11,13 @@ export const XP_STEP = 60;
 export const MAX_LEVEL = 999;
 export const MAX_HISTORY = 200;
 export const MAX_AMOUNT = 1000000000;
+// Level-up reward (coins, and one crystal every 5th level). Paid once per level.
+export const LEVEL_REWARD = Object.freeze({ baseCoins: 30, stepCoins: 15, crystalEvery: 5 });
+
+export function levelRewardFor(level) {
+  const l = Math.max(2, Math.floor(Number(level) || 2));
+  return { coins: LEVEL_REWARD.baseCoins + (l - 2) * LEVEL_REWARD.stepCoins, crystals: l % LEVEL_REWARD.crystalEvery === 0 ? 1 : 0 };
+}
 
 export function xpToNextLevel(level) {
   const l = Math.max(1, Math.floor(Number(level) || 1));
@@ -206,6 +213,27 @@ export function spendCrystals(state, amount, reason = '', id) {
 }
 export function addXp(state, amount, reason = '', id) {
   return change(state, CURRENCIES.XP, Math.abs(cleanInt(amount)), reason, id);
+}
+
+// Pay every reached level-up reward once, with a stable transaction id.
+// Called by the app after XP is granted (run end, expedition, missions, calendar).
+export function payLevelRewards(state) {
+  if (!state || typeof state !== 'object') return 1;
+  const lvl = getLevelInfo(state).level;
+  for (let l = 2; l <= lvl; l++) {
+    const rew = levelRewardFor(l);
+    const coinsId = `level:${l}`;
+    if (!hasTransaction(state, coinsId)) {
+      applyTransaction(state, { id: coinsId, kind: CURRENCIES.COINS, amount: rew.coins, reason: 'level-up' });
+    }
+    if (rew.crystals > 0) {
+      const cryId = `level:${l}:crystals`;
+      if (!hasTransaction(state, cryId)) {
+        applyTransaction(state, { id: cryId, kind: CURRENCIES.CRYSTALS, amount: rew.crystals, reason: 'level-up' });
+      }
+    }
+  }
+  return lvl;
 }
 
 // Grant a reward bundle (coins, crystals, xp) with one shared id prefix.
