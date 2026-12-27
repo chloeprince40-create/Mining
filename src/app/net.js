@@ -8,6 +8,8 @@ export const API = {
   weeklySubmit: '/api/weekly/submit',
   config: '/api/config',
   event: '/api/event',
+  events: '/api/events',
+  profile: '/api/profile',
   mpJoin: '/api/mp/join',
   mpRoom: '/api/mp/room',
   mpUpdate: '/api/mp/update',
@@ -167,10 +169,40 @@ export async function submitWeekly(payload) {
   }
 }
 
-export async function sendEvents(events, pid) {
+export async function sendEvents(events, pid, sessionId) {
   if (!backend || isOffline() || !events || events.length === 0) return null;
-  return postJson(API.event, { pid, events });
+  const body = { pid, events };
+  if (sessionId) body.sessionId = sessionId;
+  return postJson(API.events, body);
 }
+
+export async function fetchProfile(pid) {
+  if (!backend || isOffline() || !pid) return null;
+  try {
+    const res = await fetch(`${API.profile}?pid=${encodeURIComponent(pid)}`, { cache: 'no-store' });
+    let data = null;
+    try { data = await res.json(); } catch {}
+    if (data && data.offline) { backend = false; return null; }
+    if (!res.ok) throw new Error(`HTTP_${res.status}`);
+    return data;
+  } catch (e) {
+    return null;
+  }
+}
+
+export async function saveProfile(payload) {
+  if (!backend || isOffline()) return { ok: false, offline: true };
+  try {
+    return await postJson(API.profile, payload || {});
+  } catch (e) {
+    if (e && e.data && e.data.offline) { backend = false; return { ok: false, offline: true }; }
+    throw e;
+  }
+}
+
+export const submitProfile = saveProfile;
+export const postProfile = saveProfile;
+export const syncProfile = saveProfile;
 
 export async function mpJoin(payload) {
   if (!mpEnabled()) return { ok: false, offline: true, error: 'MP_DISABLED' };

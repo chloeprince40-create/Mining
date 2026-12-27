@@ -5,6 +5,7 @@ import { createState, step, simulate, encodeMoves, decodeMoves, hasLegalMove, cl
 import { getTile, T, kindOf } from '../engine/gen.js';
 import { COUNTRY_BY_CODE } from '../engine/countries.js';
 import * as store from './store.js';
+import * as profileSync from './profileSync.js';
 import * as economy from './economy.js';
 import * as components from './components.js';
 import * as expState from '../engine/expeditionState.js';
@@ -974,6 +975,7 @@ function stopLoop() {
 
 function persist() {
   store.save(S);
+  try { profileSync.schedule(S); } catch {}
 }
 
 function showLegend() {
@@ -5146,6 +5148,7 @@ function boot() {
   S.lang = i18n.getLang();
   i18n.apply(document);
   analytics.init(S.pid);
+  profileSync.init(S.pid);
   analytics.track('app_open', { lang: i18n.getLang() });
   setupMpVisibility(false);
 
@@ -5190,6 +5193,16 @@ function boot() {
     } else {
       setTimeout(async () => { if (await tryConfig()) setupSw(); }, 3000);
     }
+    // Restore profile from server (higher values win).
+    (async () => {
+      try {
+        const res = await net.fetchProfile(S.pid);
+        if (res && res.profile) {
+          S = store.mergeProfile(S, res);
+          store.save(S);
+        }
+      } catch {}
+    })();
   })();
   // country auto-detect: prefer server IP country, fallback to locale, then picker
   if (!S.country) {

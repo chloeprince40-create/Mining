@@ -9,6 +9,7 @@ import { defaultAchievements, sanitizeAchievements } from '../engine/achievement
 import { sanitizePlayerName } from './profileStats.js';
 
 const KEY = 'vein:v1';
+const KEY_PID = 'vein:pid';
 const MAX_DAYS = 30;
 
 function uuid() {
@@ -29,9 +30,12 @@ function uuid() {
 }
 
 function defaults() {
-  return {
+  let pid = null;
+  try { pid = localStorage.getItem(KEY_PID); } catch {}
+  if (typeof pid !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(pid)) pid = uuid();
+  const d = {
     saveVersion: economy.SAVE_VERSION,
-    pid: uuid(),
+    pid: pid,
     country: null,
     lang: null,
     mute: false,
@@ -61,6 +65,7 @@ function defaults() {
     joined: null,
     achievements: defaultAchievements(),
   };
+  return d;
 }
 
 // Versioned migration. Old saves (no saveVersion, no economy) are upgraded in place.
@@ -210,10 +215,18 @@ function sanitize(raw) {
 export function load() {
   try {
     const text = localStorage.getItem(KEY);
-    if (!text) return defaults();
-    return sanitize(JSON.parse(text));
+    if (!text) {
+      const d = defaults();
+      try { localStorage.setItem(KEY_PID, d.pid); } catch {}
+      return d;
+    }
+    const out = sanitize(JSON.parse(text));
+    try { if (out && out.pid) localStorage.setItem(KEY_PID, out.pid); } catch {}
+    return out;
   } catch {
-    return defaults();
+    const d = defaults();
+    try { localStorage.setItem(KEY_PID, d.pid); } catch {}
+    return d;
   }
 }
 
@@ -223,9 +236,48 @@ export function save(state) {
     const dates = Object.keys(state.days).sort();
     while (dates.length > MAX_DAYS) delete state.days[dates.shift()];
     localStorage.setItem(KEY, JSON.stringify(state));
+    if (state && typeof state.pid === 'string') localStorage.setItem(KEY_PID, state.pid);
   } catch {}
 }
 
 export function newPid() {
   return uuid();
 }
+
+export function mergeProfile(local, server) {
+  const out = (local && typeof local === 'object') ? JSON.parse(JSON.stringify(local)) : defaults();
+  const src = (server && typeof server === 'object' && server.profile && typeof server.profile === 'object')
+    ? server.profile
+    : server;
+  if (!src || typeof src !== 'object') return out;
+  if (!out.record || typeof out.record !== 'object') out.record = { bestScore: 0, bestDepth: 0, bestChain: 0, vsWins: 0, vsLosses: 0, bestTier: 0 };
+  if (!out.chaseRecord || typeof out.chaseRecord !== 'object') out.chaseRecord = { bestScore: 0, bestDepth: 0, bestChain: 0 };
+  const maxn = (a, b) => Math.max(Number(a) || 0, Number(b) || 0);
+  if (typeof src.name === 'string' && !out.name) out.name = src.name;
+  if (typeof src.joined === 'string' && !out.joined) out.joined = src.joined;
+  if (src.bestScore != null) {
+    out.record.bestScore = maxn(out.record.bestScore, src.bestScore);
+    out.chaseRecord.bestScore = maxn(out.chaseRecord.bestScore, src.bestScore);
+  }
+  if (src.bestDepth != null) {
+    out.record.bestDepth = maxn(out.record.bestDepth, src.bestDepth);
+    out.chaseRecord.bestDepth = maxn(out.chaseRecord.bestDepth, src.bestDepth);
+  }
+  if (src.weeklyBest != null) {
+    if (!out.weekly || typeof out.weekly !== 'object') out.weekly = null;
+    if (out.weekly) out.weekly.best = maxn(out.weekly.best, src.weeklyBest);
+    else out.weekly = { period: src.weeklyPeriod || null, best: maxn(0, src.weeklyBest), depth: 0, longest: 0, rank: null };
+  }
+  if (Array.isArray(src.achievementIds)) {
+    if (!out.achievements || typeof out.achievements !== 'object') out.achievements = { unlocked: {}, stats: { weeklyPlays: 0, bestStreak: 0, missionsClaimed: 0 } };
+    if (!out.achievements.unlocked || typeof out.achievements.unlocked !== 'object') out.achievements.unlocked = {};
+    for (const id of src.achievementIds) {
+      if (typeof id === 'string' && !out.achievements.unlocked[id]) out.achievements.unlocked[id] = { day: '' };
+    }
+  }
+  return out;
+}
+export const mergeServerProfile = mergeProfile;
+export const mergeWithServer = mergeProfile;
+export const applyServerProfile = mergeProfile;
+export const mergeWithServerProfile = mergeProfile;

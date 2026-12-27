@@ -229,6 +229,37 @@ async function migrate(db) {
       run_id TEXT,
       PRIMARY KEY (period, pid)
     )`,
+    `CREATE TABLE IF NOT EXISTS players (
+      pid TEXT PRIMARY KEY,
+      name TEXT,
+      joined TEXT,
+      level INTEGER NOT NULL DEFAULT 1,
+      xp INTEGER NOT NULL DEFAULT 0,
+      runs INTEGER NOT NULL DEFAULT 0,
+      expeditions INTEGER NOT NULL DEFAULT 0,
+      gems INTEGER NOT NULL DEFAULT 0,
+      rocks INTEGER NOT NULL DEFAULT 0,
+      best_chain INTEGER NOT NULL DEFAULT 0,
+      coins_earned INTEGER NOT NULL DEFAULT 0,
+      mp_wins INTEGER NOT NULL DEFAULT 0,
+      streak INTEGER NOT NULL DEFAULT 0,
+      missions_claimed INTEGER NOT NULL DEFAULT 0,
+      weekly_plays INTEGER NOT NULL DEFAULT 0,
+      best_streak INTEGER NOT NULL DEFAULT 0,
+      best_depth INTEGER NOT NULL DEFAULT 0,
+      best_score INTEGER NOT NULL DEFAULT 0,
+      discoveries INTEGER NOT NULL DEFAULT 0,
+      achievements INTEGER NOT NULL DEFAULT 0,
+      upgrade_levels INTEGER NOT NULL DEFAULT 0,
+      weekly_best INTEGER NOT NULL DEFAULT 0,
+      updated_at INTEGER NOT NULL
+    )`,
+    `CREATE TABLE IF NOT EXISTS player_achievements (
+      pid TEXT NOT NULL,
+      achievement_id TEXT NOT NULL,
+      unlocked_at INTEGER NOT NULL,
+      PRIMARY KEY (pid, achievement_id)
+    )`,
   ];
   for (const sql of creates) await db.prepare(sql).run();
 
@@ -257,6 +288,8 @@ async function migrate(db) {
     'CREATE INDEX IF NOT EXISTS idx_mp_country_stats_rank ON mp_country_stats(score_sum DESC, wins DESC)',
     'CREATE INDEX IF NOT EXISTS idx_weekly_period_rank ON weekly_scores(period, score DESC, submitted_at ASC, pid ASC)',
     'CREATE UNIQUE INDEX IF NOT EXISTS idx_weekly_run_unique ON weekly_scores(run_id) WHERE run_id IS NOT NULL',
+    'CREATE INDEX IF NOT EXISTS idx_players_updated_at ON players(updated_at)',
+    'CREATE INDEX IF NOT EXISTS idx_player_achievements_pid ON player_achievements(pid)',
   ];
   for (const sql of indexes) await db.prepare(sql).run();
 }
@@ -339,6 +372,7 @@ async function housekeeping(db, now = Date.now()) {
   deleted.countryTotals = Number((await db.prepare('DELETE FROM country_totals WHERE date < ?').bind(dayCutoff(now, RETENTION.scoresDays)).run()).meta?.changes) || 0;
   deleted.rate = Number((await db.prepare('DELETE FROM rate WHERE window < ?').bind(window - 6).run()).meta?.changes) || 0;
   deleted.events = Number((await db.prepare('DELETE FROM events WHERE day < ?').bind(dayCutoff(now, RETENTION.eventsDays)).run()).meta?.changes) || 0;
+  deleted.weekly = Number((await db.prepare('DELETE FROM weekly_scores WHERE period < ?').bind(dayCutoff(now, RETENTION.eventsDays)).run()).meta?.changes) || 0;
   deleted.monitoring = Number((await db.prepare('DELETE FROM monitoring WHERE day < ?').bind(dayCutoff(now, RETENTION.monitoringDays)).run()).meta?.changes) || 0;
   return deleted;
 }
@@ -786,51 +820,6 @@ function handleConfig(request, env) {
   });
 }
 
-async function handleEvent(request, env) {
-  if (!originOk(request)) return err('BAD_ORIGIN', 403);
-  const parsed = await readJsonBody(request, 16384);
-  if (parsed.errorCode) return err(parsed.errorCode, parsed.errorStatus);
-  const body = parsed.body;
-  const list = body.events;
-  if (!Array.isArray(list) || list.length === 0) return err('BAD_EVENTS', 400);
-  if (list.length > 25) return err('TOO_MANY_EVENTS', 413);
-  if (body.pid !== undefined && (typeof body.pid !== 'string' || !PID_RE.test(body.pid))) return err('BAD_PID', 400);
-  const pid = body.pid ? body.pid.toLowerCase() : null;
-  const country = countryFromRequest(request);
-  if (body.country !== undefined && !countryInput(body.country).ok) return err('BAD_COUNTRY', 400);
-
-  const clean = [];
-  for (const ev of list) {
-    if (!ev || typeof ev !== 'object' || Array.isArray(ev)) return err('BAD_EVENTS', 400);
-    if (typeof ev.name !== 'string' || !EVENT_RE.test(ev.name)) return err('BAD_EVENTS', 400);
-    let props = null;
-    if (ev.props !== undefined && ev.props !== null) {
-      if (typeof ev.props !== 'object' || Array.isArray(ev.props)) return err('BAD_EVENT_PROPS', 400);
-      let s;
-      try { s = JSON.stringify(ev.props); } catch { return err('BAD_EVENT_PROPS', 400); }
-      if (s.length > 500) return err('BAD_EVENT_PROPS', 400);
-      props = s;
-    }
-    clean.push({ name: ev.name, props });
-  }
-  if (clean.length === 0) return err('BAD_EVENTS', 400);
-
-  const db = env.DB;
-  await ensureSchema(db);
-  if (pid) {
-    const count = await rateLimit(db, 'e:' + pid);
-    if (count > 300) return err('RATE_LIMITED', 429);
-  }
-  const now = Date.now();
-  const day = todayUtc();
-  const stmt = db.prepare('INSERT INTO events (ts, day, pid, name, props, country) VALUES (?, ?, ?, ?, ?, ?)');
-  for (const ev of clean) {
-    await stmt.bind(now, day, pid, ev.name, ev.props, country).run();
-  }
-  await db.prepare('DELETE FROM events WHERE day < ?').bind(daysAgo(40)).run();
-  return json({ ok: true, accepted: clean.length });
-}
-
 async function handleHealth(request, env) {
   let dbOk = false;
   try {
@@ -1234,13 +1223,409 @@ async function handleAdminCleanup(request, env) {
   return json({ ok: true, deleted });
 }
 
+
+const ALLOWED_EVENTS = new Set([
+  'app_open', 'run_start', 'run_end', 'expedition_start', 'expedition_level_end',
+  'expedition_end', 'upgrade_purchased', 'discovery_unlocked', 'achievement_unlocked',
+  'mission_claimed', 'calendar_claimed', 'weekly_submit', 'competition_open',
+  'profile_open', 'name_set', 'purchase_blocked', 'ad_offer_shown',
+]);
+
+const PROFILE_ALIASES = {
+  'name': ['name'],
+  'joined': ['joined', 'joinedDate', 'joined_date'],
+  'level': ['level'],
+  'xp': ['xp'],
+  'runs': ['runs'],
+  'expeditions': ['expeditions'],
+  'gems': ['gems'],
+  'rocks': ['rocks', 'rocksBroken', 'rocks_broken'],
+  'bestChain': ['bestChain', 'best_chain'],
+  'coinsEarned': ['coinsEarned', 'coins_earned'],
+  'mpWins': ['mpWins', 'mp_wins'],
+  'streak': ['streak'],
+  'missionsClaimed': ['missionsClaimed', 'missions_claimed'],
+  'weeklyPlays': ['weeklyPlays', 'weekly_plays'],
+  'bestStreak': ['bestStreak', 'best_streak'],
+  'bestDepth': ['bestDepth', 'best_depth'],
+  'bestScore': ['bestScore', 'best_score'],
+  'discoveries': ['discoveries', 'discoveriesFound', 'discoveries_found'],
+  'achievements': ['achievements', 'achievementsUnlocked', 'achievements_unlocked'],
+  'upgradeLevels': ['upgradeLevels', 'totalUpgradeLevels', 'total_upgrade_levels', 'upgrades'],
+  'weeklyBest': ['weeklyBest', 'weekly_best'],
+  'achievementIds': ['achievementIds', 'achievement_ids', 'unlockedAchievements', 'unlocked_achievements', 'achievementsList'],
+};
+
+const LIFETIME_FIELDS = ['level','xp','runs','expeditions','gems','rocks','bestChain','coinsEarned','mpWins','streak','missionsClaimed','weeklyPlays','bestStreak','bestDepth','bestScore','discoveries','achievements','upgradeLevels','weeklyBest'];
+
+function profileFromRow(row, achIds) {
+  if (!row) return null;
+  return {
+    pid: row.pid,
+    name: row.name || null,
+    joined: row.joined || null,
+    level: Number(row.level) || 1,
+    xp: Number(row.xp) || 0,
+    runs: Number(row.runs) || 0,
+    expeditions: Number(row.expeditions) || 0,
+    gems: Number(row.gems) || 0,
+    rocks: Number(row.rocks) || 0,
+    bestChain: Number(row.best_chain) || 0,
+    coinsEarned: Number(row.coins_earned) || 0,
+    mpWins: Number(row.mp_wins) || 0,
+    streak: Number(row.streak) || 0,
+    missionsClaimed: Number(row.missions_claimed) || 0,
+    weeklyPlays: Number(row.weekly_plays) || 0,
+    bestStreak: Number(row.best_streak) || 0,
+    bestDepth: Number(row.best_depth) || 0,
+    bestScore: Number(row.best_score) || 0,
+    discoveries: Number(row.discoveries) || 0,
+    achievements: Number(row.achievements) || 0,
+    upgradeLevels: Number(row.upgrade_levels) || 0,
+    weeklyBest: Number(row.weekly_best) || 0,
+    updatedAt: Number(row.updated_at) || 0,
+    achievementIds: Array.isArray(achIds) ? achIds : [],
+  };
+}
+
+function sanitizeProfileName(raw) {
+  if (raw === null || raw === undefined) return null;
+  if (typeof raw !== 'string') return undefined;
+  const text = raw.trim();
+  if (!text) return null;
+  if (/[<>]/.test(text)) return undefined;
+  if (text.length > 16) return undefined;
+  const cleaned = text.replace(/[^\p{L}\p{N} _.-]/gu, '').replace(/\s+/g, ' ').trim();
+  if (cleaned.length < 2 || cleaned.length > 16) return undefined;
+  return cleaned;
+}
+
+function validateJoined(raw) {
+  if (raw === null || raw === undefined || raw === '') return null;
+  if (typeof raw !== 'string') return undefined;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return undefined;
+  const t = Date.parse(raw + 'T00:00:00Z');
+  if (!Number.isFinite(t) || new Date(t).toISOString().slice(0, 10) !== raw) return undefined;
+  return raw;
+}
+
+function canonicalProfile(body) {
+  const out = {};
+  const unknown = [];
+  const provided = new Set();
+  const byCanonical = {};
+  for (const [canon, aliases] of Object.entries(PROFILE_ALIASES)) {
+    for (const a of aliases) byCanonical[a] = canon;
+  }
+  for (const [k, v] of Object.entries(body || {})) {
+    const canon = byCanonical[k];
+    if (!canon) { unknown.push(k); continue; }
+    provided.add(canon);
+    out[canon] = v;
+  }
+  if (unknown.length) return { error: 'BAD_PROFILE', unknown };
+  if (provided.has('name')) {
+    const n = sanitizeProfileName(out.name);
+    if (n === undefined) return { error: 'BAD_PROFILE' };
+    out.name = n;
+  }
+  if (provided.has('joined')) {
+    const j = validateJoined(out.joined);
+    if (j === undefined) return { error: 'BAD_PROFILE' };
+    out.joined = j;
+  }
+  const intFields = ['level','xp','runs','expeditions','gems','rocks','bestChain','coinsEarned','mpWins','streak','missionsClaimed','weeklyPlays','bestStreak','bestDepth','bestScore','discoveries','achievements','upgradeLevels','weeklyBest'];
+  const limits = { level: 100000, xp: 1000000000, upgradeLevels: 10000 };
+  for (const f of intFields) {
+    if (!provided.has(f)) continue;
+    const v = out[f];
+    if (v === null) { out[f] = 0; continue; }
+    if (typeof v !== 'number' || !Number.isFinite(v) || !Number.isInteger(v) || v < 0) return { error: 'BAD_PROFILE' };
+    const lim = limits[f] || 1000000000;
+    if (v > lim) return { error: 'BAD_PROFILE' };
+  }
+  if (provided.has('achievementIds')) {
+    if (!Array.isArray(out.achievementIds)) return { error: 'BAD_PROFILE' };
+    if (out.achievementIds.length > 1000) return { error: 'BAD_PROFILE' };
+    const clean = [];
+    for (const id of out.achievementIds) {
+      if (typeof id !== 'string' || id.length < 1 || id.length > 64) return { error: 'BAD_PROFILE' };
+      clean.push(id);
+    }
+    out.achievementIds = clean;
+  }
+  return { profile: out, provided };
+}
+
+async function handleProfileGet(request, env) {
+  if (!originOk(request)) return err('BAD_ORIGIN', 403);
+  const url = new URL(request.url);
+  const pidRaw = url.searchParams.get('pid');
+  if (typeof pidRaw !== 'string' || !PID_RE.test(pidRaw)) return err('BAD_PID', 400);
+  const pid = pidRaw.toLowerCase();
+  const db = env.DB;
+  await ensureSchema(db);
+  const count = await rateLimit(db, 'p:' + pid);
+  if (count > 300) return err('RATE_LIMITED', 429);
+  const row = await db.prepare('SELECT * FROM players WHERE pid = ?').bind(pid).first();
+  const achRows = await db.prepare('SELECT achievement_id FROM player_achievements WHERE pid = ?').bind(pid).all();
+  const achIds = (achRows.results || []).map((r) => r.achievement_id);
+  const profile = profileFromRow(row, achIds);
+  if (!profile) return json({ ok: true, pid, profile: null });
+  return json({ ok: true, pid, profile, ...profile });
+}
+
+async function handleProfilePost(request, env) {
+  if (!originOk(request)) return err('BAD_ORIGIN', 403);
+  const parsed = await readJsonBody(request, 8192);
+  if (parsed.errorCode) return err(parsed.errorCode, parsed.errorStatus);
+  const body = parsed.body;
+  if (typeof body.pid !== 'string' || !PID_RE.test(body.pid)) return err('BAD_PID', 400);
+  const pid = body.pid.toLowerCase();
+
+  let rawProfile = {};
+  if (body.profile && typeof body.profile === 'object' && !Array.isArray(body.profile)) {
+    const topAllowed = new Set(['pid', 'profile', 'updatedAt', 'updated_at']);
+    for (const k of Object.keys(body)) {
+      if (!topAllowed.has(k)) return err('BAD_PROFILE', 400);
+    }
+    rawProfile = body.profile;
+  } else if (body.data && typeof body.data === 'object' && !Array.isArray(body.data)) {
+    const topAllowed = new Set(['pid', 'data', 'updatedAt', 'updated_at']);
+    for (const k of Object.keys(body)) {
+      if (!topAllowed.has(k)) return err('BAD_PROFILE', 400);
+    }
+    rawProfile = body.data;
+  } else {
+    for (const [k, v] of Object.entries(body)) {
+      if (k === 'pid') continue;
+      rawProfile[k] = v;
+    }
+  }
+
+  const v = canonicalProfile(rawProfile);
+  if (v.error) return err(v.error, 400);
+  const incoming = v.profile;
+
+  const db = env.DB;
+  await ensureSchema(db);
+  const count = await rateLimit(db, 'p:' + pid);
+  if (count > 300) return err('RATE_LIMITED', 429);
+
+  const row = await db.prepare('SELECT * FROM players WHERE pid = ?').bind(pid).first();
+  const existing = profileFromRow(row, null);
+
+  const merged = existing ? { ...existing } : {
+    pid, name: null, joined: null, level: 1, xp: 0, runs: 0, expeditions: 0, gems: 0, rocks: 0,
+    bestChain: 0, coinsEarned: 0, mpWins: 0, streak: 0, missionsClaimed: 0, weeklyPlays: 0,
+    bestStreak: 0, bestDepth: 0, bestScore: 0, discoveries: 0, achievements: 0, upgradeLevels: 0,
+    weeklyBest: 0, updatedAt: 0, achievementIds: [],
+  };
+  if (incoming.name !== undefined) merged.name = incoming.name;
+  if (incoming.joined !== undefined) merged.joined = incoming.joined;
+  for (const f of LIFETIME_FIELDS) {
+    if (incoming[f] !== undefined) {
+      if (existing && incoming[f] < (existing[f] || 0)) return err('BAD_PROFILE', 400);
+      merged[f] = Math.max(merged[f] || 0, incoming[f]);
+    }
+  }
+  if (incoming.achievementIds !== undefined) {
+    const set = new Set([...(merged.achievementIds || []), ...incoming.achievementIds]);
+    merged.achievementIds = [...set];
+    merged.achievements = Math.max(merged.achievements || 0, merged.achievementIds.length);
+  }
+  merged.updatedAt = Date.now();
+
+  const achIds = merged.achievementIds || [];
+  await db.prepare(
+    `INSERT INTO players (pid, name, joined, level, xp, runs, expeditions, gems, rocks, best_chain, coins_earned, mp_wins, streak, missions_claimed, weekly_plays, best_streak, best_depth, best_score, discoveries, achievements, upgrade_levels, weekly_best, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(pid) DO UPDATE SET
+       name=excluded.name, joined=excluded.joined, level=excluded.level, xp=excluded.xp,
+       runs=excluded.runs, expeditions=excluded.expeditions, gems=excluded.gems, rocks=excluded.rocks,
+       best_chain=excluded.best_chain, coins_earned=excluded.coins_earned, mp_wins=excluded.mp_wins,
+       streak=excluded.streak, missions_claimed=excluded.missions_claimed, weekly_plays=excluded.weekly_plays,
+       best_streak=excluded.best_streak, best_depth=excluded.best_depth, best_score=excluded.best_score,
+       discoveries=excluded.discoveries, achievements=excluded.achievements, upgrade_levels=excluded.upgrade_levels,
+       weekly_best=excluded.weekly_best, updated_at=excluded.updated_at`,
+  ).bind(
+    pid,
+    merged.name,
+    merged.joined,
+    merged.level || 1,
+    merged.xp || 0,
+    merged.runs || 0,
+    merged.expeditions || 0,
+    merged.gems || 0,
+    merged.rocks || 0,
+    merged.bestChain || 0,
+    merged.coinsEarned || 0,
+    merged.mpWins || 0,
+    merged.streak || 0,
+    merged.missionsClaimed || 0,
+    merged.weeklyPlays || 0,
+    merged.bestStreak || 0,
+    merged.bestDepth || 0,
+    merged.bestScore || 0,
+    merged.discoveries || 0,
+    merged.achievements || 0,
+    merged.upgradeLevels || 0,
+    merged.weeklyBest || 0,
+    merged.updatedAt,
+  ).run();
+
+  for (const id of achIds) {
+    await db.prepare('INSERT OR IGNORE INTO player_achievements (pid, achievement_id, unlocked_at) VALUES (?, ?, ?)').bind(pid, id, merged.updatedAt).run();
+  }
+
+  const finalProfile = profileFromRow(await db.prepare('SELECT * FROM players WHERE pid = ?').bind(pid).first(), achIds);
+  return json({ ok: true, pid, profile: finalProfile, ...finalProfile });
+}
+
+function validateEventProps(props) {
+  if (props === undefined || props === null) return { ok: true, value: null };
+  if (typeof props !== 'object' || Array.isArray(props)) return { ok: false };
+  const keys = Object.keys(props);
+  if (keys.length > 12) return { ok: false };
+  const out = {};
+  for (const k of keys) {
+    if (typeof k !== 'string' || k.length < 1 || k.length > 32) return { ok: false };
+    const v = props[k];
+    if (typeof v === 'number') {
+      if (!Number.isFinite(v)) return { ok: false };
+      out[k] = v;
+    } else if (typeof v === 'string') {
+      if (v.length > 80) return { ok: false };
+      out[k] = v;
+    } else if (typeof v === 'boolean') {
+      out[k] = v;
+    } else {
+      return { ok: false };
+    }
+  }
+  let s;
+  try { s = JSON.stringify(out); } catch { return { ok: false }; }
+  if (s.length > 500) return { ok: false };
+  return { ok: true, value: s };
+}
+
+async function handleEvents(request, env) {
+  if (!originOk(request)) return err('BAD_ORIGIN', 403);
+  const parsed = await readJsonBody(request, 16384);
+  if (parsed.errorCode) return err(parsed.errorCode, parsed.errorStatus);
+  const body = parsed.body;
+  if (!Array.isArray(body.events)) return err('BAD_EVENTS', 400);
+  if (body.events.length === 0) return err('BAD_EVENTS', 400);
+  if (body.events.length > 20) return err('TOO_MANY_EVENTS', 413);
+  if (body.pid !== undefined && (typeof body.pid !== 'string' || !PID_RE.test(body.pid))) return err('BAD_PID', 400);
+  const pid = body.pid ? body.pid.toLowerCase() : null;
+  const country = countryFromRequest(request);
+  if (body.country !== undefined && !countryInput(body.country).ok) return err('BAD_COUNTRY', 400);
+
+  const topAllowed = new Set(['pid', 'events', 'country', 'sessionId', 'sid', 'session']);
+  for (const k of Object.keys(body)) {
+    if (!topAllowed.has(k)) return err('BAD_PARAMS', 400);
+  }
+
+  const sessionId = (typeof body.sessionId === 'string' && body.sessionId.length <= 80)
+    ? body.sessionId
+    : (typeof body.sid === 'string' && body.sid.length <= 80 ? body.sid : (typeof body.session === 'string' && body.session.length <= 80 ? body.session : null));
+
+  const clean = [];
+  for (const ev of body.events) {
+    if (!ev || typeof ev !== 'object' || Array.isArray(ev)) return err('BAD_EVENTS', 400);
+    if (typeof ev.name !== 'string' || !EVENT_RE.test(ev.name)) return err('BAD_EVENTS', 400);
+    if (!ALLOWED_EVENTS.has(ev.name)) continue;
+    const evAllowed = new Set(['name', 'ts', 'timestamp', 'time', 'sid', 'sessionId', 'session', 'props']);
+    for (const k of Object.keys(ev)) {
+      if (!evAllowed.has(k)) return err('BAD_EVENTS', 400);
+    }
+    let ts = Date.now();
+    if (ev.ts !== undefined || ev.timestamp !== undefined || ev.time !== undefined) {
+      const raw = ev.ts !== undefined ? ev.ts : (ev.timestamp !== undefined ? ev.timestamp : ev.time);
+      if (typeof raw !== 'number' || !Number.isFinite(raw)) return err('BAD_EVENTS', 400);
+      if (raw < 0 || raw > Date.now() + 86400000) return err('BAD_EVENTS', 400);
+      ts = Math.floor(raw);
+    }
+    const evSid = (typeof ev.sid === 'string' && ev.sid.length <= 80) ? ev.sid
+      : (typeof ev.sessionId === 'string' && ev.sessionId.length <= 80) ? ev.sessionId
+      : (typeof ev.session === 'string' && ev.session.length <= 80) ? ev.session
+      : sessionId;
+
+    const pv = validateEventProps(ev.props);
+    if (!pv.ok) return err('BAD_EVENT_PROPS', 400);
+    let propsStr = pv.value;
+    if (evSid && !propsStr) propsStr = JSON.stringify({ sid: evSid });
+    else if (evSid && propsStr) {
+      try {
+        const o = JSON.parse(propsStr);
+        if (!o.sid) o.sid = evSid;
+        propsStr = JSON.stringify(o);
+      } catch {}
+    }
+    if (propsStr && propsStr.length > 500) return err('BAD_EVENT_PROPS', 400);
+    clean.push({ name: ev.name, ts, props: propsStr });
+  }
+  if (clean.length === 0) return err('BAD_EVENTS', 400);
+
+  const db = env.DB;
+  await ensureSchema(db);
+  if (pid) {
+    const rl = await rateLimit(db, 'e:' + pid);
+    if (rl > 300) return err('RATE_LIMITED', 429);
+  }
+  const day = todayUtc();
+  const stmt = db.prepare('INSERT INTO events (ts, day, pid, name, props, country) VALUES (?, ?, ?, ?, ?, ?)');
+  for (const ev of clean) {
+    await stmt.bind(ev.ts, day, pid, ev.name, ev.props, country).run();
+  }
+  await db.prepare('DELETE FROM events WHERE day < ?').bind(daysAgo(RETENTION.eventsDays)).run();
+  return json({ ok: true, accepted: clean.length });
+}
+
+async function handleAdminAnalytics(request, env) {
+  const auth = adminAuth(request, env);
+  if (auth.error) return auth.error;
+  const url = new URL(request.url);
+  const fromRaw = url.searchParams.get('from');
+  const toRaw = url.searchParams.get('to');
+  let limit = parseInt(url.searchParams.get('limit') || '50', 10);
+  if (!Number.isFinite(limit) || limit < 1) limit = 50;
+  if (limit > 200) limit = 200;
+  if (fromRaw !== null && fromRaw !== '' && !validDate(fromRaw)) return err('BAD_DATE', 400);
+  if (toRaw !== null && toRaw !== '' && !validDate(toRaw)) return err('BAD_DATE', 400);
+  const from = fromRaw && fromRaw !== '' ? fromRaw : daysAgo(RETENTION.eventsDays);
+  const to = toRaw && toRaw !== '' ? toRaw : todayUtc();
+  const db = env.DB;
+  await ensureSchema(db);
+  const byName = await db.prepare(
+    'SELECT name, COUNT(*) AS c FROM events WHERE day >= ? AND day <= ? GROUP BY name ORDER BY c DESC, name ASC LIMIT ?',
+  ).bind(from, to, limit).all();
+  const byDay = await db.prepare(
+    'SELECT day, COUNT(*) AS c FROM events WHERE day >= ? AND day <= ? GROUP BY day ORDER BY day DESC LIMIT ?',
+  ).bind(from, to, limit).all();
+  const totalRow = await db.prepare('SELECT COUNT(*) AS c FROM events WHERE day >= ? AND day <= ?').bind(from, to).first();
+  return json({
+    ok: true,
+    from,
+    to,
+    limit,
+    total: Number(totalRow && totalRow.c) || 0,
+    events: (byName.results || []).map((r) => ({ name: r.name, count: Number(r.c) || 0 })),
+    days: (byDay.results || []).map((r) => ({ day: r.day, count: Number(r.c) || 0 })),
+  });
+}
+
 const ROUTES = {
   '/api/score': { POST: handleScore },
   '/api/daily': { GET: handleDaily },
   '/api/weekly': { GET: handleWeekly },
   '/api/weekly/submit': { POST: handleWeeklySubmit },
   '/api/config': { GET: handleConfig },
-  '/api/event': { POST: handleEvent },
+  '/api/event': { POST: handleEvents },
+  '/api/events': { POST: handleEvents },
+  '/api/profile': { GET: handleProfileGet, POST: handleProfilePost },
+  '/api/admin/analytics': { GET: handleAdminAnalytics },
   '/api/health': { GET: handleHealth },
   '/api/country': { GET: (request) => { const c = countryFromRequest(request); return json({ ok: true, country: c, source: c ? 'edge' : null }); } },
   '/api/mp/join': { POST: handleMpJoin },
