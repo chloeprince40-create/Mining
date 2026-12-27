@@ -103,7 +103,8 @@ export function migrateEconomy(raw) {
     return sanitizeEconomy(raw.economy);
   }
   const out = defaultEconomy();
-  if (raw && typeof raw === 'object') out.coins = Math.max(0, cleanInt(raw.ore));
+  if (raw && typeof raw === 'object') out.coins = Math.max(0, cleanInt(raw.coins != null ? raw.coins : raw.ore));
+  if (raw && typeof raw === 'object') out.crystals = Math.max(0, cleanInt(raw.crystals));
   return out;
 }
 

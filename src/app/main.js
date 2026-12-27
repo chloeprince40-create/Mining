@@ -7,7 +7,8 @@ import { COUNTRY_BY_CODE } from '../engine/countries.js';
 import * as store from './store.js';
 import * as profileSync from './profileSync.js';
 import * as economy from './economy.js';
-import * as cosmetics from './cosmetics.js';
+import * as cosmetics from '../engine/cosmetics.js';
+import * as shareCard from './shareCard.js';
 import * as components from './components.js';
 import * as expState from '../engine/expeditionState.js';
 import * as expRewards from '../engine/expeditionRewards.js';
@@ -5035,6 +5036,17 @@ function downloadUrl(url) {
   a.remove();
 }
 
+function handleShareCard() {
+  if (!game) return;
+  const score = game.state.score || 0;
+  const depth = (game.state.depth || 0) * CONFIG.metersPerRow;
+  const level = economy.getLevelInfo(S).level;
+  const mode = game.weekly ? 'Weekly' : (game.chase ? 'Chase' : 'Run');
+  const name = S.name || '';
+  try { shareCard.shareCardResult({ mode, depth, score, level, name }); } catch {}
+  analytics.track('share_card');
+}
+
 function handleBeatRun() {
   if (!game || game.practice || game.chase) return;
   const score = game.state.score || 0;
@@ -5599,7 +5611,7 @@ function boot() {
   bindClick('againBtn', handleAgain);
   bindClick('shareBtn', handleShare);
   bindClick('beatRunBtn', handleBeatRun);
-  bindClick('cardBtn', handleSaveCard);
+  bindClick('cardBtn', handleShareCard);
   const strip = $('deadChainStrip');
   if (strip) strip.addEventListener('click', replayRun);
   const replayEl = $('replay');

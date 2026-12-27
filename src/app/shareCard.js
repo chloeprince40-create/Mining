@@ -108,5 +108,3 @@ function downloadUrl(url) {
     a.remove();
   } catch {}
 }
-EOF
-echo done
