@@ -86,11 +86,12 @@ test('profile: write round-trips through GET', async () => {
   assert.ok(p.achievementIds.includes('ach_rocks_100'));
 });
 
-test('profile: lowering a lifetime counter is rejected, raising is accepted', async () => {
+test('profile: lowering a lifetime counter keeps the stored value, raising is accepted', async () => {
   const env = makeEnv();
   await call(env, '/api/profile', { method: 'POST', body: { pid: PID_A, bestScore: 100 } });
   const lower = await call(env, '/api/profile', { method: 'POST', body: { pid: PID_A, bestScore: 50 } });
-  assert.equal(lower.status, 400);
+  assert.equal(lower.status, 200);
+  assert.equal(lower.data.profile.bestScore, 100);
   const get = await call(env, '/api/profile?pid=' + PID_A);
   assert.equal(get.data.profile.bestScore, 100);
   const raise = await call(env, '/api/profile', { method: 'POST', body: { pid: PID_A, bestScore: 150 } });

@@ -87,8 +87,16 @@ export async function shareCardResult(data) {
       if (blob) {
         const file = new (globalThis.File || Blob)([blob], 'vein-result.png', { type: 'image/png' });
         if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
-          await navigator.share({ files: [file], title: 'VEIN result' });
-          return 'shared';
+          // Some browsers expose navigator.share but never settle the promise when
+          // there is no share target. Fall back to a download instead of doing nothing.
+          const shared = await new Promise((resolve) => {
+            const t = setTimeout(() => resolve(false), 3500);
+            navigator.share({ files: [file], title: 'VEIN result' }).then(
+              () => { clearTimeout(t); resolve(true); },
+              () => { clearTimeout(t); resolve(false); },
+            );
+          });
+          if (shared) return 'shared';
         }
       }
     }

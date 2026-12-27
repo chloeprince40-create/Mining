@@ -1425,7 +1425,8 @@ async function handleProfilePost(request, env) {
   if (incoming.joined !== undefined) merged.joined = incoming.joined;
   for (const f of LIFETIME_FIELDS) {
     if (incoming[f] !== undefined) {
-      if (existing && incoming[f] < (existing[f] || 0)) return err('BAD_PROFILE', 400);
+      // A stale or lower value never overwrites a stored lifetime counter and
+      // never fails the whole write: the merged (higher) value is kept instead.
       merged[f] = Math.max(merged[f] || 0, incoming[f]);
     }
   }

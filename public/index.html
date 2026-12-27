@@ -660,8 +660,8 @@ html,body{background:var(--v-bg);color:var(--v-text);font-family:var(--v-font-bo
 .homeMoreBtn{flex:1 1 140px;min-height:48px}
 .home2Footer{display:flex;justify-content:center;padding:4px 0 8px}
 .home2Footer .privacyLink{font-size:12px;color:var(--v-text-2);text-decoration:underline;min-height:44px;display:inline-flex;align-items:center;padding:0 12px}
-/* bottom nav sits under overlays, above normal screens; JS shows it only on home + missions */
-.v-nav{z-index:18!important}
+/* bottom nav sits under overlays (modal 150), above every screen (screens use 24) */
+.v-nav{z-index:130!important;background:var(--v-bg-deep)!important}
 #bottomNav[hidden]{display:none!important}
 /* Daily Missions screen */
 #missions{background:radial-gradient(120% 80% at 50% 0%,var(--v-surface) 0%,var(--v-bg) 55%,var(--v-bg-deep) 100%);justify-content:flex-start;align-items:stretch;padding:0;overflow-y:auto;overflow-x:hidden;z-index:24}
