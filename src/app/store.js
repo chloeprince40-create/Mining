@@ -53,7 +53,8 @@ function defaults() {
     eventClaimedWeek: null,
     eventBestWeek: null,
     eventBestDepth: 0,
-    colors: { skin: '#f2d6b3', suit: '#4a74b8', suitDark: '#24457a', helmet: '#ffe06a', helmetDark: '#e0a800', lamp: '#fff9d6', lampCore: '#ffde5c', hatStyle: 'hardhat', pickaxe: 'iron' },
+    colors: { skin: '#f2d6b3', suit: '#4a74b8', suitDark: '#24457a', helmet: '#ffe06a', helmetDark: '#e0a800', lamp: '#fff9d6', lampCore: '#ffde5c', hatStyle: 'hardhat', pickaxe: 'iron', pickaxeStyle: 'classic', backpack: false, backpackColor: '#3a2e24' },
+    cosmetics: { owned: [], equipped: {} },
     ore: 0,
     economy: economy.defaultEconomy(),
     expedition: null,
@@ -205,9 +206,21 @@ function sanitize(raw) {
       helmetDark: hex(c.helmetDark, out.colors.helmetDark),
       lamp: hex(c.lamp, out.colors.lamp),
       lampCore: hex(c.lampCore, out.colors.lampCore),
-      hatStyle: ['hardhat','beanie','cap','bandana'].includes(c.hatStyle) ? c.hatStyle : out.colors.hatStyle,
+      hatStyle: ['hardhat','beanie','cap','bandana','fullhat'].includes(c.hatStyle) ? c.hatStyle : out.colors.hatStyle,
       pickaxe: ['iron','gold','crystal','copper','emerald','neon','void','sunset'].includes(c.pickaxe) ? c.pickaxe : out.colors.pickaxe,
+      pickaxeStyle: ['classic','pointed','wide','axe'].includes(c.pickaxeStyle) ? c.pickaxeStyle : (out.colors.pickaxeStyle || 'classic'),
+      backpack: typeof c.backpack === 'boolean' ? c.backpack : out.colors.backpack,
+      backpackColor: hex(c.backpackColor, out.colors.backpackColor),
     };
+  }
+  if (raw.cosmetics && typeof raw.cosmetics === 'object') {
+    const cc = raw.cosmetics;
+    out.cosmetics = {
+      owned: Array.isArray(cc.owned) ? cc.owned.filter((x) => typeof x === 'string') : [],
+      equipped: (cc.equipped && typeof cc.equipped === 'object') ? cc.equipped : {},
+    };
+  } else {
+    out.cosmetics = { owned: [], equipped: {} };
   }
   return out;
 }

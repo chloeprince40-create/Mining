@@ -7,6 +7,7 @@ import { COUNTRY_BY_CODE } from '../engine/countries.js';
 import * as store from './store.js';
 import * as profileSync from './profileSync.js';
 import * as economy from './economy.js';
+import * as cosmetics from './cosmetics.js';
 import * as components from './components.js';
 import * as expState from '../engine/expeditionState.js';
 import * as expRewards from '../engine/expeditionRewards.js';
@@ -4848,6 +4849,51 @@ function openMinerPicker() {
       presetRow.appendChild(b);
     }
     container.appendChild(presetRow);
+    // Looks: cosmetic items (kit style, grouped by kind)
+    container.appendChild(mkLabel('Looks'));
+    const kindOrder = ['suit','helmet','lamp','pickaxe','backpack'];
+    for (const kind of kindOrder) {
+      container.appendChild(mkLabel(kind.charAt(0).toUpperCase() + kind.slice(1) + 's'));
+      const grid = document.createElement('div');
+      grid.className = 'mrow';
+      grid.style.flexWrap = 'wrap';
+      for (const it of cosmetics.COSMETICS.filter((c) => c.kind === kind)) {
+        const unlocked = cosmetics.unlockMet(S, it);
+        const owned = cosmetics.isOwned(S, it);
+        const equipped = !!(S.cosmetics && S.cosmetics.equipped && S.cosmetics.equipped[kind] === it.id);
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'mopt' + (!unlocked ? ' locked' : '');
+        if (equipped) b.classList.add('selected');
+        const sw = document.createElement('span'); sw.style.width = '22px'; sw.style.height = '22px'; sw.style.borderRadius = '50%'; sw.style.display = 'inline-block';
+        const col = (it.colors && (it.colors.helmet || it.colors.suit || it.colors.lampCore || it.colors.backpackColor)) || '#f5c518';
+        sw.style.background = col;
+        b.appendChild(sw);
+        const lbl = document.createElement('span'); lbl.className = 'mname'; lbl.textContent = it.name; b.appendChild(lbl);
+        const priceTxt = it.price > 0 ? (it.price + ' ' + (it.currency === 'crystals' ? 'crystals' : 'coins')) : 'free';
+        if (!unlocked) {
+          const rule = document.createElement('span'); rule.className = 'mprice'; rule.textContent = it.unlockRule; b.appendChild(rule);
+        } else if (!owned) {
+          const pr = document.createElement('span'); pr.className = 'mprice'; pr.textContent = priceTxt; b.appendChild(pr);
+        } else if (equipped) {
+          const tick = document.createElement('span'); tick.className = 'mcheck'; tick.textContent = '✓'; b.appendChild(tick);
+        }
+        b.addEventListener('click', () => {
+          if (!unlocked) { try { ui.toast(it.unlockRule); } catch {} ; return; }
+          if (!owned) {
+            const r = cosmetics.buyCosmetic(S, it.id);
+            if (!r.ok) { try { ui.toast('Need ' + priceTxt); } catch {} ; return; }
+            persist();
+          }
+          cosmetics.equipCosmetic(S, it.id);
+          persist();
+          try { ui.toast('Equipped ' + it.name + ' (replaces custom colours)'); } catch {}
+          refreshStage(); rebuild();
+        });
+        grid.appendChild(b);
+      }
+      container.appendChild(grid);
+    }
   };
   rebuild();
   refreshStage();
